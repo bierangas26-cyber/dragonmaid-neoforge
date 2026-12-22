@@ -3,6 +3,7 @@
 > **原作者 / 原 mod**：Dragon Maid Companion 1.1.0-beta.2（作者：**别思丶**）
 > **本仓库**：1.20.1 Forge → **Minecraft 1.21.1 / NeoForge 21.1.264** 的社区移植
 > **性质**：非官方、**非盈利**、仅供个人与免费整合包使用。
+> 📄 **交接文档**：[HANDOVER.md](HANDOVER.md)（构建 / 测试 / 发布流程 / 待办 / 踩坑，接手维护者先读）
 
 ## ⬇️ 下载最新 jar（1.2.0-beta.4 · MC 1.21.1 / NeoForge）
 
