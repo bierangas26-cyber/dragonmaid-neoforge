@@ -77,8 +77,8 @@ List<File> gametestModJars() {
         'architectury-13.0.11-neoforge.jar',
         'Patchouli-1.21.1-93-NEOFORGE.jar',
     ]
-    def roots = [file('libs'), file(providers.gradleProperty('gametestModsDir')
-            .getOrElse('D:/mc-model/work/_probe_dm/mods'))]
+    def roots = [file('libs')]
+    providers.gradleProperty('gametestModsDir').getOrNull()?.with { roots.add(file(it)) }
     def resolved = []
     names.each { name ->
         def hit = roots.collect { new File(it, name) }.find { it.isFile() }
@@ -99,6 +99,8 @@ tasks.withType(JavaCompile).configureEach {
 
 
 tasks.named('jar', Jar) {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
     manifest {
         attributes([
             'Implementation-Title'  : 'dragonmaid',

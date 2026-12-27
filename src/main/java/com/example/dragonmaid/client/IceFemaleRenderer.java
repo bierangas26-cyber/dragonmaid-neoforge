@@ -1,22 +1,32 @@
 package com.example.dragonmaid.client;
 
+import com.example.dragonmaid.accessory.DragonHands;
 import com.example.dragonmaid.data.DragonForms;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat.Mode;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider.Context;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+import org.slf4j.LoggerFactory;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.cache.object.GeoCube;
+import software.bernie.geckolib.cache.object.GeoQuad;
+import software.bernie.geckolib.cache.object.GeoVertex;
 import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
 import software.bernie.geckolib.util.RenderUtil;
 
@@ -24,14 +34,36 @@ final class IceFemaleRenderer extends GeoReplacedEntityRenderer<DragonBaseEntity
     private final FemaleDragonAssets assets;
     private final int stage;
     private Matrix4f mouthRenderInverse;
+    private BakedGeoModel wingBakedModel;
+    private ContinuousWingMesh wingProfile;
+    private ContinuousWingMesh.Bound wingBinding;
+    private ContinuousWingMesh.Bound activeWing;
+    private int wingDepth;
+    private SharedAnimationPose menuRig;
+    private float[] menuSaved;
+    private float[] menuPose;
+    private final Vector3f cubeNormal = new Vector3f();
+    private final Vector4f cubeVertex = new Vector4f();
+    private final IceFemaleEquipmentLayer equipment;
+    private final TailArmorLayer tailArmor;
+    private final ArrayList<IceFemaleRenderer.ArmorDraw> armorDraws = new ArrayList<>();
+    private final PoseStack veilPose = new PoseStack();
+    private boolean collectingVeil;
+    private boolean veilQueued;
+    private boolean worldRender;
+    private boolean collectingArmor;
+    private BufferBuilder bodyBatch;
+    private int armorDrawCount;
 
     IceFemaleRenderer(Context context, FemaleDragonAssets assets, int stage) {
         super(context, new IceFemaleModel(context, assets, stage), new IceFemaleAnimatable(assets));
         this.assets = assets;
         this.stage = stage;
         this.shadowRadius = 0.4F;
-        this.addRenderLayer(new IceFemaleEquipmentLayer(this, context));
-        this.addRenderLayer(new TailArmorLayer(this));
+        this.equipment = new IceFemaleEquipmentLayer(this, context);
+        this.tailArmor = new TailArmorLayer(this);
+        this.addRenderLayer(this.equipment);
+        this.addRenderLayer(this.tailArmor);
     }
 
     public ResourceLocation getTextureLocation(IceFemaleAnimatable animatable) {
@@ -55,42 +87,116 @@ final class IceFemaleRenderer extends GeoReplacedEntityRenderer<DragonBaseEntity
     public void render(DragonBaseEntity dragon, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         ((IceFemaleAnimatable)this.animatable).prepare(dragon);
         this.mouthRenderInverse = ClientMouthEffects.begin(dragon, pose);
+        this.worldRender = dragon.level() == Minecraft.getInstance().level && !ClientMouthEffects.isGuiPreview();
 
         try {
             super.render(dragon, yaw, partial, pose, buffers, light);
         } finally {
             this.mouthRenderInverse = null;
             this.currentEntity = null;
+            this.worldRender = false;
         }
     }
 
-    /**
-     * 1.2.7: 装备/尾甲的批处理队列钩子。
-     *
-     * <p>上游在收集阶段（collectingArmor）把骨骼矩阵记下来，之后再统一绘制；
-     * 本移植暂未接入收集阶段，恒返回 false，调用方（TailArmorLayer 等）会走即时绘制分支。</p>
-     */
+    /** 1.2.7: deferred equipment/tail-armor queue; returns false when immediate drawing is required. */
     boolean queueArmor(PoseStack pose, GeoBone bone, boolean tail) {
-        return false;
+        if (!this.collectingArmor) {
+            return false;
+        }
+
+        if (this.armorDrawCount == this.armorDraws.size()) {
+            this.armorDraws.add(new IceFemaleRenderer.ArmorDraw());
+        }
+
+        IceFemaleRenderer.ArmorDraw draw = this.armorDraws.get(this.armorDrawCount++);
+        draw.pose.last().pose().set(pose.last().pose());
+        draw.pose.last().normal().set(pose.last().normal());
+        draw.bone = bone;
+        draw.tail = tail;
+        return true;
     }
 
-    /** 1.2.7: 面纱层队列钩子（同 queueArmor，暂不收集）。 */
+    /** 1.2.7: remembers the Head-bone matrix so the translucent veil can be drawn after the body. */
     void queueVeil(PoseStack pose, GeoBone bone) {
+        if (this.collectingVeil && bone.getName().equals("Head")) {
+            this.veilPose.last().pose().set(pose.last().pose());
+            this.veilPose.last().normal().set(pose.last().normal());
+            this.veilQueued = true;
+        }
     }
 
-    /**
-     * 1.2.7: 新建世界/界面里的 3D 预览入口。
-     *
-     * <p><b>降级：</b>上游这里跑一套独立的 SharedAnimationPose 采样 + 递归绘制；本移植直接复用
-     * 标准渲染路径，姿态细节少于上游，但能保证预览可用。</p>
-     */
+    /** 1.2.7: menu/starter-screen 3D preview with an isolated idle sample. */
     void renderMenuPreview(DragonBaseEntity dragon, float yaw, PoseStack pose, MultiBufferSource buffers, int light, float partial) {
-        this.render(dragon, yaw, partial, pose, buffers, light);
+        BakedGeoModel baked = this.model.getBakedModel(this.model.getModelResource((IceFemaleAnimatable)this.animatable));
+        Collection<GeoBone> bones = this.model.getAnimationProcessor().getRegisteredBones();
+        if (this.menuRig == null || !this.menuRig.matches(bones)) {
+            this.menuRig = new SharedAnimationPose(bones);
+            this.menuSaved = this.menuRig.buffer();
+            this.menuPose = this.menuRig.buffer();
+        }
+
+        this.menuRig.capture(this.menuSaved);
+        DragonBaseEntity previous = (DragonBaseEntity)this.currentEntity;
+        Matrix4f mouth = this.mouthRenderInverse;
+        IceFemaleModel human = (IceFemaleModel)this.model;
+        boolean stowed = human.heldItemsStowed();
+        this.currentEntity = dragon;
+        this.mouthRenderInverse = null;
+        pose.pushPose();
+
+        try {
+            human.setHeldItemsStowed(false);
+            this.menuRig.sample(
+                this.model.getAnimation((IceFemaleAnimatable)this.animatable, "animation.dragon_shared.idle"),
+                (double)((float)dragon.tickCount + partial),
+                this.menuPose
+            );
+            this.menuRig.apply(this.menuPose);
+            float scale = DragonForms.modelScale(dragon);
+            pose.scale(scale, scale, scale);
+            pose.mulPose(Axis.YP.rotationDegrees(180.0F - yaw));
+            pose.translate(0.0F, 0.01F, 0.0F);
+            RenderType body = RenderType.entityCutoutNoCull(this.getTextureLocation(dragon));
+            VertexConsumer vertices = buffers.getBuffer(body);
+
+            for (GeoBone bone : baked.topLevelBones()) {
+                this.renderRecursively(
+                    pose,
+                    (IceFemaleAnimatable)this.animatable,
+                    bone,
+                    body,
+                    buffers,
+                    vertices,
+                    false,
+                    partial,
+                    light,
+                    OverlayTexture.NO_OVERLAY,
+                    -1
+                );
+            }
+        } finally {
+            pose.popPose();
+            this.currentEntity = previous;
+            this.mouthRenderInverse = mouth;
+            human.setHeldItemsStowed(stowed);
+            this.menuRig.apply(this.menuSaved);
+        }
     }
 
     boolean clearWorldState() {
         this.currentEntity = null;
         this.mouthRenderInverse = null;
+        this.wingBakedModel = null;
+        this.wingProfile = null;
+        this.wingBinding = this.activeWing = null;
+        this.wingDepth = 0;
+        this.menuRig = null;
+        this.menuSaved = this.menuPose = null;
+        this.armorDraws.clear();
+        this.bodyBatch = null;
+        this.armorDrawCount = 0;
+        this.collectingArmor = false;
+        this.collectingVeil = this.veilQueued = false;
         boolean flag = ((IceFemaleAnimatable)this.animatable).clearWorldState();
         ((IceFemaleModel)this.model).clearWorldState();
         return flag;
@@ -283,6 +389,251 @@ final class IceFemaleRenderer extends GeoReplacedEntityRenderer<DragonBaseEntity
         };
     }
 
+    @Override
+    public void renderRecursively(
+        PoseStack pose,
+        IceFemaleAnimatable animatable,
+        GeoBone bone,
+        RenderType type,
+        MultiBufferSource buffers,
+        VertexConsumer vertices,
+        boolean reRender,
+        float partial,
+        int light,
+        int overlay,
+        int colour
+    ) {
+        boolean root = this.wingDepth++ == 0;
+
+        try {
+            if (root) {
+                this.collectingArmor = this.worldRender && !reRender && type != null && !type.isOutline();
+                this.collectingVeil = !reRender && type != null && !type.isOutline();
+                DragonBaseEntity dragon = (DragonBaseEntity)this.getCurrentEntity();
+                if (this.collectingArmor
+                    && this.getRenderLayers().size() == 2
+                    && dragon.getOffhandItem().isEmpty()
+                    && DragonHands.availableMainHand(dragon).isEmpty()
+                    && DragonHands.offHand(dragon).isEmpty()) {
+                    this.bodyBatch = DragonVertexBatch.target(vertices);
+                }
+
+                ResourceLocation location = this.model.getModelResource(animatable);
+                ContinuousWingMesh profile = ContinuousWingResources.INSTANCE.get(location);
+                BakedGeoModel baked = this.model.getBakedModel(location);
+                if (this.wingProfile != profile || this.wingBakedModel != baked) {
+                    this.wingProfile = profile;
+                    this.wingBakedModel = baked;
+                    this.wingBinding = null;
+                    if (profile != null) {
+                        try {
+                            this.wingBinding = profile.bind(baked);
+                        } catch (IllegalArgumentException illegalargumentexception) {
+                            LoggerFactory.getLogger("DragonMaidWings")
+                                .warn("Keeping original {} wings: {}", profile.id, illegalargumentexception.getMessage());
+                        }
+                    }
+                }
+
+                this.activeWing = type != null
+                        && type.mode() == Mode.QUADS
+                        && this.wingBinding != null
+                        && this.wingBinding.update()
+                    ? this.wingBinding
+                    : null;
+            }
+
+            super.renderRecursively(pose, animatable, bone, type, buffers, vertices, reRender, partial, light, overlay, colour);
+            if (root && this.bodyBatch != null) {
+                DragonVertexBatch.flush(this.bodyBatch);
+                this.bodyBatch = null;
+            }
+
+            if (root && this.activeWing != null) {
+                this.activeWing.draw(
+                    pose,
+                    buffers.getBuffer(ContinuousWingRenderType.of(type)),
+                    light,
+                    overlay,
+                    colourRed(colour),
+                    colourGreen(colour),
+                    colourBlue(colour),
+                    colourAlpha(colour)
+                );
+            }
+
+            if (root && this.collectingArmor) {
+                this.collectingArmor = false;
+
+                for (int i = 0; i < this.armorDrawCount; i++) {
+                    IceFemaleRenderer.ArmorDraw draw = this.armorDraws.get(i);
+                    if (draw.tail) {
+                        this.tailArmor.drawArmor(draw.pose, draw.bone, buffers, light);
+                    } else {
+                        this.equipment.drawArmor(draw.pose, draw.bone, buffers, light);
+                    }
+                }
+            }
+
+            if (root && this.veilQueued) {
+                this.equipment.drawVeil(this.veilPose, buffers, light);
+            }
+        } finally {
+            --this.wingDepth;
+            if (root) {
+                if (this.bodyBatch != null) {
+                    DragonVertexBatch.flush(this.bodyBatch);
+                    this.bodyBatch = null;
+                }
+
+                this.activeWing = null;
+                this.collectingArmor = false;
+                this.collectingVeil = this.veilQueued = false;
+
+                for (int i = 0; i < this.armorDrawCount; i++) {
+                    this.armorDraws.get(i).bone = null;
+                }
+
+                this.armorDrawCount = 0;
+            }
+        }
+    }
+
+    @Override
+    public void renderCubesOfBone(PoseStack pose, GeoBone bone, VertexConsumer vertices, int light, int overlay, int colour) {
+        if (!bone.isHidden() && !bone.getCubes().isEmpty()) {
+            BufferBuilder batch = this.bodyBatch != null ? this.bodyBatch : DragonVertexBatch.target(vertices);
+            float red = colourRed(colour);
+            float green = colourGreen(colour);
+            float blue = colourBlue(colour);
+            float alpha = colourAlpha(colour);
+            int packedColor = DragonVertexBatch.color(red, green, blue, alpha);
+
+            for (GeoCube cube : bone.getCubes()) {
+                if (this.activeWing == null || !this.activeWing.hiddenCubes.contains(cube)) {
+                    if (cube.rotation().lengthSqr() == 0.0D) {
+                        this.drawCube(pose.last(), cube, vertices, batch, packedColor, light, overlay, red, green, blue, alpha);
+                    } else {
+                        pose.pushPose();
+
+                        try {
+                            rotateCube(pose, cube);
+                            this.drawCube(pose.last(), cube, vertices, batch, packedColor, light, overlay, red, green, blue, alpha);
+                        } finally {
+                            pose.popPose();
+                        }
+                    }
+                }
+            }
+
+            if (batch != null && this.bodyBatch == null) {
+                DragonVertexBatch.flush(batch);
+            }
+        }
+    }
+
+    @Override
+    public void renderCube(PoseStack pose, GeoCube cube, VertexConsumer vertices, int light, int overlay, int colour) {
+        if (cube.rotation().lengthSqr() != 0.0D) {
+            rotateCube(pose, cube);
+        }
+
+        BufferBuilder batch = DragonVertexBatch.target(vertices);
+        float red = colourRed(colour);
+        float green = colourGreen(colour);
+        float blue = colourBlue(colour);
+        float alpha = colourAlpha(colour);
+        this.drawCube(
+            pose.last(),
+            cube,
+            vertices,
+            batch,
+            DragonVertexBatch.color(red, green, blue, alpha),
+            light,
+            overlay,
+            red,
+            green,
+            blue,
+            alpha
+        );
+        if (batch != null) {
+            DragonVertexBatch.flush(batch);
+        }
+    }
+
+    private static void rotateCube(PoseStack pose, GeoCube cube) {
+        RenderUtil.translateToPivotPoint(pose, cube);
+        RenderUtil.rotateMatrixAroundCube(pose, cube);
+        RenderUtil.translateAwayFromPivotPoint(pose, cube);
+    }
+
+    private void drawCube(
+        PoseStack.Pose pose,
+        GeoCube cube,
+        VertexConsumer out,
+        BufferBuilder batch,
+        int color,
+        int light,
+        int overlay,
+        float red,
+        float green,
+        float blue,
+        float alpha
+    ) {
+        for (GeoQuad quad : cube.quads()) {
+            if (quad != null) {
+                pose.normal().transform(this.cubeNormal.set(quad.normal()));
+                RenderUtil.fixInvertedFlatCube(cube, this.cubeNormal);
+                float nx = this.cubeNormal.x;
+                float ny = this.cubeNormal.y;
+                float nz = this.cubeNormal.z;
+                int normal = batch == null ? 0 : DragonVertexBatch.normal(nx, ny, nz);
+
+                for (GeoVertex vertex : quad.vertices()) {
+                    Vector3f point = vertex.position();
+                    pose.pose().transform(this.cubeVertex.set(point.x(), point.y(), point.z(), 1.0F));
+                    if (batch != null) {
+                        DragonVertexBatch.vertex(
+                            batch,
+                            this.cubeVertex.x,
+                            this.cubeVertex.y,
+                            this.cubeVertex.z,
+                            vertex.texU(),
+                            vertex.texV(),
+                            color,
+                            overlay,
+                            light,
+                            normal
+                        );
+                    } else {
+                        out.addVertex(this.cubeVertex.x, this.cubeVertex.y, this.cubeVertex.z)
+                            .setColor(red, green, blue, alpha)
+                            .setUv(vertex.texU(), vertex.texV())
+                            .setOverlay(overlay)
+                            .setLight(light)
+                            .setNormal(nx, ny, nz);
+                    }
+                }
+            }
+        }
+    }
+
+    private static float colourAlpha(int colour) {
+        return (float)(colour >> 24 & 255) / 255.0F;
+    }
+
+    private static float colourRed(int colour) {
+        return (float)(colour >> 16 & 255) / 255.0F;
+    }
+
+    private static float colourGreen(int colour) {
+        return (float)(colour >> 8 & 255) / 255.0F;
+    }
+
+    private static float colourBlue(int colour) {
+        return (float)(colour & 255) / 255.0F;
+    }
+
     public void applyRenderLayersForBone(
         PoseStack pose,
         IceFemaleAnimatable animatable,
@@ -329,5 +680,14 @@ final class IceFemaleRenderer extends GeoReplacedEntityRenderer<DragonBaseEntity
 
     protected float getDeathMaxRotation(IceFemaleAnimatable animatable) {
         return 0.0F;
+    }
+
+    private static final class ArmorDraw {
+        final PoseStack pose = new PoseStack();
+        GeoBone bone;
+        boolean tail;
+
+        private ArmorDraw() {
+        }
     }
 }

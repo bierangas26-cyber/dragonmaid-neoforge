@@ -241,7 +241,7 @@ public final class HumanoidTargetGoal extends Goal {
          && this.dragon.isAlive()
          && !HumanoidLife.isInjured(this.dragon)
          && !DragonForms.state(this.dragon).dragonmaid$isRecoveryRest()
-         && !BladeCompat.isReturningToRest(DragonForms.state(this.dragon))
+         && !DragonForms.state(this.dragon).dragonmaid$isReturningToRest()
          && !GorgonEntity.isStoneMob(this.dragon)) {
          LivingEntity owner = GuardEscort.owner(this.dragon);
          if (this.dragon.getCommand() == 2 && owner == null) {

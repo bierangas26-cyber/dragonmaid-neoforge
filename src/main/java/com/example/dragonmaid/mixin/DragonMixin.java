@@ -29,6 +29,8 @@ import com.example.dragonmaid.data.HumanoidWater;
 import com.example.dragonmaid.data.InjuryRecovery;
 import com.example.dragonmaid.data.LifeStateMigration;
 import com.example.dragonmaid.item.ModItems;
+import com.example.dragonmaid.item.TrinityDragonGemItem;
+import net.minecraft.server.level.ServerLevel;
 import com.example.dragonmaid.learning.Knowledge;
 import com.example.dragonmaid.menu.DragonPanelInteraction;
 import com.example.dragonmaid.movement.HumanoidAmphibiousNavigation;
@@ -459,12 +461,7 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         }
     }
 
-    /**
-     * 1.2.7: 长剑/太刀等刀刃架势（动作号 7-15）与近战动作共用 action 通道，起始 tick 放高位。
-     *
-     * <p>注意：{@code data/DragonState} 目前还没声明这个方法（上游 1.2.7 有），
-     * 所以这里先不写 {@code @Override}；等 data 线补上声明后可直接加回。</p>
-     */
+    @Override
     public void dragonmaid$setBladeMotion(int action, int started) {
         if (!this.dragonmaid$tailOwnsAction()) {
             int flags = (Integer)this.entityData.get(DRAGONMAID_ACTION) & DRAGONMAID_ACTION_FLAGS & ~DRAGONMAID_FAST_CLAW_BIT;
@@ -1234,7 +1231,13 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         ))
     private Item dragonmaid$universalCrystal(DragonType type, Player player, InteractionHand hand) {
         ItemStack itemstack = player.getMainHandItem().isEmpty() ? player.getItemInHand(hand) : player.getMainHandItem();
-        return !player.isSpectator() && itemstack.is((Item)ModItems.TRINITY_DRAGON_GEM.get()) ? itemstack.getItem() : type.getCrystalItem();
+        if (!player.isSpectator() && itemstack.is(ModItems.TRINITY_DRAGON_GEM.get())) {
+            if (player.level() instanceof ServerLevel level) {
+                TrinityDragonGemItem.prepareBinding(itemstack, level);
+            }
+            return itemstack.getItem();
+        }
+        return type.getCrystalItem();
     }
 
     @Redirect(remap = false, method = {"mobInteract"},

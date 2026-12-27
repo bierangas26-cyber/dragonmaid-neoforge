@@ -4,7 +4,6 @@ import com.example.dragonmaid.accessory.DragonAccessories;
 import com.example.dragonmaid.accessory.MiniatureForm;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.menu.DragonDetailsMenu;
-import com.example.dragonmaid.mixin.client.RendererAccessor;
 import com.example.dragonmaid.network.AccessoryMenuAction;
 import com.example.dragonmaid.network.DragonNetwork;
 import com.iafenvoy.iceandfire.screen.gui.DragonScreen;
@@ -184,7 +183,6 @@ public final class ClientEvents {
             && !(event.getRenderer() instanceof HumanoidDragonRenderer)
             && !ClientRegistration.dragonRenderers.isEmpty()) {
             event.setCanceled(true);
-            ((RendererAccessor)event.getRenderer()).dragonmaid$setShadowRadius(0.4F);
             // 1.2: 迷你形态使用压缩后的模型 stage，渲染尺寸/动画都要跟随。
             int i = FemaleDragonAssets.stageIndex(MiniatureForm.humanoidModelStage(entitydragonbase));
             IceFemaleRenderer icefemalerenderer = ClientRegistration.dragonRenderers.get(FemaleDragonAssets.of(entitydragonbase))[i];

@@ -25,29 +25,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("dragonmaid")
 @PrefixGameTestTemplate(false)
 public final class DataLoadGameTests {
-    /** The 19 recipes shipped in {@code data/dragonmaid/recipe}. */
-    private static final List<String> RECIPES = List.of(
-        "dragon_breath_emblem",
-        "dragon_heart_emblem_necklace",
-        "dragon_maid_guide",
-        "dragon_recall_altar",
-        "guardian_pendant",
-        "guardian_tag",
-        "icy_drink",
-        "kaishaku_blade",
-        "lightning_discharge_device",
-        "natural_dragon_heart_necklace",
-        "reinforced_dragon_horn",
-        "service_dragon_armor_body",
-        "service_dragon_armor_head",
-        "service_dragon_armor_neck",
-        "service_dragon_armor_tail",
-        "steaming_drink",
-        "trinity_dragon_gem",
-        "ultimate_dragon_breath_device",
-        "warding_emblem"
-    );
-
+    /** Check every recipe shipped by the datapack, including nested dragon blood upgrades. */
     private DataLoadGameTests() {
     }
 
@@ -55,8 +33,12 @@ public final class DataLoadGameTests {
     public static void recipesLoaded(GameTestHelper helper) {
         RecipeManager manager = helper.getLevel().getRecipeManager();
         List<String> missing = new ArrayList<>();
-        for (String name : RECIPES) {
-            if (manager.byKey(ResourceLocation.fromNamespaceAndPath("dragonmaid", name)).isEmpty()) {
+        var resources = helper.getLevel().getServer().getResourceManager()
+            .listResources("recipe", id -> id.getNamespace().equals("dragonmaid") && id.getPath().endsWith(".json"));
+        helper.assertTrue(resources.size() >= 69, "expected at least 69 dragonmaid recipes, found " + resources.size());
+        for (ResourceLocation file : resources.keySet()) {
+            String name = file.getPath().substring("recipe/".length(), file.getPath().length() - ".json".length());
+            if (manager.byKey(file.withPath(name)).isEmpty()) {
                 missing.add(name);
             }
         }

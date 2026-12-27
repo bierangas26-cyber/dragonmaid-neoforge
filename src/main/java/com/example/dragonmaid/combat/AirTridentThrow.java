@@ -15,7 +15,7 @@ public final class AirTridentThrow {
    }
 
    static void begin(DragonBaseEntity dragon, long time) {
-      BladeCompat.setBladeMotion(DragonForms.state(dragon), 14, (int)time & 2097151);
+      DragonForms.state(dragon).dragonmaid$setBladeMotion(ACTION, (int)time & CLOCK_MASK);
    }
 
    public static boolean playing(DragonBaseEntity dragon) {

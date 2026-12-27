@@ -24,7 +24,7 @@ public final class BladeMotion {
    }
 
    public static void begin(DragonBaseEntity dragon, int action) {
-      BladeCompat.setBladeMotion(DragonForms.state(dragon), action, (int)dragon.level().getGameTime() & 2097151);
+      DragonForms.state(dragon).dragonmaid$setBladeMotion(action, (int)dragon.level().getGameTime() & TIME_MASK);
    }
 
    public static boolean isGuard(DragonBaseEntity dragon) {

@@ -51,7 +51,7 @@ public final class RestReturnGoal extends Goal {
    }
 
    public static boolean returningInFlight(DragonBaseEntity dragon) {
-      return (dragon.isFlying() || dragon.isHovering()) && BladeCompat.isReturningToRest(DragonForms.state(dragon));
+      return (dragon.isFlying() || dragon.isHovering()) && DragonForms.state(dragon).dragonmaid$isReturningToRest();
    }
 
    public boolean begin() {

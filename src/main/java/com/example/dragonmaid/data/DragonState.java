@@ -39,6 +39,9 @@ public interface DragonState {
 
     void dragonmaid$setMeleeMotion(int var1);
 
+    /** Synchronize the action and its 21-bit start tick in the same entity data update. */
+    void dragonmaid$setBladeMotion(int action, int started);
+
     boolean dragonmaid$isIdleLooking();
 
     void dragonmaid$setIdleLooking(boolean var1);

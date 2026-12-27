@@ -14,19 +14,14 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 /**
- * 刀/长剑的四个附魔（1.2.7 上游）。
- *
- * <p><b>1.21.1 降级说明</b>：上游用 {@code EnchantmentCategory.create(...)} + {@code new Enchantment(...)}
- * 注册 4 个附魔；1.21.1 已删除 EnchantmentCategory、Enchantment 变为 final 且改为**数据驱动**
- * （data/&lt;ns&gt;/enchantment/*.json + 注册表 Holder）。因此这里只保留**数值/查询层**：
- * 4 张概率表、parryBonusTicks 公式、物品书 tooltip 描述；附魔本体与适用物品由数据包 JSON 提供，
- * 注册由数据层负责（本类的 {@link #register} 是空实现，仅为调用点保持兼容）。</p>
+ * Datapacks define eligibility and costs. Movement, parry and projectile hooks consume these
+ * values once per action, so there is no second application via vanilla effect components.
  */
 @EventBusSubscriber(modid = "dragonmaid")
 public final class BladeEnchantments {
@@ -58,10 +53,6 @@ public final class BladeEnchantments {
         return ResourceKey.create(Registries.ENCHANTMENT, DEFLECTION_ID);
     }
 
-    /** 1.21.1：附魔由数据包注册，这里不再注册任何对象（保留签名以兼容调用点）。 */
-    public static void register(IEventBus bus) {
-    }
-
     public static float chargeMovement(ItemStack katana) {
         int level = BladeCompat.enchantLevel(katana, windstep());
         return WINDSTEP_SPEED[Mth.clamp(level, 0, WINDSTEP_SPEED.length - 1)];
@@ -91,7 +82,7 @@ public final class BladeEnchantments {
         if (!stack.is(Items.ENCHANTED_BOOK)) {
             return;
         }
-        ItemEnchantments enchantments = stack.getTagEnchantments();
+        ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
         for (Holder<Enchantment> enchantment : enchantments.keySet()) {
             ResourceLocation id = enchantment.unwrapKey().map(ResourceKey::location).orElse(null);
             if (id == null || !"dragonmaid".equals(id.getNamespace())) {

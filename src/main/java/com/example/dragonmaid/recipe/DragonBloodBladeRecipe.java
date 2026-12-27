@@ -11,14 +11,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 
-/**
- * 1.2.7：把已有的刀/长剑（CompanionBladeItem）复制成同材质的龙血版本（DragonBloodBladeItem），
- * 保留原物品的全部组件（附魔、耐久、名字等），只换物品本体。
- *
- * <p>1.21.1 映射：{@code assemble(CraftingContainer, RegistryAccess)} 改为
- * {@code assemble(CraftingInput, HolderLookup.Provider)}；原来的「存 NBT → 改 id → ItemStack.of」
- * 改为「新建结果物品 → applyComponents(原物品组件)」，语义等价但走 DataComponents。</p>
- */
+/** Keep the blade's custom component patch, inheriting base stats from the new material. */
 public final class DragonBloodBladeRecipe extends ShapelessRecipe {
     private final ShapelessRecipe base;
 
@@ -38,9 +31,7 @@ public final class DragonBloodBladeRecipe extends ShapelessRecipe {
             ItemStack original = input.getItem(slot);
             if (original.getItem() instanceof CompanionBladeItem
                     && !(original.getItem() instanceof DragonBloodBladeItem)) {
-                ItemStack result = new ItemStack(this.getResultItem(registries).getItem(), original.getCount());
-                result.applyComponents(original.getComponents());
-                return result;
+                return original.transmuteCopy(this.getResultItem(registries).getItem(), 1);
             }
         }
         return ItemStack.EMPTY;

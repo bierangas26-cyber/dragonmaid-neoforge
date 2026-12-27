@@ -68,7 +68,7 @@
     "client.LightningMouthMixin",
     "client.PatchouliBookTitleMixin",
     "client.PatchouliEntryTitleMixin",
-    "client.RendererAccessor",
+    "client.HumanoidShadowMixin",
     "client.ServiceDragonArmorMixin",
     "client.StatueCompositeRenderTypeAccessor",
     "client.StatueCompositeStateAccessor",

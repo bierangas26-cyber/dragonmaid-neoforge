@@ -2,7 +2,7 @@ package com.example.dragonmaid.item;
 
 import com.example.dragonmaid.accessory.DragonHands;
 import com.example.dragonmaid.combat.BladeCombat;
-import com.example.dragonmaid.combat.BladeCompat;
+import com.example.dragonmaid.client.PlayerBladeAnimation;
 import com.example.dragonmaid.combat.LongswordParry;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -126,7 +126,7 @@ public class CompanionBladeItem extends SwordItem {
             int ticks = this.getUseDuration(stack, player) - remaining;
             if (level.isClientSide) {
                 player.getCooldowns().addCooldown(this, 18);
-                BladeCompat.clientReleaseBlade(player, stack, ticks);
+                PlayerBladeAnimation.release(player, stack, ticks);
             } else {
                 BladeCombat.playerDraw(player, stack, ticks);
             }

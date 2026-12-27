@@ -1,5 +1,6 @@
 package com.example.dragonmaid.item;
 
+import com.example.dragonmaid.compat.StackNbt;
 import com.example.dragonmaid.data.DragonForms;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import com.iafenvoy.iceandfire.item.SummoningCrystalItem;
@@ -15,11 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 
-/**
- * 1.2: 三龙宝石支持 continuous（持续绑定）/ once（一次召唤）两种模式。
- * 1.21.1: IAF CE 2.2 把宝石绑定放在 IafDataComponents.CRYSTAL_DRAGON_DATA（CompoundTag component），
- * 模式标记也存进同一个 compound（键名不能含 "Dragon"，否则会被 IAF 的 hasDragon 扫描误判）。
- */
+/** IAF CE replaces the entire crystal component on binding. Keep the mode in custom data. */
 public final class TrinityDragonGemItem extends SummoningCrystalItem {
     private static final String CONTINUOUS = "ContinuousBinding";
 
@@ -37,13 +34,20 @@ public final class TrinityDragonGemItem extends SummoningCrystalItem {
     }
 
     public static boolean continuous(ItemStack stack) {
-        return crystal(stack).getBoolean(CONTINUOUS);
+        CompoundTag custom = StackNbt.getTag(stack);
+        return custom.contains(CONTINUOUS) ? custom.getBoolean(CONTINUOUS) : crystal(stack).getBoolean(CONTINUOUS);
     }
 
     public static void toggleMode(ItemStack stack) {
-        CompoundTag tag = crystal(stack);
-        tag.putBoolean(CONTINUOUS, !tag.getBoolean(CONTINUOUS));
-        setCrystal(stack, tag);
+        StackNbt.getOrCreateTag(stack).putBoolean(CONTINUOUS, !continuous(stack));
+    }
+
+    public static void prepareBinding(ItemStack stack, ServerLevel level) {
+        // Preserve the mode on older stacks before CE writes a fresh Dragon compound.
+        if (crystal(stack).contains(CONTINUOUS) && !StackNbt.getTag(stack).contains(CONTINUOUS)) {
+            StackNbt.getOrCreateTag(stack).putBoolean(CONTINUOUS, continuous(stack));
+        }
+        clearDeadBinding(stack, level);
     }
 
     public static void clearDeadBinding(ItemStack stack, ServerLevel level) {
@@ -61,28 +65,18 @@ public final class TrinityDragonGemItem extends SummoningCrystalItem {
     public InteractionResult useOn(UseOnContext context) {
         if (context.getLevel() instanceof ServerLevel level && context.getPlayer() != null) {
             ItemStack stack = context.getItemInHand();
-            clearDeadBinding(stack, level);
+            prepareBinding(stack, level);
             CompoundTag saved = crystal(stack);
-            boolean keep = saved.getBoolean(CONTINUOUS);
+            boolean keep = continuous(stack);
             InteractionResult result = super.useOn(context);
-            if (!saved.isEmpty() && !hasDragon(stack)) {
-                if (keep) {
-                    CompoundTag binding = saved.getCompound("Dragon");
-                    if (binding.hasUUID("DragonUUID")
-                        && level.getEntity(binding.getUUID("DragonUUID")) instanceof DragonBaseEntity dragon
-                        && !DragonForms.state(dragon).dragonmaid$isExecuted()
-                        && dragon.isAlive()) {
-                        setCrystal(stack, saved);
-                        dragon.setCrystalBound(true);
-                    } else {
-                        CompoundTag tag = crystal(stack);
-                        tag.putBoolean(CONTINUOUS, true);
-                        setCrystal(stack, tag);
-                    }
-                } else {
-                    CompoundTag tag = crystal(stack);
-                    tag.putBoolean(CONTINUOUS, false);
-                    setCrystal(stack, tag);
+            if (keep && !hasDragon(stack)) {
+                CompoundTag binding = saved.getCompound("Dragon");
+                if (binding.hasUUID("DragonUUID")
+                    && level.getEntity(binding.getUUID("DragonUUID")) instanceof DragonBaseEntity dragon
+                    && !DragonForms.state(dragon).dragonmaid$isExecuted()
+                    && dragon.isAlive()) {
+                    setCrystal(stack, saved);
+                    dragon.setCrystalBound(true);
                 }
             }
 

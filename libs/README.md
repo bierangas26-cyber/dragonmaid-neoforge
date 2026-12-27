@@ -9,10 +9,11 @@
 | `iceandfire-2.2.jar` | Ice and Fire Community Edition **2.2**（1.21.1 NeoForge 构建；本移植的当前依赖基线） | CurseForge 项目 1040076 / Modrinth “Ice and Fire Community Edition” |
 | `uranus-2.4.1-1.21.1-neoforge.jar` | IAF CE 的前置 | 同上（IAF CE 页面列出的依赖） |
 | `jupiter-2.3.7-1.21.1-neoforge.jar` | IAF CE 的前置（配置库） | 同上 |
+| `architectury-13.0.11-neoforge.jar` | Architectury API（编译和测试） | Modrinth: Architectury API |
 | `geckolib-neoforge-1.21.1-4.9.2.jar` | GeckoLib 4.9.2（动画） | Modrinth: GeckoLib |
 | `Patchouli-1.21.1-93-NEOFORGE.jar` | Patchouli（手册） | Modrinth: Patchouli |
-| `jei-1.21.1-neoforge-19.70.0.458.jar` | JEI（可选，仅编译参考） | Modrinth: JEI |
-| `Jade-1.21.1-NeoForge-15.10.6.jar` | Jade（**可选**；蛋孵化性别提示 / 兼容插件编译用） | Modrinth: Jade |
+| `jei-1.21.1-neoforge-19.70.0.458.jar` | JEI（编译需要，运行可选） | Modrinth: JEI |
+| `Jade-1.21.1-NeoForge-15.10.6.jar` | Jade（编译需要，运行可选） | Modrinth: Jade |
 
 > 版本必须与上表一致或兼容。
 >

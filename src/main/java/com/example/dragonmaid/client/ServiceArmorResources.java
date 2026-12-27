@@ -124,12 +124,33 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
                     ResourceLocation resourcelocation = location(jsonobject2, "model");
                     ResourceLocation resourcelocation1 = location(jsonobject2, "texture");
                     validatePng(resources, resourcelocation1, 128, 128);
-                    hashmap.put(
-                        flag, new ServiceArmorResources.HumanModel(resourcelocation1, loadModel(read(resources, resourcelocation), resourcelocation, map))
+                    HashMap<String, List<GeoCube>> cubes = new HashMap<>(
+                        loadModel(read(resources, resourcelocation), resourcelocation, map)
                     );
+                    List<GeoCube> veil = List.of();
+                    // 1.2.7: the trailing Head cubes of the female contract are the translucent veil layer.
+                    if (jsonobject2.has("translucent_head_cubes")) {
+                        int count = jsonobject2.get("translucent_head_cubes").getAsInt();
+                        List<GeoCube> head = cubes.getOrDefault("Head", List.of());
+                        if (count > 0 && count < head.size()) {
+                            int first = head.size() - count;
+                            veil = List.copyOf(head.subList(first, head.size()));
+                            cubes.put("Head", List.copyOf(head.subList(0, first)));
+                        } else {
+                            LOGGER.warn(
+                                "Ignoring invalid translucent_head_cubes {} for {} (Head cubes={})",
+                                count,
+                                resourcelocation,
+                                head.size()
+                            );
+                        }
+                    }
+
+                    hashmap.put(flag, new ServiceArmorResources.HumanModel(resourcelocation1, Map.copyOf(cubes), veil));
                 }
 
                 HashMap<String, List<ResourceLocation>> hashmap1 = new HashMap<>();
+                HashMap<String, DragonArmorOrnaments.Mesh> ornaments = new HashMap<>();
                 JsonObject jsonobject3 = object(jsonobject, "dragon");
 
                 for (String s1 : this.dragonSpecies) {
@@ -143,9 +164,29 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
                     }
 
                     hashmap1.put(s1, List.copyOf(arraylist));
+                    // 1.2.7: optional per-species ornament mesh (head/body overlays baked from geo).
+                    if (jsonobject4.has("ornaments")) {
+                        try {
+                            JsonObject overlay = object(jsonobject4, "ornaments");
+                            ResourceLocation geometry = location(overlay, "model");
+                            ResourceLocation texture = location(overlay, "texture");
+                            validatePng(resources, texture, 128, 128);
+                            ornaments.put(s1, DragonArmorOrnaments.bake(read(resources, geometry), texture));
+                        } catch (RuntimeException | IOException runtimeexception) {
+                            // Keep the base dragon armor usable even if an add-on ships a malformed ornament.
+                            LOGGER.warn(
+                                "Skipping dragon armor ornaments for {} ({}): {}",
+                                s1,
+                                this.contractPath,
+                                runtimeexception.getMessage()
+                            );
+                        }
+                    }
                 }
 
-                return new ServiceArmorResources.Snapshot(Map.copyOf(hashmap), Map.copyOf(map), Map.copyOf(hashmap1));
+                return new ServiceArmorResources.Snapshot(
+                    Map.copyOf(hashmap), Map.copyOf(map), Map.copyOf(hashmap1), Map.copyOf(ornaments)
+                );
             } catch (RuntimeException | IOException ioexception) {
                 throw new IllegalStateException("Cannot load service armor contract " + this.contractPath + ": " + ioexception.getMessage(), ioexception);
             }
@@ -396,9 +437,10 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
         return this.active().slots().getOrDefault(bone, 0);
     }
 
-    /** 1.2.7: 女性龙铠的“面纱”层（上游从 ornaments geo 取；本移植暂未解析，装饰网格整体降级）。 */
+    /** 1.2.7: translucent veil cubes extracted from the end of the female contract's Head bone. */
     List<GeoCube> veil() {
-        return List.of();
+        ServiceArmorResources.HumanModel servicearmorresources$humanmodel = this.active().human().get(false);
+        return servicearmorresources$humanmodel == null ? List.of() : servicearmorresources$humanmodel.veil();
     }
 
     public ResourceLocation humanTexture(boolean male) {
@@ -439,14 +481,9 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
         return textures.get(3);
     }
 
-    /**
-     * 1.2.7: 龙铠装饰网格（DragonArmorOrnaments）。
-     *
-     * <p><b>降级：</b>上游在 1.2.7 里把 ornaments geo 一并从 contract 解析进 Snapshot；本移植先把
-     * 装饰网格返回 null（绘制端已有 null 检查），避免在资源/契约尚未就位时抛异常。</p>
-     */
+    /** 1.2.7: per-species ornament mesh parsed from the contract; null when the set has none (or failed to parse). */
     DragonArmorOrnaments.Mesh ornaments(DragonBaseEntity dragon) {
-        return null;
+        return this.active().ornaments().get(speciesOf(dragon));
     }
 
     static String speciesOf(DragonBaseEntity dragon) {
@@ -456,10 +493,15 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
     private static record Binding(String parent, double x, double y, double z) {
     }
 
-    private static record HumanModel(ResourceLocation texture, Map<String, List<GeoCube>> cubes) {
+    private static record HumanModel(ResourceLocation texture, Map<String, List<GeoCube>> cubes, List<GeoCube> veil) {
     }
 
-    static record Snapshot(Map<Boolean, ServiceArmorResources.HumanModel> human, Map<String, Integer> slots, Map<String, List<ResourceLocation>> dragon) {
-        static final ServiceArmorResources.Snapshot EMPTY = new ServiceArmorResources.Snapshot(Map.of(), Map.of(), Map.of());
+    static record Snapshot(
+        Map<Boolean, ServiceArmorResources.HumanModel> human,
+        Map<String, Integer> slots,
+        Map<String, List<ResourceLocation>> dragon,
+        Map<String, DragonArmorOrnaments.Mesh> ornaments
+    ) {
+        static final ServiceArmorResources.Snapshot EMPTY = new ServiceArmorResources.Snapshot(Map.of(), Map.of(), Map.of(), Map.of());
     }
 }

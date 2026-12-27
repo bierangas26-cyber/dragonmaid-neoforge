@@ -5,7 +5,6 @@ import com.example.dragonmaid.compat.Reg;
 import com.example.dragonmaid.config.GlobalBalanceConfig;
 import com.example.dragonmaid.config.HumanoidRidingConfig;
 import com.example.dragonmaid.entity.ModEntities;
-import com.example.dragonmaid.item.BladeEnchantments;
 import com.example.dragonmaid.item.ModItems;
 import com.example.dragonmaid.learning.KnowledgeUpgrades;
 import com.example.dragonmaid.menu.ModMenus;
@@ -89,7 +88,6 @@ public class DragonMaid {
 
     public DragonMaid(IEventBus modEventBus, ModContainer modContainer) {
         ModItems.register(modEventBus);
-        BladeEnchantments.register(modEventBus);
         ModRecipes.register(modEventBus);
         ModEntities.register(modEventBus);
         ModParticles.TYPES.register(modEventBus);

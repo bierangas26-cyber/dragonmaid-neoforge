@@ -29,7 +29,6 @@ import software.bernie.geckolib.cache.object.GeoVertex;
 import software.bernie.geckolib.loading.json.raw.Model;
 import software.bernie.geckolib.loading.object.BakedModelFactory;
 import software.bernie.geckolib.loading.object.GeometryTree;
-import software.bernie.geckolib.loading.json.typeadapter.KeyFramesAdapter;
 import software.bernie.geckolib.util.RenderUtil;
 
 public final class DragonArmorOrnaments {
@@ -49,8 +48,10 @@ public final class DragonArmorOrnaments {
             }
          }
 
-         BakedGeoModel baked = BakedModelFactory.getForNamespace("dragonmaid")
-            .constructGeoModel(GeometryTree.fromModel((Model)KeyFramesAdapter.GEO_GSON.fromJson(source, Model.class)));
+          // GeckoLib 4.9 tolerates neither missing bone pivot/rotation/cubes nor a plain Gson;
+          // reuse the same normalize + GEO_GSON path as ServiceArmorResources.loadModel.
+          BakedGeoModel baked = BakedModelFactory.getForNamespace("dragonmaid")
+             .constructGeoModel(GeometryTree.fromModel((Model)GeoModelJson.GSON.fromJson(GeoModelJson.normalize(source), Model.class)));
          ArrayList<DragonArmorOrnaments.Attachment> head = new ArrayList<>();
          ArrayList<DragonArmorOrnaments.Attachment> body = new ArrayList<>();
 

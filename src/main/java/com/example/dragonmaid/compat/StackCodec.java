@@ -17,6 +17,10 @@ public final class StackCodec {
     }
 
     public static CompoundTag save(ItemStack stack, CompoundTag tag) {
+        // parseOptional represents an empty slot with an empty compound. ItemStack.save rejects it.
+        if (stack.isEmpty()) {
+            return tag;
+        }
         Tag saved = stack.save(provider(), tag);
         return saved instanceof CompoundTag compound ? compound : tag;
     }

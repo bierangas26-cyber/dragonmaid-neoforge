@@ -173,10 +173,10 @@ public class ModItems {
         BladePair netherite = blades("netherite", () -> Tiers.NETHERITE, 0.6F, false);
         BladePair dragonbone = blades("dragonbone", () -> IafTiers.DRAGONBONE_TOOL_MATERIAL, 0.6F, false);
         BladePair silver = blades("silver", () -> Tiers.STONE, 0.3F, true);
-        BladePair fire = bloodBlades("fire", () -> IafTiers.BLOODED_DRAGONBONE_TOOL_MATERIAL, IafItems.DRAGONBONE_SWORD_FIRE);
-        BladePair ice = bloodBlades("ice", () -> IafTiers.BLOODED_DRAGONBONE_TOOL_MATERIAL, IafItems.DRAGONBONE_SWORD_ICE);
+        BladePair fire = bloodBlades("fire", () -> IafTiers.BLOODED_DRAGONBONE_TOOL_MATERIAL, () -> IafItems.DRAGONBONE_SWORD_FIRE.get());
+        BladePair ice = bloodBlades("ice", () -> IafTiers.BLOODED_DRAGONBONE_TOOL_MATERIAL, () -> IafItems.DRAGONBONE_SWORD_ICE.get());
         BladePair lightning = bloodBlades(
-            "lightning", () -> IafTiers.BLOODED_DRAGONBONE_TOOL_MATERIAL, IafItems.DRAGONBONE_SWORD_LIGHTNING
+            "lightning", () -> IafTiers.BLOODED_DRAGONBONE_TOOL_MATERIAL, () -> IafItems.DRAGONBONE_SWORD_LIGHTNING.get()
         );
         CREATIVE_BLADES = List.of(wooden, stone, copper, silver, iron, golden, diamond, netherite, dragonbone, fire, ice, lightning);
     }

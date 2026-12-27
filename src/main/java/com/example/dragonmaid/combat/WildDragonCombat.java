@@ -52,7 +52,7 @@ public final class WildDragonCombat {
          && !dragon.isModelDead()
          && !HumanoidLife.isInjured(dragon)
          && !DragonForms.state(dragon).dragonmaid$isRecoveryRest()
-         && !BladeCompat.isReturningToRest(DragonForms.state(dragon))
+         && !DragonForms.state(dragon).dragonmaid$isReturningToRest()
          && dragon.getCommand() != 1
          && !dragon.isOrderedToSit()
          && !dragon.isSleeping()

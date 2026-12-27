@@ -103,18 +103,21 @@ public final class StarterWorldData extends SavedData {
 
         ServerLevel level = player.server.overworld();
         StarterWorldData data = level.getDataStorage().get(FACTORY, ID);
-        if (data == null || data.delivered || !data.settings.enabled || data.owner == null || !player.getUUID().equals(data.owner)) {
+        if (data == null) {
             return;
         }
 
         try {
-            data.deliver(player);
+            data.deliverIfEligible(player);
         } catch (RuntimeException exception) {
             LoggerFactory.getLogger("DragonMaidStarter").error("Starting companion remains pending", exception);
         }
     }
 
-    private void deliver(ServerPlayer player) {
+    void deliverIfEligible(ServerPlayer player) {
+        if (this.delivered || !this.settings.enabled || !player.getUUID().equals(this.owner)) {
+            return;
+        }
         this.settings.normalize(StarterConfig.limits(false));
         this.settings.resolveRandomAppearance(this.dragon);
         if (this.settings.isEgg()) {
