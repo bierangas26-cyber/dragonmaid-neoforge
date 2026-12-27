@@ -1,0 +1,27 @@
+# 1.20.1 验证记录 · 2026-12-28
+
+本次检查的正式包为 [dragonmaid-neoforge-1.20.1-1.2.7-neoforge.1.jar](../download-cn/dragonmaid-neoforge-1.20.1-1.2.7-neoforge.1.jar)，10,314,587 字节。SHA-256 请核对[校验文件](../download-cn/sha256.txt)。客户端与独立服务端的加载副本和本文件逐字节一致。
+
+## 已验证
+
+- 在 NeoForge 47.1.106、Java 17、Ice and Fire CE 1.3.1-bugfix 下完成联机、生成冰龙与电龙、检查主手武器、和服的头颈身尾四件装备、召回台方块与创造物品栏。测试场景通过命令设置龙的形态与装备。
+- 两次独立服务端冒烟测试分别使用新配置与重启后的配置。验证了 69 条配方、4 种刀剑附魔的适用范围及各级数值、12 种初始龙及龙蛋、格挡起始帧、三圣龙晶和普通龙晶绑定。倒计时命令对火龙和电龙蛋设置剩余时间，对未冻结冰龙蛋返回预期提示。
+- 正式包通过 `tools/verify_jar.py` 校验，含 85 项 Mixin 声明、SRG 映射表及 69 条配方，未包含测试订阅器或第三方模组 JAR。
+
+[联机画面](screenshots/20261228/multiplayer.png) · [创造物品栏](screenshots/20261228/creative.png)
+
+## 如何复查
+
+按 [README](../README.md) 配置构建环境。执行 `gradlew.bat clean build -PsmokeTests`，只把输出的 `-smoke.jar` 和前置模组放到临时专用服务端，启动并检查日志。请勿将测试包放进玩家存档或与正式包并装。以下为成功标志。
+
+```text
+DRAGONMAID_SMOKE_PASS recipes=69 enchantments=4 variants=12 motion=true crystals=2 eggs=12
+```
+
+停止测试服后执行 `gradlew.bat clean build` 生成正式版。测试逻辑见 [PortSmokeTests.java](../src/smoke/java/com/example/dragonmaid/smoke/PortSmokeTests.java)。
+
+## 已知限制
+
+- 未安装 Farmer's Delight 时，CE 报出 5 条 `iceandfire:delight/` 烹饪配方解析错误。Dragon Maid 的 69 条配方全部载入。
+- 首次写入配置时，Jupiter 可能提示无法为 `humanoidMeleeMode` 创建界面项。旧测试配置曾触发一次重复键重载异常。新配置和重启实测未复现，前后文件校验值一致，正式包测试中的 TOML 均可解析。
+- 未逐项测试完整孵化过程、骑乘相机、光影兼容和多人长时间运行。使用通用渲染路径，光影环境下保守关闭人形龙遮挡剔除。

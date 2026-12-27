@@ -1,0 +1,20 @@
+docs/screenshots/**/*.tmp
+_mdg_classes/
+.gradle/
+build/
+build-*.log
+_srgwork/
+_tools/
+_mdg*.jar
+*.log
+libs/*.jar
+run/
+*.iml
+.idea/
+# Local import diagnostics and workbench notes
+/docs-mdg-legacy.md
+/docs/BASELINE-REPORT.md
+/docs/baseline-compile-errors.txt
+/docs/1.20.1-VERIFICATION.md
+/docs/screenshots/20261122-1.20.1/
+/tools/parse-errors.ps1
