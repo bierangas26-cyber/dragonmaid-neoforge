@@ -1,5 +1,7 @@
 # DM GameTest 报告 — NeoForge 1.21.1 headless 自动化测试
 
+> 本页保留早期测试记录。当前构建、测试结果、已修复问题与已知限制详见 [1.2.7 最新验收记录](VERIFICATION.md)。
+
 生成时间：2026-11-01 18:2x（Asia/Shanghai）
 项目：`D:\BaiduNetdiskDownload\projects\medieval-world\dragonmaid-port`
 执行者：子代理（GameTest 专项），与另一个并行子代理共用同一工作区（见 §7 冲突说明）

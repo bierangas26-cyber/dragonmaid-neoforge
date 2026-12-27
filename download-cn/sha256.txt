@@ -1,1 +1,2 @@
 048fe70382df6e7bf0e10978caf7aeb9ef9de06e484c8e67c9fb58d3f1ebcd00  dragonmaid-neoforge-1.21.1-1.2.0-beta.4-neoforge.1.jar
+2bddd38750e4ef55abe932dbd2147b99355599a85f01f21910b0ec9a80309e84  dragonmaid-neoforge-1.21.1-1.2.7-neoforge.1.jar

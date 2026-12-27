@@ -1,5 +1,7 @@
 # 1.2.0 验收测试清单（ACCEPTANCE TEST）
 
+> 本页保留早期测试记录。当前构建、测试结果、已修复问题与已知限制详见 [1.2.7 最新验收记录](VERIFICATION.md)。
+
 适用版本：`1.2.0-beta.4-neoforge.1`（jar sha256 `048FE70382DF6E7BF0E10978CAF7AEB9EF9DE06E484C8E67C9FB58D3F1EBCD00`）
 
 ## 安装前提

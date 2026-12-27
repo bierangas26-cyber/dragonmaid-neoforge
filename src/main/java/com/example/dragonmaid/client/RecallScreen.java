@@ -210,7 +210,6 @@ public final class RecallScreen extends AbstractContainerScreen<RecallMenu> {
     }
 
     public void render(GuiGraphics graphics, int x, int y, float partialTick) {
-        this.renderBackground(graphics, x, y, partialTick);
         super.render(graphics, x, y, partialTick);
         this.renderTooltip(graphics, x, y);
     }

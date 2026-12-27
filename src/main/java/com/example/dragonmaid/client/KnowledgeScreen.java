@@ -220,7 +220,6 @@ public final class KnowledgeScreen extends AbstractContainerScreen<KnowledgeMenu
     }
 
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
-        this.renderBackground(g, mouseX, mouseY, partial);
         super.render(g, mouseX, mouseY, partial);
         this.renderTooltip(g, mouseX, mouseY);
 

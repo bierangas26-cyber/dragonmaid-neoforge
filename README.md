@@ -1,136 +1,42 @@
-# Dragon Maid Companion — NeoForge 1.21.1 社区移植（非官方）
+# Dragon Maid Companion · NeoForge 社区移植
 
-> **原作者 / 原 mod**：Dragon Maid Companion 1.2.7（作者：**别思丶**）
-> **本仓库**：1.20.1 Forge → **Minecraft 1.21.1 / NeoForge 21.1.248+**（开发编译目标 21.1.264）的社区移植
-> **性质**：非官方、**非盈利**、仅供个人与免费整合包使用。
-> 📄 **交接文档**：[HANDOVER.md](HANDOVER.md)（构建 / 测试 / 发布流程 / 待办 / 踩坑，接手维护者先读）
+原作 **Dragon Maid Companion 1.2.7** 由 **别思丶 / EvenFlowInShipGirl** 创作。这里提供非官方、免费、非商业的 NeoForge 移植版 **1.2.7-neoforge.1**。
 
-## ⬇️ 最新移植：1.2.7（分支 `port/1.2.7`）
+## 按游戏版本下载
 
-> **状态**：上游 1.2.7 已移植；`gradle clean build` 通过，`runGameTestServer` **15/15 required tests passed**。
-> 本轮为**本地构建、尚未发布 release**（GitHub 推送待恢复）。
-> 本地 jar：`build/libs/dragonmaid-neoforge-1.21.1-1.2.7-neoforge.1.jar`（10,345,018 B · sha256 `B1CBDC174F14C79868CD4EB64F2EACC68711E4DE660CF027F1918BB007BE4809`）
-> 验证记录：[docs/1.2.7-VERIFICATION.md](docs/1.2.7-VERIFICATION.md) · 上游增量：[docs/UPSTREAM-1.2.7-DELTA.md](docs/UPSTREAM-1.2.7-DELTA.md)
+| Minecraft | 成品 | NeoForge | Java | 冰火传说社区版 | 源码 |
+| --- | --- | --- | --- | --- | --- |
+| 1.21.1 | [下载 1.21.1 JAR](https://github.com/bierangas26-cyber/dragonmaid-neoforge/raw/refs/heads/main/download-cn/dragonmaid-neoforge-1.21.1-1.2.7-neoforge.1.jar) | 21.1.248 起，推荐 21.1.264 | 21 | 2.2 | [main](https://github.com/bierangas26-cyber/dragonmaid-neoforge/tree/main) |
+| 1.20.1 | [下载 1.20.1 JAR](https://github.com/bierangas26-cyber/dragonmaid-neoforge/raw/refs/heads/mc-1.20.1/download-cn/dragonmaid-neoforge-1.20.1-1.2.7-neoforge.1.jar) | 47.1.106 | 17 | 1.3.1-bugfix | [mc-1.20.1](https://github.com/bierangas26-cyber/dragonmaid-neoforge/tree/mc-1.20.1) |
 
-## ⬇️ 上一版发布（1.2.0-beta.4 · MC 1.21.1 / NeoForge）
+先备份存档。移除同一实例中旧版或原版的 `dragonmaid`，把对应的 JAR 和下表同一行的前置模组放入游戏的 `mods/`。联机时客户端和服务端都要安装。两个 Minecraft 版本请使用独立实例。
 
-> 7,267,457 B · sha256 `048FE70382DF6E7BF0E10978CAF7AEB9EF9DE06E484C8E67C9FB58D3F1EBCD00`
+| Minecraft | 已验证的前置组合 |
+| --- | --- |
+| 1.21.1 | Ice and Fire Community Edition 2.2、Uranus 2.4.1、Jupiter 2.3.7、GeckoLib 4.9.2、Patchouli 1.21.1-93、Architectury 13.0.11 |
+| 1.20.1 | Ice and Fire Community Edition 1.3.1-bugfix、Uranus 2.2.6-bugfix.2、Jupiter 2.3.7、GeckoLib 4.8.5、Patchouli 1.20.1-85 |
 
-| 渠道 | 链接 | 说明 |
-|---|---|---|
-| **GitHub Release（推荐）** | [最新版下载页](https://github.com/bierangas26-cyber/dragonmaid-neoforge/releases/tag/v1.2.0-beta.4-neoforge.1) · [jar 直达](https://github.com/bierangas26-cyber/dragonmaid-neoforge/releases/download/v1.2.0-beta.4-neoforge.1/dragonmaid-neoforge-1.21.1-1.2.0-beta.4-neoforge.1.jar) | ✅ 追平原版 1.2.0-beta.4 |
-| **国内镜像（GitHub 慢时用）** | [download-cn/](download-cn/)（中文安装说明 + sha256） · [jar 直达](download-cn/dragonmaid-neoforge-1.21.1-1.2.0-beta.4-neoforge.1.jar) | ✅ 可用 |
-| GitHub Release（旧版） | [v1.1.0-beta.2-neoforge.2](https://github.com/bierangas26-cyber/dragonmaid-neoforge/releases/tag/v1.1.0-beta.2-neoforge.2) | ✅ 保留（IAF CE 2.2 兼容） |
-| CurseForge | [Dragon Maid Companion: NeoForge 1.21.1](https://www.curseforge.com/minecraft/mc-mods/dragon-maid-companion-neoforge) | ⏳ 审核中（新项目首次提交需人工审核） |
+1.20.1 的前置使用 Forge 1.20.1 构建，CE 已内嵌 Architectury。1.21.1 使用 NeoForge 构建，CE 2.2 无需 Citadel。两版的 Jade 和 JEI 均为可选。第三方模组请从各自项目获取。
 
-> 完整验证记录（构建/GameTest/服务端冒烟/客户端实机截图）：[docs/1.2-VERIFICATION.md](docs/1.2-VERIFICATION.md)
+## 本分支 · 1.21.1
 
-> **neoforge.2 变更**：适配 Ice and Fire Community Edition **2.2**（2026-11-05 发布）。
-> IAF CE 2.2 把 `MultipartPartEntity` 改成了 NeoForge `PartEntity`，旧 mixin 会导致启动即崩，详见 [docs/IAFCE-2.2-COMPAT.md](docs/IAFCE-2.2-COMPAT.md)。
+本版补齐了人形龙手持武器、动作、翼膜和龙铠装饰。修复了空手同步导致的联机异常、人形阴影过大、起始伙伴预览被背景遮挡等问题。刀剑附魔、龙血升级、三圣龙晶和开局伙伴交付均有回归测试。
 
-最终发布 jar（1.2.0-beta.4-neoforge.1）：`dragonmaid-neoforge-1.21.1-1.2.0-beta.4-neoforge.1.jar`
-size `7,267,457 B` / sha256 `048FE70382DF6E7BF0E10978CAF7AEB9EF9DE06E484C8E67C9FB58D3F1EBCD00`
+[安装和校验](download-cn/README.md) · [实测记录](docs/VERIFICATION.md) · [维护说明](HANDOVER.md) · [1.2.0 旧版](https://github.com/bierangas26-cyber/dragonmaid-neoforge/releases/tag/v1.2.0-beta.4-neoforge.1)
 
-## 授权说明
+![1.21.1 联机实测，两套龙铠、刀剑和召回台](docs/screenshots/20261228/multiplayer.png)
 
-本移植已获得原作者许可，并同意**公开发布**（含 CurseForge 等平台，免费分发）。原作者会在其原 mod 页面同步本社区移植的下载链接。使用本仓库即表示你同意：
+### 从源码构建
 
-1. **必须署名原作者**（别思丶）与原 mod（Dragon Maid Companion）；
-2. 标注为**社区移植（非官方）**，不得让人误以为是作者官方发布；
-3. **保持免费分发**：不得收费（含付费整合包、赞助解锁、付费下载）；
-4. 原 mod 的贴图/模型/动画/音效等资产版权归原作者所有。
+准备 JDK 21 和 Gradle 8.8，按 [libs 清单](libs/README.md) 放置编译依赖。在仓库根目录执行以下命令，校验脚本需要 Python 3.11 或更高版本。
 
-若原作者发布官方 NeoForge 版本，请优先使用官方版本。本移植的更新会与作者版本保持同步。
-
----
-
-## 当前状态
-
-| 项 | 结果 |
-|---|---|
-| 加载 / 启动（NeoForge 1.21.1 服务端） | ✅ PASS（`Done` 正常，无本 mod 相关异常） |
-| 资产一致性 | ✅ 359/359 内容文件逐字节一致（唯一有意偏离：`pack.mcmeta` 升级为 1.21.1 格式，见 [docs/asset-sha256.md](docs/asset-sha256.md)） |
-| R1 生成 / 存活 | ✅ PASS |
-| R2 驯服（NBT） | ✅ PASS |
-| R3 化形（服务端状态） | ✅ PASS |
-| R3b 化形（客户端按钮/同步/人形渲染） | ✅ PASS |
-| R4 护卫跟随 | ✅ PASS |
-| R5 龙息（战斗） | ✅ PASS |
-| R6 龙甲渲染（silver 头部） | ✅ PASS |
-| R7 护卫战斗崩溃回归 | ✅ PASS（无复现） |
-| 日志横切（dragonmaid 相关 ERROR/WARN） | ✅ 0 |
-
-详细验证记录（含命令、日志行）：[docs/PORT-STATUS.md](docs/PORT-STATUS.md)、[docs/TASK7-CLIENT-EVIDENCE.md](docs/TASK7-CLIENT-EVIDENCE.md)。
-
-### 尚未覆盖 / 已知限制
-
-- 龙甲的**其它材质**（gold / diamond / dragonsteel_*）与 **body / tail** 部位的贴图未逐一验证（本轮只验了 silver 头部）；
-- 长时间运行、多人服务器压力、与其它整合包的组合兼容性未做长跑验证；
-- IAF CE 2.0 **已删除的 API** 对应功能（如石化、龙炉等）在本移植中标记为**不支持**，详见 [docs/IAF-CE-MAPPING.md](docs/IAF-CE-MAPPING.md)；
-- 仅适配 **IAF Community Edition 2.0**，与旧版 Ice and Fire 2.x 不兼容。
-
----
-
-## 环境要求
-
-| 项 | 版本 |
-|---|---|
-| Minecraft | 1.21.1 |
-| NeoForge | 21.1.264（其它 21.1.x 理论兼容，未逐一验证） |
-| Java | 21 |
-| Gradle（仅构建） | 8.8+ |
-
-### 运行时依赖（必须一起装）
-
-- **Ice and Fire Community Edition 2.2+**（`iceandfire-2.2.jar`；2.0 / 2.1.x 不支持）
-- **uranus** 2.4.1+ / **jupiter** 2.3.7+（IAF CE 的前置，2.2 起不再需要 Citadel）
-- **GeckoLib** 4.9.2（NeoForge 1.21.1 版）
-- **Patchouli** 1.21.1-93+
-- JEI（可选）
-
-> 这些 jar **不随本仓库分发**，请自行下载后放到 `libs/`（编译用）与游戏 `mods/`（运行用），清单见 [libs/README.md](libs/README.md)。
-
----
-
-## 构建
-
-```bash
-# 1) 把依赖 jar 放进 libs/（见 libs/README.md）
-# 2) 用 JDK 21 构建
-export JAVA_HOME=/path/to/jdk21      # Windows: set JAVA_HOME=D:\path\to\jdk21
-gradle build
-# 产物：build/libs/dragonmaid-neoforge-1.21.1-<version>.jar
+```shell
+gradle clean build runGameTestServer
+python tools/verify_jar.py build/libs/dragonmaid-neoforge-1.21.1-1.2.7-neoforge.1.jar
 ```
 
-本工程没有内置 Gradle Wrapper，用系统 Gradle 8.8+ 即可；构建脚本见 [build.gradle](build.gradle)。
+## 署名与使用
 
-## 安装
+请保留原作与作者署名，注明非官方社区移植。原作贴图、模型、动画、音效及手册等资产版权归原作者所有。仅限免费、非商业使用，禁止收费分发或付费解锁。请优先使用作者发布的官方版本。详见[使用条款](LICENSE.md)。
 
-1. 安装 Minecraft 1.21.1 + NeoForge 21.1.264；
-2. 把依赖（IAF CE 2.0 / uranus / jupiter / GeckoLib / Patchouli）与本 mod 的 jar 一起放进 `mods/`；
-3. 启动游戏即可。
-
----
-
-## 目录结构
-
-```
-src/main/java/        移植后的 Java 源码（1.21.1 API）
-src/main/resources/   assets / data（来自原 mod，逐字节保留）
-docs/                 移植记录、验证证据、IAF CE API 对照
-libs/                 依赖 jar 放置处（不提交）
-build.gradle          构建脚本（moddev 2.0.141）
-excluded.txt          1.21.1 下不参与编译的源文件清单
-```
-
-## 致谢
-
-- 原作者 **别思丶** —— 原 mod 与全部美术/动画资产；
-- Ice and Fire Community Edition 团队 —— 1.21.1 的 IAF 基础；
-- GeckoLib / Patchouli —— 动画与手册库。
-
----
-
-## English summary
-
-Unofficial **1.21.1 / NeoForge 21.1.264** port of *Dragon Maid Companion* 1.1.0-beta.2 by **别思丶**. Ported with the author's permission for **non-commercial** use only. Original assets remain the author's property; attribution and non-commercial terms are mandatory. Requires Ice and Fire Community Edition 2.0 (+ uranus/jupiter), GeckoLib 4.9.2 and Patchouli. Verified: mod load, entity spawn, taming, transformation (server+client), escort follow, breath combat, dragon armor rendering, escort-combat crash regression (10/10 checks). See `docs/PORT-STATUS.md` for evidence.
+Unofficial, non-commercial NeoForge port of Dragon Maid Companion 1.2.7 by 别思丶 / EvenFlowInShipGirl. All rights to the original assets remain with their creator.

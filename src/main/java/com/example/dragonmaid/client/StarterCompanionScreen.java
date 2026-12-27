@@ -455,7 +455,8 @@ public final class StarterCompanionScreen extends Screen {
    }
 
    public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
-      this.renderBackground(g, 0, 0, this.minecraft.getTimer().getGameTimeDeltaPartialTick(false));
+      // Screen.render draws the panorama and blur in 1.21. Draw the preview and labels afterwards.
+      super.render(g, mouseX, mouseY, partial);
       g.drawCenteredString(this.font, this.title, this.width / 2, 12, 16777215);
       this.renderPreview(g, mouseX, mouseY, partial);
 
@@ -469,7 +470,6 @@ public final class StarterCompanionScreen extends Screen {
          g.drawString(this.font, value, pos[0], pos[1], 16777215);
       }
 
-      super.render(g, mouseX, mouseY, partial);
       if (this.category == 0 && this.page == 0 && !this.draft.isEgg()) {
          for (int i = 0; i < 2; i++) {
             int[] p = this.labelPositions.get(i);
@@ -565,9 +565,8 @@ public final class StarterCompanionScreen extends Screen {
       }
 
       public void render(GuiGraphics g, int x, int y, float partial) {
-         this.renderBackground(g, 0, 0, this.minecraft.getTimer().getGameTimeDeltaPartialTick(false));
-         g.drawCenteredString(this.font, this.title, this.width / 2, 20, 16777215);
          super.render(g, x, y, partial);
+         g.drawCenteredString(this.font, this.title, this.width / 2, 20, 16777215);
 
          for (int i = 0; i < this.cells.size(); i++) {
             Button b = this.cells.get(i);

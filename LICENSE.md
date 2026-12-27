@@ -2,7 +2,7 @@
 
 ## 1. 授权状态
 
-原 mod：**Dragon Maid Companion**（作者：**别思丶**），版本 1.1.0-beta.2（Minecraft 1.20.1 / Forge）。
+原 mod：**Dragon Maid Companion**（作者：**别思丶**），当前移植基于 1.2.7（Minecraft 1.20.1 / Forge）。
 
 本移植（1.21.1 / NeoForge）已获得原作者许可，**允许公开发布与免费分发**（原作者会在原 mod 页面同步本移植链接）。
 
