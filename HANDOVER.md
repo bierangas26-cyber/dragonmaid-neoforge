@@ -6,7 +6,7 @@
 
 | 分支 | 环境 | 验证 |
 | --- | --- | --- |
-| `main` 与 `port/1.2.7` | Minecraft 1.21.1、NeoForge 21.1.264、IAF CE 2.2、JDK 21、Gradle 8.8 | [24 项 GameTest、联机与新世界实测](docs/VERIFICATION.md) |
+| `main` 与 `port/1.2.7` | Minecraft 1.21.1、NeoForge 21.1.264、IAF CE 2.2、JDK 21、Gradle 8.8 | [25 项 GameTest、联机与新世界实测](docs/VERIFICATION.md) |
 | [mc-1.20.1](https://github.com/bierangas26-cyber/dragonmaid-neoforge/tree/mc-1.20.1) | Minecraft 1.20.1、NeoForge 47.1.106、IAF CE 1.3.1-bugfix、JDK 17 | [专用服冒烟测试和客户端实测](https://github.com/bierangas26-cyber/dragonmaid-neoforge/blob/mc-1.20.1/docs/VERIFICATION.md) |
 
 两个分支使用不同的映射、资源路径与网络 API，各自维护 `download-cn/`、`libs/README.md` 和 `tools/verify_jar.py`。请按目标分支的 README 构建。1.21.1 的 GameTest 优先从 `libs/` 读取前置，亦可用 `-PgametestModsDir=路径` 指定备用目录。

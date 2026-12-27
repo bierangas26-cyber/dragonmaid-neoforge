@@ -1,6 +1,9 @@
 package com.example.dragonmaid.starter;
 
+import com.example.dragonmaid.advancement.DragonAdvancements;
 import com.example.dragonmaid.compat.StackNbt;
+import com.example.dragonmaid.item.ModItems;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.gametest.GameTestSupport;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
@@ -19,6 +22,28 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("dragonmaid")
 @PrefixGameTestTemplate(false)
 public final class StarterDeliveryGameTests {
+    @GameTest(template = GameTestSupport.TEMPLATE)
+    public static void guideGrantedOnlyOnFirstLogin(GameTestHelper helper) {
+        var player = GameTestSupport.mockPlayer(helper);
+        try {
+            var guide = ModItems.DRAGON_MAID_GUIDE.get();
+            var welcome = player.server.getAdvancements().get(DragonAdvancements.WELCOME);
+            helper.assertTrue(welcome != null, "missing welcome advancement");
+            // A mock login can already have been dispatched by the game test server.
+            player.getAdvancements().revoke(welcome, "completed");
+            player.getInventory().clearContent();
+            DragonAdvancements.login(new PlayerLoggedInEvent(player));
+            helper.assertTrue(player.getInventory().countItem(guide) == 1, "missing first login guide");
+            helper.assertTrue(player.getAdvancements().getOrStartProgress(welcome).isDone(), "welcome not awarded");
+            player.getInventory().clearContent();
+            DragonAdvancements.login(new PlayerLoggedInEvent(player));
+            helper.assertTrue(player.getInventory().countItem(guide) == 0, "guide duplicated on later login");
+            helper.succeed();
+        } finally {
+            GameTestSupport.releasePlayer(helper, player);
+        }
+    }
+
     @GameTest(template = GameTestSupport.TEMPLATE)
     public static void starterHornReleasesOnceForOwner(GameTestHelper helper) {
         var owner = GameTestSupport.mockPlayer(helper);

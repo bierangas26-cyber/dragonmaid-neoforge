@@ -1,11 +1,12 @@
 package com.example.dragonmaid.advancement;
 
+import com.example.dragonmaid.DragonMaidConfig;
 import com.example.dragonmaid.data.DragonForms;
+import com.example.dragonmaid.item.ModItems;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import net.minecraft.advancements.Advancement;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,16 +42,25 @@ public final class DragonAdvancements {
     }
 
     public static void award(ServerPlayer player, ResourceLocation id) {
+        awardIfNew(player, id);
+    }
+
+    private static boolean awardIfNew(ServerPlayer player, ResourceLocation id) {
         AdvancementHolder advancement = player.server.getAdvancements().get(id);
-        if (advancement != null && !player.getAdvancements().getOrStartProgress(advancement).isDone()) {
-            player.getAdvancements().award(advancement, "completed");
-        }
+        return advancement != null && !player.getAdvancements().getOrStartProgress(advancement).isDone()
+            && player.getAdvancements().award(advancement, CRITERION);
     }
 
     @SubscribeEvent
     public static void login(PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer serverplayer) {
-            award(serverplayer, WELCOME);
+            // The root advancement unlocks the recipe. The configured item is a one-time login gift.
+            if (awardIfNew(serverplayer, WELCOME) && DragonMaidConfig.GIVE_STARTER_GUIDE.get()) {
+                var guide = ModItems.DRAGON_MAID_GUIDE.get().getDefaultInstance();
+                if (!serverplayer.getInventory().add(guide)) {
+                    serverplayer.drop(guide, false);
+                }
+            }
             HumanoidCompanions.check(serverplayer);
         }
     }
