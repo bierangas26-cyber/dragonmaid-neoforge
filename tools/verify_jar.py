@@ -50,6 +50,11 @@ with ZipFile(path) as jar:
             mesh = json.loads(jar.read(name))
             model = 'assets/' + mesh['model'].replace(':', '/')
             assert hashlib.sha256(jar.read(model)).hexdigest() == mesh['model_sha256'], name
+    armor = 'assets/dragonmaid/armor/female_chestplate_male_base_front'
+    spec = json.loads(jar.read(armor + '_contract.json'))
+    geometry = 'assets/' + spec['geometry'].replace(':', '/')
+    assert hashlib.sha256(jar.read(geometry)).hexdigest() == spec['geometry_sha256']
+    assert hashlib.sha256(jar.read(armor + '_uv.json')).hexdigest() == spec['uv_sha256']
     if modern:
         for armor in ('head', 'neck', 'body', 'tail'):
             assert f'{prefix}service_dragon_armor_{armor}_dyed.json' in entries, armor
