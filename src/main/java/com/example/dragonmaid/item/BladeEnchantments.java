@@ -1,11 +1,11 @@
 package com.example.dragonmaid.item;
 
+import com.example.dragonmaid.combat.WeaponRules;
 import java.util.Map;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -49,9 +49,7 @@ public final class BladeEnchantments {
    public static final RegistryObject<Enchantment> SECOND_CHANCE = ENCHANTMENTS.register("second_chance", () -> new BladeEnchantments.BladeEnchantment(LONGSWORD));
    public static final RegistryObject<Enchantment> STEADY_GUARD = ENCHANTMENTS.register("steady_guard", () -> new BladeEnchantments.BladeEnchantment(LONGSWORD));
    public static final RegistryObject<Enchantment> DEFLECTION = ENCHANTMENTS.register("deflection", () -> new BladeEnchantments.BladeEnchantment(LONGSWORD));
-   private static final float[] WINDSTEP_SPEED = new float[]{0.4F, 0.6F, 0.9F, 1.2F};
-   private static final float[] SECOND_CHANCE_PROBABILITY = new float[]{0.0F, 0.125F, 0.25F, 0.35F};
-   private static final float[] DEFLECTION_PROBABILITY = new float[]{0.0F, 0.15F, 0.3F, 0.5F};
+   public static final RegistryObject<Enchantment> QUICK_DRAW = ENCHANTMENTS.register("quick_draw", () -> new BladeEnchantments.BladeEnchantment(KATANA));
 
    private BladeEnchantments() {
    }
@@ -62,25 +60,30 @@ public final class BladeEnchantments {
 
    public static float chargeMovement(ItemStack katana) {
       int level = EnchantmentHelper.getItemEnchantmentLevel((Enchantment)WINDSTEP.get(), katana);
-      return WINDSTEP_SPEED[Mth.clamp(level, 0, WINDSTEP_SPEED.length - 1)];
+      return WeaponRules.chargeMovement(level);
    }
 
    public static boolean hasWindstep(ItemStack katana) {
       return EnchantmentHelper.getItemEnchantmentLevel((Enchantment)WINDSTEP.get(), katana) > 0;
    }
 
+   public static int chargeStageTicks(ItemStack katana) {
+      int level = EnchantmentHelper.getItemEnchantmentLevel((Enchantment)QUICK_DRAW.get(), katana);
+      return WeaponRules.chargeStageTicks(level);
+   }
+
    public static float counterChance(ItemStack longsword) {
       int level = EnchantmentHelper.getItemEnchantmentLevel((Enchantment)SECOND_CHANCE.get(), longsword);
-      return SECOND_CHANCE_PROBABILITY[Mth.clamp(level, 0, SECOND_CHANCE_PROBABILITY.length - 1)];
+      return WeaponRules.counterChance(level);
    }
 
    public static int parryBonusTicks(ItemStack longsword) {
-      return 5 * Mth.clamp(EnchantmentHelper.getItemEnchantmentLevel((Enchantment)STEADY_GUARD.get(), longsword), 0, 3);
+      return WeaponRules.parryBonusTicks(EnchantmentHelper.getItemEnchantmentLevel((Enchantment)STEADY_GUARD.get(), longsword));
    }
 
    public static float deflectionChance(ItemStack longsword) {
       int level = EnchantmentHelper.getItemEnchantmentLevel((Enchantment)DEFLECTION.get(), longsword);
-      return DEFLECTION_PROBABILITY[Mth.clamp(level, 0, DEFLECTION_PROBABILITY.length - 1)];
+      return WeaponRules.deflectionChance(level);
    }
 
    @SubscribeEvent(
@@ -94,8 +97,8 @@ public final class BladeEnchantments {
             if (enchantment instanceof BladeEnchantments.BladeEnchantment) {
                String key = enchantment.getDescriptionId() + ".desc";
                if (event.getToolTip().stream().noneMatch((line) -> {
-                  ComponentContents patt4324$temp = line.getContents();
-                  if (patt4324$temp instanceof TranslatableContents translatable) {
+                  ComponentContents patt4259$temp = line.getContents();
+                  if (patt4259$temp instanceof TranslatableContents translatable) {
                      if (key.equals(translatable.getKey())) {
                         return true;
                      }

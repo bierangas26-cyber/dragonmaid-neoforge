@@ -2,6 +2,7 @@ package com.example.dragonmaid.combat;
 
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidWater;
+import com.example.dragonmaid.movement.HumanoidFlight;
 import com.iafenvoy.uranus.animation.IAnimatedEntity;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.entity.EntityFireDragon;
@@ -89,7 +90,10 @@ public final class KnowledgeSupport {
                      Player owner = (Player)distance;
                      if (owner.isAlive() && !owner.isSpectator() && !owner.isRemoved() && owner.level() == level) {
                         double distanceR645 = dragon.distanceToSqr(owner);
-                        if (rankR176 >= 3 && within(distanceR645, protectionRange)) {
+                        boolean ridingFireDragon = hasRiddenFireProtection(dragon, owner);
+                        if (ridingFireDragon) {
+                           protect(owner, MobEffects.FIRE_RESISTANCE);
+                        } else if (rankR176 >= 3 && within(distanceR645, protectionRange)) {
                            if (ice && owner.isEyeInFluid(FluidTags.WATER)) {
                               protect(owner, MobEffects.WATER_BREATHING);
                            } else if (!ice && (level.dimension().equals(Level.NETHER) || owner.isOnFire())) {
@@ -120,9 +124,19 @@ public final class KnowledgeSupport {
 
    }
 
+   public static boolean hasRiddenFireProtection(EntityDragonBase dragon, Player rider) {
+      if (dragon instanceof KnowledgeSupport.FireRiderAccess fire) {
+         if (fire.dragonmaid$hasFireRiderProtection() && HumanoidFlight.validRider(dragon, rider)) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
    public static boolean needsHydraFire(EntityDragonBase dragon, LivingEntity target) {
       if (dragon instanceof EntityFireDragon && dragon.isTame() && dragon.getOwnerUUID() != null && DragonForms.state(dragon).dragonmaid$getKnowledgeLevel() >= 2 && dragon.getCommand() != 1 && !dragon.isOrderedToSit() && target instanceof EntityHydra hydra) {
-         if (hydra.isAlive() && !hydra.isRemoved() && hydra.level() == dragon.level() && !hydra.isOnFire() && !hydra.fireImmune() && !hydra.isInWaterOrBubble() && HumanoidTargetGoal.isEnemy(dragon, hydra)) {
+         if (hydra.isAlive() && !hydra.isRemoved() && hydra.level() == com.example.dragonmaid.util.DragonLevels.of(dragon) && !hydra.isOnFire() && !hydra.fireImmune() && !hydra.isInWaterOrBubble() && HumanoidTargetGoal.isEnemy(dragon, hydra)) {
             return true;
          }
       }
@@ -209,5 +223,13 @@ public final class KnowledgeSupport {
             return true;
          }
       }
+   }
+
+   public interface FireRiderAccess {
+      void dragonmaid$defineFireRiderProtection();
+
+      boolean dragonmaid$hasFireRiderProtection();
+
+      void dragonmaid$setFireRiderProtection(boolean var1);
    }
 }

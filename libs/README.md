@@ -13,5 +13,6 @@
 | `mclib-20.jar` | GeckoLib 内嵌的 mclib 编译依赖 |
 | `jade-11.13.3.jar` | Jade，运行时可选 |
 | `jei-15.75.0.239.jar` | JEI，运行时可选 |
+| curios-5.14.1.jar | Curios Forge 5.14.1，运行时可选 |
 
 运行时使用原版依赖文件名即可。不要把重命名的副本和原版同时放入游戏的 mods 目录。

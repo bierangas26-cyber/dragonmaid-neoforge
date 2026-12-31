@@ -4,6 +4,7 @@ import com.example.dragonmaid.accessory.DragonHands;
 import com.example.dragonmaid.combat.GuardEscort;
 import com.example.dragonmaid.combat.HumanoidCombat;
 import com.example.dragonmaid.combat.HumanoidTargetGoal;
+import com.example.dragonmaid.combat.LivingSealCombat;
 import com.example.dragonmaid.combat.LongswordProjectiles;
 import com.example.dragonmaid.combat.SpecialWeapons;
 import com.example.dragonmaid.combat.TailSweepSync;
@@ -227,6 +228,7 @@ public final class DragonTridentFlight extends ThrownTrident {
                flight.setPos(origin);
                flight.shoot(direction.x, direction.y, direction.z, speed, 0.0F);
                if (level.addFreshEntity(flight) && handsR905.trackFlight(flight)) {
+                  LivingSealCombat.rememberShot(dragon, flight);
                   dragon.playSound(SoundEvents.TRIDENT_THROW, 1.0F, 1.0F);
                   return flight;
                }
@@ -255,7 +257,7 @@ public final class DragonTridentFlight extends ThrownTrident {
    }
 
    public boolean validFor(EntityDragonBase dragon) {
-      return dragon.level() == this.level() && this.getOwner() == dragon && this.level().getGameTime() < this.returnAt && canHoldFlight(dragon) && DragonHands.mainHand(dragon) == this.original && SpecialWeapons.throwableIceTrident(dragon, this.original);
+      return com.example.dragonmaid.util.DragonLevels.of(dragon) == this.level() && this.getOwner() == dragon && this.level().getGameTime() < this.returnAt && canHoldFlight(dragon) && DragonHands.mainHand(dragon) == this.original && SpecialWeapons.throwableIceTrident(dragon, this.original);
    }
 
    private static boolean canHoldFlight(EntityDragonBase dragon) {

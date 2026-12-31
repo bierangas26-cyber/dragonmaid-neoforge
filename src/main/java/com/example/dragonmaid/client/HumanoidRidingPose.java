@@ -4,7 +4,7 @@ import com.example.dragonmaid.accessory.MiniatureForm;
 import com.example.dragonmaid.combat.BladeMotion;
 import com.example.dragonmaid.combat.DragonShield;
 import com.example.dragonmaid.combat.HumanoidRoar;
-import com.example.dragonmaid.config.HumanoidRidingConfig;
+import com.example.dragonmaid.config.DragonMaidClientConfig;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidGroundMount;
 import com.example.dragonmaid.movement.HumanoidFlight;
@@ -62,17 +62,17 @@ public final class HumanoidRidingPose {
 
    private static EntityDragonBase carriedDragon(AbstractClientPlayer player, float partial) {
       EntityDragonBase dragon = mount(player);
-      return dragon != null && appearance(dragon, partial) == HumanoidRidingConfig.Appearance.PLAYER_CARRIES_DRAGON ? dragon : null;
+      return dragon != null && appearance(dragon, partial) == DragonMaidClientConfig.Appearance.PLAYER_CARRIES_DRAGON ? dragon : null;
    }
 
-   static HumanoidRidingConfig.Appearance appearance(EntityDragonBase dragon, float partial) {
-      HumanoidRidingConfig.Appearance configured = HumanoidRidingConfig.appearance(dragon);
-      if (configured == HumanoidRidingConfig.Appearance.PIGGYBACK) {
+   static DragonMaidClientConfig.Appearance appearance(EntityDragonBase dragon, float partial) {
+      DragonMaidClientConfig.Appearance configured = DragonMaidClientConfig.appearance(dragon);
+      if (configured == DragonMaidClientConfig.Appearance.PIGGYBACK) {
          return configured;
-      } else if (configured == HumanoidRidingConfig.Appearance.PLAYER_CARRIES_DRAGON && HumanoidFlight.phase(dragon) != HumanoidFlight.Phase.GROUND) {
-         return HumanoidRidingConfig.Appearance.PIGGYBACK;
+      } else if (configured == DragonMaidClientConfig.Appearance.PLAYER_CARRIES_DRAGON && HumanoidFlight.phase(dragon) != HumanoidFlight.Phase.GROUND) {
+         return DragonMaidClientConfig.Appearance.PIGGYBACK;
       } else {
-         return combatPose(dragon, partial) ? HumanoidRidingConfig.Appearance.PIGGYBACK : configured;
+         return combatPose(dragon, partial) ? DragonMaidClientConfig.Appearance.PIGGYBACK : configured;
       }
    }
 
@@ -127,10 +127,10 @@ public final class HumanoidRidingPose {
       if (dragon == null) {
          return false;
       } else {
-         HumanoidRidingConfig.Appearance appearance = appearance(dragon, partial);
+         DragonMaidClientConfig.Appearance appearance = appearance(dragon, partial);
          float yaw = Mth.rotLerp(partial, dragon.yBodyRotO, dragon.yBodyRot);
          Vec3 offset = dragon.getPosition(partial).subtract(player.getPosition(partial));
-         if (appearance == HumanoidRidingConfig.Appearance.PIGGYBACK) {
+         if (appearance == DragonMaidClientConfig.Appearance.PIGGYBACK) {
             offset = offset.add(Vec3.directionFromRotation(0.0F, yaw).scale(-0.42D * (double)DragonForms.modelScale(dragon))).add(0.0D, (double)DragonForms.height(dragon) * 0.62D - 0.7D, 0.0D);
          }
 

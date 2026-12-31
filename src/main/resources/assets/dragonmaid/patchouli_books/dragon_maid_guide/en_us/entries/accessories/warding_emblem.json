@@ -10,7 +10,7 @@
       "title": "Wrought in Iron",
       "item": "dragonmaid:warding_emblem",
       "link_recipe": false,
-      "text": "A Warding Emblem grants armor, and its protection strengthens as the dragon reaches new growth stages."
+      "text": "The Warding Emblem gives young dragons extra armor. As they mature, some of that armor becomes armor toughness, helping them withstand heavier blows."
     },
     {
       "type": "patchouli:crafting",
@@ -20,8 +20,8 @@
     },
     {
       "type": "patchouli:text",
-      "title": "Protection in Both Forms",
-      "text": "The emblem works in both forms. If you worry about accidentally hitting your companion in a fight, take a look at the $(l:dragonmaid:accessories/guardian_tag)Guardian Tag$(/l) too."
+      "title": "Protection as They Grow",
+      "text": "Stages I and II: 4 armor$(br)Stage III: 3 armor, 1 toughness$(br)Stage IV: 2 armor, 2 toughness$(br)Stage V: 1 armor, 3 toughness$(br2)Uses the dragon's true growth stage in dragon, humanoid, and miniature form."
     }
   ]
 }

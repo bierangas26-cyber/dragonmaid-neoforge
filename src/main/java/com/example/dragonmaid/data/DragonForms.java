@@ -67,11 +67,13 @@ public final class DragonForms {
    }
 
    public static boolean withinManagementReach(EntityDragonBase dragon, Player player) {
-      if (dragon.distanceToSqr(player) < 64.0D) {
+      if (player.getVehicle() == dragon && dragon.getControllingPassenger() == player) {
+         return true;
+      } else if (dragon.distanceToSqr(player) < 64.0D) {
          return true;
       } else if (!isHumanoid(dragon) && dragon.getDragonStage() >= 3) {
          UUID uuid = dragon.getUUID();
-         return !dragon.level().getEntitiesOfClass(EntityDragonPart.class, player.getBoundingBox().inflate(8.0D), (part) -> !part.isRemoved() && part.distanceToSqr(player) < 64.0D && uuid.equals(part.getParentId())).isEmpty();
+         return !com.example.dragonmaid.util.DragonLevels.of(dragon).getEntitiesOfClass(EntityDragonPart.class, player.getBoundingBox().inflate(8.0D), (part) -> !part.isRemoved() && part.distanceToSqr(player) < 64.0D && uuid.equals(part.getParentId())).isEmpty();
       } else {
          return false;
       }
@@ -81,8 +83,22 @@ public final class DragonForms {
       return hasManagementPermission(dragon, player) && withinManagementReach(dragon, player);
    }
 
+   public static EntityDragonBase managedMount(Player player) {
+      if (player != null) {
+         Entity var2 = player.getVehicle();
+         if (var2 instanceof EntityDragonBase) {
+            EntityDragonBase dragon = (EntityDragonBase)var2;
+            if (dragon.getControllingPassenger() == player && hasManagementPermission(dragon, player)) {
+               return dragon;
+            }
+         }
+      }
+
+      return null;
+   }
+
    static boolean hasManagementPermission(EntityDragonBase dragon, Player player) {
-      return player != null && player.isAlive() && !player.isSpectator() && dragon != null && dragon.isAlive() && !dragon.isModelDead() && !dragon.isRemoved() && dragon.level() == player.level() && dragon.isTame() && dragon.isOwnedBy(player);
+      return player != null && player.isAlive() && !player.isSpectator() && dragon != null && dragon.isAlive() && !dragon.isModelDead() && !dragon.isRemoved() && com.example.dragonmaid.util.DragonLevels.of(dragon) == player.level() && dragon.isTame() && dragon.isOwnedBy(player);
    }
 
    public static boolean unlocked(EntityDragonBase dragon) {
@@ -133,7 +149,7 @@ public final class DragonForms {
    }
 
    public static boolean canExpandToDragon(EntityDragonBase dragon, AABB bounds) {
-      if (containedInLoadedWorld(dragon, bounds) && dragon.level().getEntityCollisions(dragon, bounds).isEmpty()) {
+      if (containedInLoadedWorld(dragon, bounds) && com.example.dragonmaid.util.DragonLevels.of(dragon).getEntityCollisions(dragon, bounds).isEmpty()) {
          BlockCollisions<BlockPos> collisions = new BlockCollisions<BlockPos>(com.example.dragonmaid.util.DragonLevels.of(dragon), dragon, bounds, false, (posx, shape) -> posx.immutable());
          if (!collisions.hasNext()) {
             return true;

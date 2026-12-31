@@ -1,9 +1,12 @@
 package com.example.dragonmaid.mixin;
 
+import com.example.dragonmaid.appearance.Appearance;
 import com.example.dragonmaid.egg.FireEggHatching;
 import com.iafenvoy.iceandfire.data.DragonType;
+import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.entity.EntityDragonEgg;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -22,8 +25,24 @@ abstract class FireDragonEggMixin {
    FireDragonEggMixin() {
    }
 
-   // [PORT-FIX task-30] CE 1.3.1 的 updateEggCondition 不再调用 BlockState.isBurning(BlockGetter,BlockPos)（1.20.1 已无该成员），
-   // 字节码显示改调 Uranus 的静态 BlockUtil.isBurning(BlockState)；按新 owner/描述符重新定位。
+   @ModifyArg(
+      method = {"updateEggCondition"},
+      remap = false,
+      index = 0,
+      at = @At(
+   value = "INVOKE",
+   remap = true,
+   target = "Lnet/minecraft/world/level/Level;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z"
+)
+   )
+   private Entity dragonmaid$hatchAppearance(Entity entity) {
+      if (entity instanceof EntityDragonBase dragon) {
+         Appearance.hatch(dragon);
+      }
+
+      return entity;
+   }
+
    @Redirect(
       method = {"updateEggCondition"},
       remap = false,

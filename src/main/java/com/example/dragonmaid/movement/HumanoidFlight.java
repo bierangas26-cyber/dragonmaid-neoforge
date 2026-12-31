@@ -1,22 +1,26 @@
 package com.example.dragonmaid.movement;
 
-import com.example.dragonmaid.DragonMaidConfig;
 import com.example.dragonmaid.combat.AirTridentThrow;
 import com.example.dragonmaid.combat.BreathProfile;
 import com.example.dragonmaid.combat.GuardEscort;
 import com.example.dragonmaid.combat.HumanoidTargetGoal;
 import com.example.dragonmaid.combat.TailSweepSync;
+import com.example.dragonmaid.command.CompanionTeleport;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidGroundMount;
 import com.example.dragonmaid.data.HumanoidLife;
 import com.example.dragonmaid.mixin.RiderJumpAccessor;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
+import com.iafenvoy.iceandfire.entity.EntityFireDragon;
 import com.iafenvoy.iceandfire.entity.EntityGorgon;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
-import net.minecraft.tags.BlockTags;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,14 +28,20 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ClipContext.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap.Types;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class HumanoidFlight {
@@ -61,6 +71,11 @@ public final class HumanoidFlight {
    private static final double RIDDEN_DESCENT_SPEED = 0.52D;
    private static final double RIDDEN_VERTICAL_RESPONSE = 0.5D;
    private static final double RIDDEN_VERTICAL_BRAKING = 0.6D;
+   private static final double LAVA_SWIM_SPEED_FACTOR = 0.55D;
+   private static final double LAVA_RISE_SPEED = 0.26D;
+   private static final double LAVA_DIVE_SPEED = 0.28D;
+   private static final double LAVA_SURFACE_DEPTH = 0.08D;
+   private static final double LAVA_TAKEOFF_DEPTH = 0.4D;
    private static final float BREATH_BODY_TURN = 20.0F;
    private static final float BREATH_HEAD_TURN = 30.0F;
    private static final int[] BYPASS_ANGLES = new int[]{45, -45, 90, -90, 135, -135};
@@ -79,13 +94,16 @@ public final class HumanoidFlight {
    private double waypointBoostSpeed;
    private int catchupBrakeTicks;
    private long nextPlan;
+   private long nextObstacleCheck;
    private long nextLedgePathCheck;
    private long nextTakeoffSearch;
+   private long nextWaterTakeoffCheck;
    private Path takeoffPath;
    private Player walkingToTakeoffFor;
    private int ownerGroundTicks;
    private int blockedTicks;
    private int heldJumpTicks;
+   private boolean unescortedLanding;
    private boolean requestedLanding;
    private boolean ridden;
    private boolean descend;
@@ -131,7 +149,11 @@ public final class HumanoidFlight {
    }
 
    public boolean allowsCombat() {
-      return !this.requestedLanding && this.ownerGroundTicks < 6 && !this.returningFromCombat && !this.catchingUp;
+      return !this.unescortedLanding && !this.returningFromCombat && !this.catchingUp;
+   }
+
+   public boolean landedNearShelter(LivingEntity owner) {
+      return this.landingNearShelterFor == owner;
    }
 
    public void glance(Vec3 target, boolean trackingEnemy) {
@@ -171,7 +193,7 @@ public final class HumanoidFlight {
    }
 
    public static boolean eligible(EntityDragonBase dragon) {
-      return DragonForms.isHumanoid(dragon) && dragon.getDragonStage() >= 4 && dragon.isTame() && dragon.isAlive() && !dragon.isModelDead() && !dragon.isPassenger() && !dragon.isSleeping() && !dragon.isNoAi() && !HumanoidLife.isInjured(dragon) && !EntityGorgon.isStoneMob(dragon) && !dragon.isInWaterOrBubble() && !dragon.isInLava() && !dragon.isLeashed();
+      return DragonForms.isHumanoid(dragon) && dragon.getDragonStage() >= 4 && dragon.isTame() && dragon.isAlive() && !dragon.isModelDead() && !dragon.isPassenger() && !dragon.isSleeping() && !dragon.isNoAi() && !HumanoidLife.isInjured(dragon) && !EntityGorgon.isStoneMob(dragon) && (!dragon.isInLava() || swimsInLava(dragon)) && !dragon.isLeashed();
    }
 
    public static boolean validPilot(EntityDragonBase dragon, Player player) {
@@ -180,6 +202,20 @@ public final class HumanoidFlight {
 
    public static boolean validRider(EntityDragonBase dragon, Player player) {
       return player != null && dragon.getControllingPassenger() == player && player.getVehicle() == dragon && HumanoidGroundMount.canRemainMounted(dragon, player) && !dragon.isSleeping() && !HumanoidLife.isInjured(dragon);
+   }
+
+   public static boolean swimsInLava(EntityDragonBase dragon) {
+      if (dragon instanceof EntityFireDragon && dragon.isInLava()) {
+         LivingEntity var2 = dragon.getControllingPassenger();
+         if (var2 instanceof Player) {
+            Player rider = (Player)var2;
+            if (validRider(dragon, rider)) {
+               return true;
+            }
+         }
+      }
+
+      return false;
    }
 
    public static boolean groundedForMelee(EntityDragonBase dragon) {
@@ -263,6 +299,7 @@ public final class HumanoidFlight {
       this.clearTakeoffWalk();
       this.releaseOrbit();
       this.clearCatchup();
+      this.unescortedLanding = false;
       this.ledgeEscort = false;
       this.landingNearShelterFor = null;
       if (phase(this.dragon) != HumanoidFlight.Phase.GROUND) {
@@ -283,222 +320,235 @@ public final class HumanoidFlight {
       if (!eligible(this.dragon)) {
          this.heldJumpTicks = 0;
          this.reset();
-      } else if (phase == HumanoidFlight.Phase.TOUCHDOWN) {
-         if (!this.hasFooting()) {
-            this.reset();
-         } else if (phaseAge(this.dragon) >= 27) {
-            Player shelterOwner = this.landingNearShelterFor;
-            this.reset();
-            if (shelterOwner != null && GuardEscort.owner(this.dragon) == shelterOwner && !GuardEscort.hasChain(this.dragon) && !this.dragon.isOrderedToSit() && !this.dragon.isVehicle()) {
-               PathNavigation navigation = this.dragon.getNavigation();
-               Path path = navigation.createPath(shelterOwner, 1);
-               if (path != null && path.canReach()) {
-                  navigation.moveTo(path, 1.2D);
-               }
-            }
-         }
-
       } else {
-         LivingEntity follow = this.dragon.getControllingPassenger();
-         Player var10000;
-         if (follow instanceof Player) {
-            Player player = (Player)follow;
-            var10000 = player;
-         } else {
-            var10000 = null;
-         }
-
-         Player pilot = var10000;
-         if (phase == HumanoidFlight.Phase.GROUND && this.dragon.isVehicle()) {
-            this.clearTakeoffWalk();
-            if (validPilot(this.dragon, pilot) && ((RiderJumpAccessor)pilot).dragonmaid$riderJumping()) {
-               if (++this.heldJumpTicks >= 21) {
-                  this.heldJumpTicks = 16;
-                  if (!GuardEscort.hasChain(this.dragon)) {
-                     this.start(true);
-                  }
+         boolean inWater = this.dragon.isInWaterOrBubble();
+         boolean inLava = this.dragon.isInLava();
+         boolean inLiquid = inWater || inLava;
+         if (!inLiquid || phase != HumanoidFlight.Phase.AIR && phase != HumanoidFlight.Phase.LANDING && (!inLava || phase != HumanoidFlight.Phase.TOUCHDOWN)) {
+            if (phase == HumanoidFlight.Phase.TOUCHDOWN) {
+               if (phaseAge(this.dragon) >= 27 || !this.dragon.onGround() && !this.hasFooting()) {
+                  this.reset();
                }
-            } else {
-               this.heldJumpTicks = 0;
-            }
 
-         } else {
-            this.heldJumpTicks = 0;
-            if (phase == HumanoidFlight.Phase.GROUND && this.dragon.getCommand() != 2) {
-               this.clearTakeoffWalk();
             } else {
-               LivingEntity ownerAloft = GuardEscort.owner(this.dragon);
-               if (ownerAloft instanceof Player) {
-                  Player player = (Player)ownerAloft;
+               LivingEntity driver = this.dragon.getControllingPassenger();
+               Player var10000;
+               if (driver instanceof Player) {
+                  Player player = (Player)driver;
                   var10000 = player;
                } else {
                   var10000 = null;
                }
 
-               Player owner = var10000;
-               if (phase == HumanoidFlight.Phase.GROUND) {
-                  this.tickGroundEscort(owner);
-               } else {
-                  this.dragon.resetFallDistance();
-                  if (pilot != null) {
-                     pilot.resetFallDistance();
-                  }
-
-                  if (phase == HumanoidFlight.Phase.TAKEOFF && phaseAge(this.dragon) >= 12) {
-                     this.change(HumanoidFlight.Phase.AIR);
-                     phase = HumanoidFlight.Phase.AIR;
-                  }
-
-                  if (phase != HumanoidFlight.Phase.TAKEOFF && (this.dragon.onGround() || phase == HumanoidFlight.Phase.LANDING || this.ridden && this.descend) && this.hasFooting()) {
-                     this.change(HumanoidFlight.Phase.TOUCHDOWN);
-                     this.releaseOrbit();
-                     this.clearCatchup();
+               Player pilot = var10000;
+               if (phase == HumanoidFlight.Phase.GROUND && this.dragon.isVehicle()) {
+                  this.clearTakeoffWalk();
+                  if (validPilot(this.dragon, pilot) && ((RiderJumpAccessor)pilot).dragonmaid$riderJumping() && (!inLava || !this.descend)) {
+                     if (++this.heldJumpTicks >= 21) {
+                        this.heldJumpTicks = 16;
+                        if (!GuardEscort.hasChain(this.dragon)) {
+                           if (inLava) {
+                              this.startFromFluid(true, false, FluidTags.LAVA);
+                           } else if (inWater) {
+                              this.startFromFluid(true, false, FluidTags.WATER);
+                           } else {
+                              this.start(true);
+                           }
+                        }
+                     }
                   } else {
-                     if (this.ridden && !validPilot(this.dragon, pilot)) {
-                        this.ridden = false;
-                        this.requestedLanding = true;
-                        this.nextPlan = 0L;
+                     this.heldJumpTicks = 0;
+                  }
+
+               } else {
+                  this.heldJumpTicks = 0;
+                  if (phase == HumanoidFlight.Phase.GROUND && this.dragon.getCommand() != 2) {
+                     this.clearTakeoffWalk();
+                  } else {
+                     LivingEntity escort = GuardEscort.owner(this.dragon);
+                     if (escort instanceof Player) {
+                        Player player = (Player)escort;
+                        var10000 = player;
+                     } else {
+                        var10000 = null;
                      }
 
-                     if (this.ridden) {
-                        this.releaseOrbit();
-                        if (phase != HumanoidFlight.Phase.TAKEOFF) {
-                           this.change(this.descend ? HumanoidFlight.Phase.LANDING : HumanoidFlight.Phase.AIR);
-                        }
-
+                     Player owner = var10000;
+                     if (phase == HumanoidFlight.Phase.GROUND) {
+                        this.tickGroundEscort(owner, inWater);
                      } else {
-                        boolean followR594 = owner != null && !this.dragon.isOrderedToSit() && !GuardEscort.hasChain(this.dragon) && !this.requestedLanding;
-                        this.ledgeEscort = followR594 && owner.onGround() && (this.ledgeEscort || this.higherGround(owner));
-                        if (this.orbitOwner != null && (!followR594 || owner != this.orbitOwner)) {
+                        this.dragon.resetFallDistance();
+                        if (pilot != null) {
+                           pilot.resetFallDistance();
+                        }
+
+                        if (phase == HumanoidFlight.Phase.TAKEOFF && !inLiquid && phaseAge(this.dragon) >= 12) {
+                           this.change(HumanoidFlight.Phase.AIR);
+                           phase = HumanoidFlight.Phase.AIR;
+                        }
+
+                        if (phase != HumanoidFlight.Phase.TAKEOFF && (this.dragon.onGround() || phase == HumanoidFlight.Phase.LANDING || this.ridden && this.descend) && this.hasFooting()) {
+                           this.change(HumanoidFlight.Phase.TOUCHDOWN);
                            this.releaseOrbit();
-                        }
-
-                        boolean ownerAloftR205 = followR594 && ownerStillAloft(owner);
-                        if (ownerAloftR205) {
-                           this.ownerGroundTicks = 0;
-                           if (phase == HumanoidFlight.Phase.LANDING) {
-                              this.landingNearShelterFor = null;
-                              this.change(HumanoidFlight.Phase.AIR);
-                           }
+                           this.clearCatchup();
                         } else {
-                           ++this.ownerGroundTicks;
-                           this.catchupBrakeTicks = 0;
-                        }
-
-                        if (phase != HumanoidFlight.Phase.TAKEOFF) {
-                           double catchupDistance = this.catchingUp && owner == this.sampledOwner ? 8.0D : 12.0D;
-                           boolean shouldCatchUp = ownerAloftR205 && this.dragon.distanceToSqr(owner) > catchupDistance * catchupDistance;
-                           if (shouldCatchUp != this.catchingUp) {
-                              this.catchupBrakeTicks = !shouldCatchUp && ownerAloftR205 && owner == this.sampledOwner && this.waypointBoostSpeed > 0.0D ? 5 : 0;
-                              this.catchingUp = shouldCatchUp;
+                           if (this.ridden && !validPilot(this.dragon, pilot)) {
+                              this.ridden = false;
+                              this.requestedLanding = true;
                               this.nextPlan = 0L;
                            }
 
-                           long now = com.example.dragonmaid.util.DragonLevels.of(this.dragon).getGameTime();
-                           if (now >= this.nextPlan) {
-                              this.nextPlan = now + 8L;
-                              this.waypointBoostSpeed = 0.0D;
-                              boolean shouldLand = !followR594 || this.ownerGroundTicks >= 6;
-                              Vec3 anchor = followR594 ? owner.position() : this.dragon.position();
-                              if (ownerAloftR205) {
-                                 long elapsed = now - this.sampledOwnerTick;
-                                 if (this.catchingUp) {
-                                    Vec3 motion = owner == this.sampledOwner && elapsed > 0L && elapsed <= 16L ? anchor.subtract(this.sampledOwnerPosition).scale(1.0D / (double)elapsed) : owner.getDeltaMovement();
-                                    this.nextPlan = now + 4L;
-                                    this.releaseOrbit();
-                                    Vec3 destination = anchor.add(0.0D, 0.8D, 0.0D);
-                                    double ownerSpeed = motion.length();
-                                    double speed = Mth.clamp(ownerSpeed + 0.55D, 2.25D, 4.0D);
-                                    Vec3 lead = motion.scale(Math.min(3.0D, 9.0D / Math.max(ownerSpeed, 0.01D)));
-                                    this.waypoint = this.boostRoute(destination.add(lead), speed);
-                                    if (this.waypoint != null) {
-                                       this.waypointBoostSpeed = speed;
-                                    } else {
-                                       this.waypoint = this.route(destination);
-                                    }
-                                 }
+                           if (this.ridden) {
+                              this.releaseOrbit();
+                              if (phase != HumanoidFlight.Phase.TAKEOFF) {
+                                 this.change(this.descend ? HumanoidFlight.Phase.LANDING : HumanoidFlight.Phase.AIR);
+                              }
 
-                                 this.sampledOwner = owner;
-                                 this.sampledOwnerPosition = anchor;
-                                 this.sampledOwnerTick = now;
-                                 if (this.catchingUp) {
-                                    return;
+                           } else {
+                              boolean follow = owner != null && !this.dragon.isOrderedToSit() && !GuardEscort.hasChain(this.dragon) && !this.requestedLanding;
+                              this.unescortedLanding = !follow;
+                              this.ledgeEscort = follow && owner.onGround() && (this.ledgeEscort || this.higherGround(owner));
+                              if (this.orbitOwner != null && (!follow || owner != this.orbitOwner)) {
+                                 this.releaseOrbit();
+                              }
+
+                              boolean ownerAloft = follow && ownerStillAloft(owner);
+                              if (ownerAloft) {
+                                 this.ownerGroundTicks = 0;
+                                 if (phase == HumanoidFlight.Phase.LANDING && ownerFlying(this.dragon, owner)) {
+                                    this.landingNearShelterFor = null;
+                                    this.change(HumanoidFlight.Phase.AIR);
+                                    phase = HumanoidFlight.Phase.AIR;
+                                    this.nextPlan = 0L;
                                  }
                               } else {
-                                 this.clearCatchup();
+                                 ++this.ownerGroundTicks;
+                                 this.catchupBrakeTicks = 0;
                               }
 
-                              double ownerHorizontalDistance = anchor.subtract(this.dragon.position()).horizontalDistanceSqr();
-                              boolean nearOwner = !followR594 || ownerHorizontalDistance <= 64.0D;
-                              if (shouldLand && followR594 && ownerHorizontalDistance <= 256.0D && com.example.dragonmaid.util.DragonLevels.of(this.dragon).hasChunkAt(owner.blockPosition()) && !this.exposed(owner.blockPosition())) {
-                                 Vec3 approach = new Vec3(this.dragon.getX(), anchor.y, this.dragon.getZ());
-                                 Vec3 point = this.findLanding(approach, Double.NEGATIVE_INFINITY, true);
-                                 if (point != null) {
-                                    this.beginLanding(point, this.indoorLandingApproach(point));
-                                    this.landingNearShelterFor = owner;
-                                    return;
+                              if (phase != HumanoidFlight.Phase.TAKEOFF) {
+                                 double catchupDistance = this.catchingUp && owner == this.sampledOwner ? 8.0D : 12.0D;
+                                 if (!ownerAloft && this.dragon.getTarget() != null) {
+                                    catchupDistance = Math.max(catchupDistance, GuardEscort.combatMovementRadius(this.dragon, this.dragon.getTarget()));
                                  }
-                              }
 
-                              this.landingNearShelterFor = null;
-                              boolean aboveLedge = !this.ledgeEscort || phase == HumanoidFlight.Phase.LANDING || this.dragon.getY() >= anchor.y + 0.5D;
-                              if (shouldLand && nearOwner && aboveLedge) {
-                                 Vec3 point = this.findLanding(anchor, this.ledgeEscort ? anchor.y - 1.0D : Double.NEGATIVE_INFINITY, false);
-                                 if (point != null) {
-                                    this.beginLanding(point, this.route(point));
-                                    return;
+                                 boolean shouldCatchUp = follow && phase == HumanoidFlight.Phase.AIR && this.dragon.distanceToSqr(owner) > catchupDistance * catchupDistance;
+                                 if (shouldCatchUp != this.catchingUp) {
+                                    this.catchupBrakeTicks = !shouldCatchUp && ownerAloft && owner == this.sampledOwner && this.waypointBoostSpeed > 0.0D ? 5 : 0;
+                                    this.catchingUp = shouldCatchUp;
+                                    this.nextPlan = 0L;
                                  }
-                              }
 
-                              if (phase == HumanoidFlight.Phase.LANDING) {
-                                 this.change(HumanoidFlight.Phase.AIR);
-                              }
+                                 long now = com.example.dragonmaid.util.DragonLevels.of(this.dragon).getGameTime();
+                                 if (now >= this.nextPlan) {
+                                    this.nextPlan = now + 8L;
+                                    this.waypointBoostSpeed = 0.0D;
+                                    boolean shouldLand = !follow || this.ownerGroundTicks >= 6 || phase == HumanoidFlight.Phase.LANDING;
+                                    Vec3 anchor = follow ? owner.position() : this.dragon.position();
+                                    if (!follow || phase != HumanoidFlight.Phase.AIR || now < this.nextObstacleCheck || !this.rejoinIfObstructed(owner, now)) {
+                                       if (!ownerAloft && !this.catchingUp) {
+                                          this.clearCatchup();
+                                       } else {
+                                          long elapsed = now - this.sampledOwnerTick;
+                                          if (this.catchingUp) {
+                                             Vec3 motion = owner == this.sampledOwner && elapsed > 0L && elapsed <= 16L ? anchor.subtract(this.sampledOwnerPosition).scale(1.0D / (double)elapsed) : owner.getDeltaMovement();
+                                             this.nextPlan = now + 4L;
+                                             this.releaseOrbit();
+                                             Vec3 destination = anchor.add(0.0D, ownerAloft ? 0.8D : 2.0D, 0.0D);
+                                             double ownerSpeed = motion.length();
+                                             double speed = Mth.clamp(ownerSpeed + 0.55D, 2.25D, 4.0D);
+                                             Vec3 lead = motion.scale(Math.min(3.0D, 9.0D / Math.max(ownerSpeed, 0.01D)));
+                                             this.waypoint = this.boostRoute(destination.add(lead), speed);
+                                             if (this.waypoint != null) {
+                                                this.waypointBoostSpeed = speed;
+                                             } else {
+                                                this.waypoint = this.route(destination);
+                                             }
+                                          }
 
-                              if (!followR594) {
-                                 Vec3 lower = this.dragon.position().add(0.0D, -3.0D, 0.0D);
-                                 this.waypoint = !GuardEscort.hasChain(this.dragon) && this.corridor(lower) ? lower : null;
-                              } else {
-                                 LivingEntity target = this.dragon.getTarget();
-                                 double guardRadius = DragonMaidConfig.GUARD_COMBAT_RADIUS.get();
-                                 boolean fighting = !shouldLand && target != null && HumanoidTargetGoal.isEnemy(this.dragon, target) && GuardEscort.reachableTarget(this.dragon, target);
-                                 double returnRadius = this.returningFromCombat ? guardRadius - 1.5D : guardRadius;
-                                 this.returningFromCombat = fighting && this.dragon.distanceToSqr(owner) > returnRadius * returnRadius;
-                                 if (fighting && !this.returningFromCombat) {
-                                    this.releaseOrbit();
-                                    this.waypoint = this.combatWaypoint(target, anchor, guardRadius);
-                                 } else {
-                                    this.orbitOwner = owner;
-                                    if (this.ownerStillAnchor == null || anchor.distanceToSqr(this.ownerStillAnchor) > 0.12249999999999998D) {
-                                       this.ownerStillAnchor = anchor;
-                                       this.ownerStillSince = now;
-                                    }
+                                          this.sampledOwner = owner;
+                                          this.sampledOwnerPosition = anchor;
+                                          this.sampledOwnerTick = now;
+                                          if (this.catchingUp) {
+                                             return;
+                                          }
+                                       }
 
-                                    Vec3 offset = EscortFlightOrbit.offset(owner, this.dragon.getUUID(), this.dragon.position().subtract(anchor), now, !shouldLand && !fighting && now - this.ownerStillSince >= 16L, this.dragon.getRandom());
-                                    double radius = offset.horizontalDistance();
-                                    double approachRadius = shouldLand ? 6.0D : (this.returningFromCombat ? guardRadius - 2.0D : radius);
-                                    if (radius > approachRadius) {
-                                       offset = offset.scale(approachRadius / radius);
-                                    }
+                                       double ownerHorizontalDistance = anchor.subtract(this.dragon.position()).horizontalDistanceSqr();
+                                       boolean nearOwner = !follow || ownerHorizontalDistance <= 64.0D;
+                                       if (shouldLand && follow && ownerHorizontalDistance <= 256.0D && com.example.dragonmaid.util.DragonLevels.of(this.dragon).hasChunkAt(owner.blockPosition()) && !this.exposed(owner.blockPosition())) {
+                                          Vec3 approach = new Vec3(this.dragon.getX(), anchor.y, this.dragon.getZ());
+                                          Vec3 point = this.findLanding(approach, Double.NEGATIVE_INFINITY, true);
+                                          if (point != null) {
+                                             this.beginLanding(point, this.indoorLandingApproach(point));
+                                             this.landingNearShelterFor = owner;
+                                             return;
+                                          }
+                                       }
 
-                                    double altitude = this.returningFromCombat ? 0.6D : offset.y;
-                                    if (shouldLand) {
-                                       altitude = this.ledgeEscort && nearOwner ? 3.0D : Math.max(2.0D, this.dragon.getY() - anchor.y);
-                                    }
+                                       this.landingNearShelterFor = null;
+                                       boolean aboveLedge = !this.ledgeEscort || phase == HumanoidFlight.Phase.LANDING || this.dragon.getY() >= anchor.y + 0.5D;
+                                       if (shouldLand && nearOwner && aboveLedge) {
+                                          Vec3 point = this.findLanding(anchor, this.ledgeEscort ? anchor.y - 1.0D : Double.NEGATIVE_INFINITY, false);
+                                          Vec3 approach = point == null ? null : this.route(point);
+                                          if (approach != null) {
+                                             this.beginLanding(point, approach);
+                                             return;
+                                          }
+                                       }
 
-                                    Vec3 destination = anchor.add(offset.x, altitude, offset.z);
-                                    if (this.ledgeEscort && nearOwner && this.dragon.getY() < anchor.y + 0.5D) {
-                                       Vec3 rise = this.dragon.position().add(0.0D, Math.min(2.0D, destination.y - this.dragon.getY()), 0.0D);
-                                       if (this.corridor(rise)) {
-                                          this.waypoint = rise;
-                                          return;
+                                       if (phase == HumanoidFlight.Phase.LANDING) {
+                                          this.change(HumanoidFlight.Phase.AIR);
+                                       }
+
+                                       if (!follow) {
+                                          Vec3 lower = this.dragon.position().add(0.0D, -3.0D, 0.0D);
+                                          this.waypoint = !GuardEscort.hasChain(this.dragon) && this.corridor(lower) ? lower : null;
+                                       } else {
+                                          LivingEntity target = this.dragon.getTarget();
+                                          double guardRadius = GuardEscort.combatMovementRadius(this.dragon, target);
+                                          boolean fighting = target != null && HumanoidTargetGoal.isEnemy(this.dragon, target) && GuardEscort.reachableTarget(this.dragon, target);
+                                          double returnRadius = this.returningFromCombat ? guardRadius - 1.5D : guardRadius;
+                                          this.returningFromCombat = fighting && this.dragon.distanceToSqr(owner) > returnRadius * returnRadius;
+                                          if (fighting && !this.returningFromCombat) {
+                                             this.releaseOrbit();
+                                             this.waypoint = this.combatWaypoint(target, anchor, guardRadius);
+                                          } else {
+                                             this.orbitOwner = owner;
+                                             if (this.ownerStillAnchor == null || anchor.distanceToSqr(this.ownerStillAnchor) > 0.12249999999999998D) {
+                                                this.ownerStillAnchor = anchor;
+                                                this.ownerStillSince = now;
+                                             }
+
+                                             Vec3 offset = EscortFlightOrbit.offset(owner, this.dragon.getUUID(), this.dragon.position().subtract(anchor), now, !shouldLand && !fighting && now - this.ownerStillSince >= 16L, this.dragon.getRandom());
+                                             double radius = offset.horizontalDistance();
+                                             double approachRadius = shouldLand ? 6.0D : (this.returningFromCombat ? guardRadius - 2.0D : radius);
+                                             if (radius > approachRadius) {
+                                                offset = offset.scale(approachRadius / radius);
+                                             }
+
+                                             double altitude = this.returningFromCombat ? 0.6D : offset.y;
+                                             if (shouldLand) {
+                                                altitude = nearOwner ? (double)(this.ledgeEscort ? 3 : 2) : Math.max(2.0D, this.dragon.getY() - anchor.y);
+                                             }
+
+                                             Vec3 destination = anchor.add(offset.x, altitude, offset.z);
+                                             if (this.ledgeEscort && nearOwner && this.dragon.getY() < anchor.y + 0.5D) {
+                                                Vec3 rise = this.dragon.position().add(0.0D, Math.min(2.0D, destination.y - this.dragon.getY()), 0.0D);
+                                                if (this.corridor(rise)) {
+                                                   this.waypoint = rise;
+                                                   return;
+                                                }
+                                             }
+
+                                             this.waypoint = this.route(destination);
+                                             if (this.waypoint == null) {
+                                                this.waypoint = this.route(destination.add(0.0D, 1.5D, 0.0D));
+                                             }
+
+                                          }
                                        }
                                     }
-
-                                    this.waypoint = this.route(destination);
-                                    if (this.waypoint == null) {
-                                       this.waypoint = this.route(destination.add(0.0D, 1.5D, 0.0D));
-                                    }
-
                                  }
                               }
                            }
@@ -507,31 +557,105 @@ public final class HumanoidFlight {
                   }
                }
             }
+         } else {
+            this.reset();
          }
       }
+   }
+
+   private boolean rejoinIfObstructed(Player owner, long now) {
+      if (!this.dragon.isVehicle() && CompanionTeleport.enabled(owner)) {
+         Level distance = com.example.dragonmaid.util.DragonLevels.of(this.dragon);
+         if (distance instanceof ServerLevel) {
+            ServerLevel level = (ServerLevel)distance;
+            double var15 = GuardEscort.teleportDistance(this.dragon);
+            if (this.dragon.distanceToSqr(owner) <= var15 * var15) {
+               return false;
+            }
+
+            this.nextObstacleCheck = now + 10L;
+            Vec3 origin = this.dragon.getBoundingBox().getCenter();
+            Vec3 target = owner.getBoundingBox().getCenter();
+            if (this.loaded(new AABB(origin, target)) && this.obstructed(origin, target)) {
+               int start = this.dragon.getRandom().nextInt(8);
+
+               for(int i = 0; i < 16; ++i) {
+                  double angle = (double)(start + i & 7) * Math.PI / 4.0D;
+                  Vec3 point = owner.position().add(2.5D * Math.cos(angle), i < 8 ? 1.0D : 0.0D, 2.5D * Math.sin(angle));
+                  AABB box = this.dragon.getBoundingBox().move(point.subtract(this.dragon.position()));
+                  if (this.clear(point) && GuardEscort.loadedAndSafe(this.dragon, level, box) && this.loaded(new AABB(box.getCenter(), target)) && !this.obstructed(box.getCenter(), target)) {
+                     this.releaseOrbit();
+                     this.clearCatchup();
+                     this.waypoint = this.landing = this.takeoff = null;
+                     this.returningFromCombat = false;
+                     this.blockedTicks = 0;
+                     this.nextPlan = 0L;
+                     this.dragon.getNavigation().stop();
+                     this.dragon.moveTo(point.x, point.y, point.z, this.dragon.getYRot(), this.dragon.getXRot());
+                     this.dragon.setDeltaMovement(Vec3.ZERO);
+                     this.dragon.resetFallDistance();
+                     return true;
+                  }
+               }
+
+               return false;
+            }
+
+            return false;
+         }
+      }
+
+      return false;
+   }
+
+   private boolean obstructed(Vec3 from, Vec3 to) {
+      return com.example.dragonmaid.util.DragonLevels.of(this.dragon).clip(new ClipContext(from, to, Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, this.dragon)).getType() == Type.BLOCK;
    }
 
    private boolean higherGround(Player owner) {
       return owner.onGround() && owner.getY() - this.dragon.getY() > 1.25D && !owner.isInWaterOrBubble() && !owner.isInLava();
    }
 
-   private void tickGroundEscort(Player owner) {
+   private boolean shouldApproachLedgeByAir(Player owner) {
+      if (!this.higherGround(owner)) {
+         return false;
+      } else {
+         double radius = GuardEscort.combatMovementRadius(this.dragon, this.dragon.getTarget());
+         return this.dragon.distanceToSqr(owner) > radius * radius;
+      }
+   }
+
+   private void tickGroundEscort(Player owner, boolean inWater) {
       if (owner != null && !this.dragon.isOrderedToSit() && !TailSweepSync.isBusy(this.dragon) && com.example.dragonmaid.util.DragonLevels.of(this.dragon).hasChunkAt(owner.blockPosition())) {
          boolean flyingOwner = ownerFlying(this.dragon, owner);
-         if ((flyingOwner || this.higherGround(owner)) && !GuardEscort.hasChain(this.dragon)) {
-            if (this.hasFooting()) {
+         if ((flyingOwner || this.shouldApproachLedgeByAir(owner)) && !GuardEscort.hasChain(this.dragon)) {
+            if (inWater || this.hasFooting()) {
                if (flyingOwner || this.needsLedgeFlight(owner)) {
-                  if (!this.escortTakeoffSpace(this.dragon.getBoundingBox(), this.exposed(owner.blockPosition()))) {
-                     if (this.walkingToTakeoffFor != owner) {
-                        this.clearTakeoffWalk();
-                        this.walkingToTakeoffFor = owner;
+                  boolean requireOpenSky = this.exposed(owner.blockPosition());
+                  if (inWater) {
+                     long now = com.example.dragonmaid.util.DragonLevels.of(this.dragon).getGameTime();
+                     if (now < this.nextWaterTakeoffCheck) {
+                        return;
                      }
 
-                  } else {
+                     this.nextWaterTakeoffCheck = now + 20L;
+                     if (this.startFromFluid(false, requireOpenSky, FluidTags.WATER)) {
+                        this.clearTakeoffWalk();
+                        this.ledgeEscort = !flyingOwner;
+                        return;
+                     }
+                  } else if (this.escortTakeoffSpace(this.dragon.getBoundingBox(), requireOpenSky)) {
                      this.clearTakeoffWalk();
                      this.start(false);
                      this.ledgeEscort = !flyingOwner && phase(this.dragon) == HumanoidFlight.Phase.TAKEOFF;
+                     return;
                   }
+
+                  if (this.walkingToTakeoffFor != owner) {
+                     this.clearTakeoffWalk();
+                     this.walkingToTakeoffFor = owner;
+                  }
+
                }
             }
          } else {
@@ -651,7 +775,7 @@ public final class HumanoidFlight {
    private boolean needsLedgeFlight(Player owner) {
       Level level = com.example.dragonmaid.util.DragonLevels.of(this.dragon);
       long now = level.getGameTime();
-      if (now >= this.nextLedgePathCheck && this.dragon.onGround() && level.hasChunkAt(owner.blockPosition())) {
+      if (now >= this.nextLedgePathCheck && (this.dragon.onGround() || this.dragon.isInWaterOrBubble()) && level.hasChunkAt(owner.blockPosition())) {
          this.nextLedgePathCheck = now + 20L;
          Path path = this.dragon.getNavigation().createPath(owner, 0);
          return path == null || !path.canReach() || (double)path.getEndNode().y < owner.getY() - 0.5D;
@@ -716,27 +840,82 @@ public final class HumanoidFlight {
 
    private void start(boolean carrying) {
       if ((carrying || this.hasFooting()) && this.corridor(this.dragon.position().add(0.0D, 1.0D, 0.0D))) {
-         this.clearCatchup();
-         this.ridden = carrying;
-         this.requestedLanding = false;
-         this.returningFromCombat = false;
-         this.blockedTicks = this.ownerGroundTicks = 0;
-         this.nextPlan = 0L;
-         this.landing = this.waypoint = null;
-         this.takeoff = this.dragon.position().add(0.0D, 1.8D, 0.0D);
-         this.dragon.getNavigation().stop();
-         this.dragon.setInSittingPose(false);
-         this.dragon.setOrderedToSit(false);
-         this.dragon.burningTarget = null;
-         this.change(HumanoidFlight.Phase.TAKEOFF);
+         this.liftOff(carrying, this.dragon.position().add(0.0D, 1.8D, 0.0D));
       }
    }
 
-   public void travel(Vec3 input, boolean jumping) {
+   private boolean startFromFluid(boolean carrying, boolean requireOpenSky, TagKey<Fluid> fluidTag) {
+      Level level = com.example.dragonmaid.util.DragonLevels.of(this.dragon);
+      AABB body = this.bodyBox();
+      if (!this.loaded(body)) {
+         return false;
+      } else {
+         double depth = this.dragon.getFluidHeight(fluidTag);
+         if (fluidTag == FluidTags.LAVA && depth > 0.4D) {
+            return false;
+         } else {
+            double surface = this.dragon.getY() + depth;
+            BlockPos.MutableBlockPos column = this.dragon.blockPosition().mutable();
+
+            while(column.getY() < level.getMaxBuildHeight()) {
+               FluidState fluid = level.getFluidState(column);
+               if (!fluid.is(fluidTag)) {
+                  break;
+               }
+
+               surface = Math.max(surface, (double)((float)column.getY() + fluid.getHeight(level, column)));
+               column.move(Direction.UP);
+            }
+
+            double rise = Math.max(0.0D, surface - this.dragon.getY());
+            if (fluidTag == FluidTags.LAVA && rise > 0.4D) {
+               return false;
+            } else if (requireOpenSky && !this.exposed(BlockPos.containing(this.dragon.getX(), Math.ceil(surface), this.dragon.getZ()))) {
+               return false;
+            } else {
+               AABB exit = body.move(0.0D, rise + 1.8D, 0.0D);
+               AABB clearance = body.expandTowards(0.0D, rise + (carrying ? 1.8D : 4.0D), 0.0D);
+               if (this.loaded(clearance) && !this.touchesBlocks(clearance) && !level.containsAnyLiquid(exit)) {
+                  for(BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(clearance.minX, clearance.minY, clearance.minZ), BlockPos.containing(clearance.maxX, clearance.maxY, clearance.maxZ))) {
+                     FluidState fluid = level.getFluidState(pos);
+                     if (!fluid.isEmpty() && !fluid.is(fluidTag)) {
+                        return false;
+                     }
+                  }
+
+                  this.liftOff(carrying, this.dragon.position().add(0.0D, rise + 1.8D, 0.0D));
+                  return true;
+               } else {
+                  return false;
+               }
+            }
+         }
+      }
+   }
+
+   private void liftOff(boolean carrying, Vec3 destination) {
+      this.clearCatchup();
+      this.ridden = carrying;
+      this.requestedLanding = false;
+      this.unescortedLanding = false;
+      this.returningFromCombat = false;
+      this.blockedTicks = this.ownerGroundTicks = 0;
+      this.nextPlan = 0L;
+      this.landing = this.waypoint = null;
+      this.takeoff = destination;
+      this.dragon.getNavigation().stop();
+      this.dragon.setInSittingPose(false);
+      this.dragon.setOrderedToSit(false);
+      this.dragon.burningTarget = null;
+      this.change(HumanoidFlight.Phase.TAKEOFF);
+   }
+
+   public void travel(Vec3 input) {
       HumanoidFlight.Phase phase = phase(this.dragon);
       boolean local = this.dragon.isControlledByLocalInstance();
       if (local) {
          boolean manualFlight = phase != HumanoidFlight.Phase.TAKEOFF && this.dragon.isVehicle();
+         boolean swimmingLava = manualFlight && swimsInLava(this.dragon);
          Vec3 velocity;
          if (phase == HumanoidFlight.Phase.TAKEOFF) {
             velocity = new Vec3(0.0D, 0.23D, 0.0D);
@@ -750,19 +929,41 @@ public final class HumanoidFlight {
                velocity = new Vec3(velocity.x, Math.min(velocity.y, -0.035D), velocity.z);
             }
          } else if (manualFlight) {
+            boolean var10000;
+            label182: {
+               LivingEntity swept = this.dragon.getControllingPassenger();
+               if (swept instanceof Player) {
+                  Player rider = (Player)swept;
+                  if (((RiderJumpAccessor)rider).dragonmaid$riderJumping()) {
+                     var10000 = true;
+                     break label182;
+                  }
+               }
+
+               var10000 = false;
+            }
+
+            boolean jumping = var10000;
             Vec3 horizontal = new Vec3(input.x, 0.0D, input.z);
             if (horizontal.lengthSqr() > 1.0D) {
                horizontal = horizontal.normalize();
             }
 
-            horizontal = horizontal.yRot(-this.dragon.getYRot() * ((float)Math.PI / 180F)).scale(cruiseSpeed(this.dragon));
-            velocity = new Vec3(horizontal.x, this.descend ? -0.52D : (jumping ? 0.46D : 0.0D), horizontal.z);
+            double speed = cruiseSpeed(this.dragon) * (swimmingLava ? 0.55D : 1.0D);
+            horizontal = horizontal.yRot(-this.dragon.getYRot() * ((float)Math.PI / 180F)).scale(speed);
+            double ascent = swimmingLava ? 0.26D : 0.46D;
+            double descent = swimmingLava ? 0.28D : 0.52D;
+            velocity = new Vec3(horizontal.x, this.descend ? -descent : (jumping ? ascent : 0.0D), horizontal.z);
          } else if (this.waypointBoostSpeed > 0.0D && this.waypoint != null) {
             Vec3 offset = this.waypoint.subtract(this.dragon.position());
             double distance = offset.length();
             velocity = offset.scale(Math.min(0.55D, this.waypointBoostSpeed / Math.max(distance, 0.01D)));
          } else {
             velocity = this.waypoint == null ? Vec3.ZERO : this.towards(this.waypoint, cruiseSpeed(this.dragon), 0.23D);
+         }
+
+         if (DragonForms.state(this.dragon).dragonmaid$hasSealSwiftness()) {
+            velocity = velocity.scale(1.2D);
          }
 
          Vec3 previous = this.dragon.getDeltaMovement();
@@ -780,6 +981,11 @@ public final class HumanoidFlight {
          if (manualFlight) {
             double response = velocity.y == 0.0D ? 0.6D : 0.5D;
             step = new Vec3(step.x, Mth.lerp(response, previous.y, velocity.y), step.z);
+         }
+
+         if (swimmingLava && step.y > 0.0D) {
+            double rise = Math.max(0.0D, this.dragon.getFluidHeight(FluidTags.LAVA) - 0.08D);
+            step = new Vec3(step.x, Math.min(step.y, rise), step.z);
          }
 
          if (step.lengthSqr() < 2.5E-5D) {
@@ -807,6 +1013,10 @@ public final class HumanoidFlight {
          this.dragon.move(MoverType.SELF, step);
          Vec3 moved = this.dragon.position().subtract(start);
          this.dragon.setDeltaMovement(moved);
+         if (swimmingLava) {
+            this.dragon.calculateEntityAnimation(false);
+         }
+
          if (!this.dragon.isVehicle() && moved.horizontalDistanceSqr() > 4.0E-4D && !AirTridentThrow.playing(this.dragon) && !hasBreathFacing(this.dragon)) {
             float yaw = (float)Math.toDegrees(Math.atan2(-moved.x, moved.z));
             this.dragon.setYRot(this.dragon.getYRot() + Mth.clamp(Mth.wrapDegrees(yaw - this.dragon.getYRot()), -22.0F, 22.0F));
@@ -819,7 +1029,7 @@ public final class HumanoidFlight {
                   this.nextPlan = 0L;
                }
 
-               if (phase == HumanoidFlight.Phase.TAKEOFF && this.blockedTicks >= 3 && this.hasFooting()) {
+               if (phase == HumanoidFlight.Phase.TAKEOFF && this.blockedTicks >= 3 && (this.hasFooting() || this.dragon.isInWaterOrBubble() || this.dragon.isInLava())) {
                   this.reset();
                }
             } else {
@@ -929,6 +1139,7 @@ public final class HumanoidFlight {
 
    private Vec3 findLanding(Vec3 anchor, double minimumY, boolean indoorArrival) {
       BlockPos center = BlockPos.containing(anchor);
+      CollisionContext collision = CollisionContext.of(this.dragon);
       Vec3 best = null;
       double bestScore = Double.POSITIVE_INFINITY;
       int radius = indoorArrival ? 6 : 2;
@@ -947,11 +1158,11 @@ public final class HumanoidFlight {
                      }
 
                      BlockState state = com.example.dragonmaid.util.DragonLevels.of(this.dragon).getBlockState(support);
-                     if (!state.getFluidState().isEmpty() || state.is(BlockTags.LEAVES)) {
+                     if (!state.getFluidState().isEmpty()) {
                         break;
                      }
 
-                     VoxelShape shape = state.getCollisionShape(com.example.dragonmaid.util.DragonLevels.of(this.dragon), support);
+                     VoxelShape shape = state.getCollisionShape(com.example.dragonmaid.util.DragonLevels.of(this.dragon), support, collision);
                      if (!shape.isEmpty()) {
                         double y = (double)support.getY() + shape.max(Axis.Y);
                         if (y < minimumY || indoorArrival && y > this.dragon.getY()) {

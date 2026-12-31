@@ -1,9 +1,13 @@
 package com.example.dragonmaid.mixin;
 
+import com.example.dragonmaid.combat.DragonCombatAccessories;
+import com.example.dragonmaid.combat.NativeTailReach;
 import com.example.dragonmaid.data.DragonForms;
+import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.entity.EntityFireDragon;
 import com.iafenvoy.iceandfire.entity.EntityIceDragon;
 import com.iafenvoy.iceandfire.entity.EntityLightningDragon;
+import com.iafenvoy.iceandfire.entity.util.dragon.IafDragonAttacks.Ground;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -39,10 +43,16 @@ public abstract class DragonVariantMixin {
       cancellable = true
    )
    private void dragonmaid$customMelee(Entity target, CallbackInfoReturnable<Boolean> cir) {
-      if (DragonForms.isHumanoid((Entity)(Object)this)) {
+      EntityDragonBase dragon = (EntityDragonBase)(Object)this;
+      if (DragonForms.isHumanoid(dragon)) {
          cir.setReturnValue(false);
-      }
+      } else {
+         if (dragon.groundAttack == Ground.FIRE && dragon.onGround() && dragon.getControllingPassenger() == null && DragonCombatAccessories.wild(dragon) && (double)dragon.distanceTo(target) < NativeTailReach.baseStrikeRadius(dragon) && dragon.hasLineOfSight(target)) {
+            dragon.groundAttack = Ground.BITE;
+            dragon.usingGroundAttack = true;
+         }
 
+      }
    }
 
    @Inject(

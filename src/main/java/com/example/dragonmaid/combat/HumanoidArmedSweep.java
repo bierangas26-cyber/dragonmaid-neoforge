@@ -50,6 +50,7 @@ public final class HumanoidArmedSweep {
    private boolean swung;
    private boolean weaponUsed;
    private boolean fireAxeUsed;
+   private LivingSealCombat.Attack sealAttack;
    private ItemStack waterfowlWeapon = ItemStack.EMPTY;
    private ItemStack waterfowlDamageWeapon = ItemStack.EMPTY;
    private WaterfowlLeap waterfowlLeap;
@@ -147,12 +148,12 @@ public final class HumanoidArmedSweep {
    }
 
    private boolean canUseArmedSweep(ItemStack weapon) {
-      return !weapon.isEmpty() && (!(this.dragon instanceof EntityLightningDragon) || !SpecialWeapons.isKatana(weapon)) && (this.dragon.getDragonStage() >= 4 || SpecialWeapons.wingGuard(this.dragon));
+      return !weapon.isEmpty() && (!(this.dragon instanceof EntityLightningDragon) || !SpecialWeapons.isDragonKatana(weapon)) && (this.dragon.getDragonStage() >= 4 || SpecialWeapons.wingGuard(this.dragon));
    }
 
    boolean canApproachWaterfowl(LivingEntity enemy) {
       long now = com.example.dragonmaid.util.DragonLevels.of(this.dragon).getGameTime();
-      if (enemy != null && enemy == this.dragon.getTarget() && !this.active() && now >= this.waterfowlReadyAt && now >= this.nextWaterfowlCheck && this.dragon.getDragonStage() >= 4 && this.dragon.onGround() && HumanoidTailSweep.canAct(this.dragon) && !this.dragon.isLeashed() && !this.dragon.isVehicle() && !HumanoidRoar.isRoaring(this.dragon) && SpecialWeapons.wingGuard(this.dragon) && SpecialWeapons.isKatana(DragonHands.availableMainHand(this.dragon))) {
+      if (enemy != null && enemy == this.dragon.getTarget() && !this.active() && now >= this.waterfowlReadyAt && now >= this.nextWaterfowlCheck && this.dragon.getDragonStage() >= 4 && this.dragon.onGround() && HumanoidTailSweep.canAct(this.dragon) && !this.dragon.isLeashed() && !this.dragon.isVehicle() && !HumanoidRoar.isRoaring(this.dragon) && SpecialWeapons.wingGuard(this.dragon) && SpecialWeapons.isDragonKatana(DragonHands.availableMainHand(this.dragon))) {
          Vec3 toward = enemy.position().subtract(this.dragon.position());
          double distance = toward.horizontalDistance();
          return distance <= 12.0D && Math.abs(toward.y) <= 1.0D && HumanoidTargetGoal.isEnemy(this.dragon, enemy) && GuardEscort.reachableTarget(this.dragon, enemy) && this.dragon.hasLineOfSight(enemy) && !GuardEscort.hasChain(this.dragon) && ArmedTailGeometry.available(this.dragon, true);
@@ -268,6 +269,7 @@ public final class HumanoidArmedSweep {
 
                   hold(this.dragon, this.yaw);
                   if (!this.swung && (!waterfowl || this.landed) && elapsed >= this.timeline.swingTick() && elapsed <= this.timeline.hitEnd()) {
+                     this.sealAttack = LivingSealCombat.beginAttack(this.dragon);
                      this.dragon.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.6F, 0.7F);
                      this.swung = true;
                   }
@@ -311,7 +313,7 @@ public final class HumanoidArmedSweep {
    }
 
    private boolean validTarget() {
-      return this.target != null && this.target.level() == this.dragon.level() && this.dragon.hasLineOfSight(this.target) && HumanoidTargetGoal.isEnemy(this.dragon, this.target) && GuardEscort.reachableTarget(this.dragon, this.target);
+      return this.target != null && this.target.level() == com.example.dragonmaid.util.DragonLevels.of(this.dragon) && this.dragon.hasLineOfSight(this.target) && HumanoidTargetGoal.isEnemy(this.dragon, this.target) && GuardEscort.reachableTarget(this.dragon, this.target);
    }
 
    private void steer(int elapsed) {
@@ -410,7 +412,8 @@ public final class HumanoidArmedSweep {
                   hitDamage = (float)((double)hitDamage * SpecialWeapons.fireAxeDamageMultiplier(e.getMaxHealth()));
                }
 
-               if (DragonCombatAccessories.humanoidTail(this.dragon, e, level.damageSources().mobAttack(this.dragon), hitDamage, e == this.target, true, waterfowl ? 2.0F : 1.75F)) {
+               float finalDamage = hitDamage;
+               if (LivingSealCombat.hit(this.dragon, this.sealAttack, () -> DragonCombatAccessories.humanoidTail(this.dragon, e, level.damageSources().mobAttack(this.dragon), finalDamage, e == this.target, true, waterfowl ? 2.0F : 1.75F))) {
                   if (!this.weaponUsed && (weaponTarget == null || e == this.target)) {
                      weaponTarget = e;
                   }
@@ -437,6 +440,7 @@ public final class HumanoidArmedSweep {
          this.target = null;
          this.previousImpact = null;
          this.attempted.clear();
+         this.sealAttack = null;
          this.waterfowlWeapon = ItemStack.EMPTY;
          this.waterfowlDamageWeapon = ItemStack.EMPTY;
          this.waterfowlLeap = null;

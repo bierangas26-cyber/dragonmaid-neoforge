@@ -130,7 +130,7 @@ public final class DragonHands extends SimpleContainer {
       if (!stack.isEmpty() && !(stack.getItem() instanceof ProjectileWeaponItem)) {
          UseAnim animation = stack.getUseAnimation();
          if (animation != UseAnim.BOW && animation != UseAnim.CROSSBOW) {
-            return stack.getItem() instanceof SwordItem || stack.getItem() instanceof AxeItem || SpecialWeapons.isTrident(stack) || stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES) || stack.is(WEAPONS) || stack.canPerformAction(ToolActions.SWORD_SWEEP);
+            return stack.getItem() instanceof SwordItem || stack.getItem() instanceof AxeItem || stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES) || SpecialWeapons.companionKind(stack) != SpecialWeapons.Kind.GENERIC || stack.is(WEAPONS) || stack.canPerformAction(ToolActions.SWORD_SWEEP);
          } else {
             return false;
          }

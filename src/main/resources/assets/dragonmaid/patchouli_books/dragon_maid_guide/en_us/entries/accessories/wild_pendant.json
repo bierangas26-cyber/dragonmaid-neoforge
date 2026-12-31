@@ -10,7 +10,7 @@
       "title": "A Dragon's Heartbeat",
       "item": "dragonmaid:wild_pendant",
       "link_recipe": false,
-      "text": "A dragon heart answers the pulse of a living dragon, preserving the potions' power within the pendant. Its wearer fights harder at close quarters, with faster, more sustained claw attacks in human form."
+      "text": "A dragon heart answers the pulse of a living dragon, preserving the potions' power within the pendant. Its wearer fights harder at close quarters."
     },
     {
       "type": "patchouli:crafting",
@@ -21,7 +21,7 @@
     {
       "type": "patchouli:text",
       "title": "Closing on Prey",
-      "text": "Melee damage increases by 10%% in either form. In human form, the dragon favors close combat, strikes faster with its claws and has a 20%% shorter tail-sweep cooldown. It can still use breath and roars once that opportunity passes. It cannot be worn with Rending Claw or the Hunter King Pendant."
+      "text": "The dragon favors close combat and deals 10%% more melee damage in both forms. In human form, claws strike faster and tail sweeps recover 20%% sooner. In dragon form, bites and tail sweeps recover sooner. It cannot be worn with Rending Claw or the Hunter King Pendant."
     },
     {
       "type": "patchouli:text",

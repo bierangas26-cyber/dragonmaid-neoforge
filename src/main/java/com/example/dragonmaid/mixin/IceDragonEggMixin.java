@@ -1,5 +1,6 @@
 package com.example.dragonmaid.mixin;
 
+import com.example.dragonmaid.appearance.Appearance;
 import com.example.dragonmaid.egg.IceEggHatching;
 import com.iafenvoy.iceandfire.entity.EntityIceDragon;
 import com.iafenvoy.iceandfire.entity.block.BlockEntityEggInIce;
@@ -42,5 +43,6 @@ abstract class IceDragonEggMixin {
 
       boolean male = var10000;
       dragon.setGender(male);
+      Appearance.hatch(dragon);
    }
 }

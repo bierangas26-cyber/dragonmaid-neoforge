@@ -77,13 +77,13 @@ public final class CompanionDefense {
    }
 
    private static CompanionDefense.Alerts alerts(EntityDragonBase dragon) {
-      if (!(dragon.level() instanceof ServerLevel)) {
+      if (!(com.example.dragonmaid.util.DragonLevels.of(dragon) instanceof ServerLevel)) {
          return null;
       } else {
          LivingEntity var2 = dragon.getOwner();
          if (var2 instanceof Player) {
             Player owner = (Player)var2;
-            if (owner.isAlive() && !owner.isSpectator() && owner.level() == dragon.level()) {
+            if (owner.isAlive() && !owner.isSpectator() && owner.level() == com.example.dragonmaid.util.DragonLevels.of(dragon)) {
                return (CompanionDefense.Alerts)ALERTS.get(owner);
             }
          }
@@ -93,7 +93,7 @@ public final class CompanionDefense {
    }
 
    private static boolean valid(EntityDragonBase dragon, CompanionDefense.Threat threat) {
-      if (threat != null && recent(threat, com.example.dragonmaid.util.DragonLevels.of(dragon))) {
+      if (threat != null && !threat.victim.equals(dragon.getUUID()) && recent(threat, com.example.dragonmaid.util.DragonLevels.of(dragon))) {
          Level victim = com.example.dragonmaid.util.DragonLevels.of(dragon);
          if (victim instanceof ServerLevel) {
             ServerLevel level = (ServerLevel)victim;
@@ -129,7 +129,7 @@ public final class CompanionDefense {
          if (attacker instanceof Mob) {
             Mob mob = (Mob)attacker;
             LivingEntity victim = mob.getTarget();
-            if (victim != null && victim.isAlive() && victim.level() == dragon.level() && CompanionRelations.protectedOwners(victim).contains(dragon.getOwnerUUID())) {
+            if (victim != null && victim.isAlive() && victim.level() == com.example.dragonmaid.util.DragonLevels.of(dragon) && CompanionRelations.protectedOwners(victim).contains(dragon.getOwnerUUID())) {
                return true;
             }
          }
@@ -141,7 +141,7 @@ public final class CompanionDefense {
    public static LivingEntity recentAttacker(EntityDragonBase dragon) {
       CompanionDefense.Alerts alerts = alerts(dragon);
       if (alerts != null && valid(dragon, alerts.latest)) {
-         Entity attacker = ((ServerLevel)dragon.level()).getEntity(alerts.latest.attacker);
+         Entity attacker = ((ServerLevel)com.example.dragonmaid.util.DragonLevels.of(dragon)).getEntity(alerts.latest.attacker);
          LivingEntity var10000;
          if (attacker instanceof LivingEntity) {
             LivingEntity living = (LivingEntity)attacker;
@@ -161,11 +161,11 @@ public final class CompanionDefense {
    }
 
    public static boolean canRespond(EntityDragonBase dragon) {
-      if (dragon.level() instanceof ServerLevel && dragon.isTame() && dragon.isAlive() && !dragon.isRemoved() && !dragon.isModelDead() && !dragon.isNoAi() && !dragon.isPassenger() && dragon.getControllingPassenger() == null && !EntityGorgon.isStoneMob(dragon) && !DragonForms.state(dragon).dragonmaid$isRecoveryRest()) {
+      if (com.example.dragonmaid.util.DragonLevels.of(dragon) instanceof ServerLevel && dragon.isTame() && dragon.isAlive() && !dragon.isRemoved() && !dragon.isModelDead() && !dragon.isNoAi() && !dragon.isPassenger() && dragon.getControllingPassenger() == null && !EntityGorgon.isStoneMob(dragon)) {
          LivingEntity var2 = dragon.getOwner();
          if (var2 instanceof Player) {
             Player owner = (Player)var2;
-            if (owner.isAlive() && !owner.isSpectator() && owner.level() == dragon.level()) {
+            if (owner.isAlive() && !owner.isSpectator() && owner.level() == com.example.dragonmaid.util.DragonLevels.of(dragon)) {
                return true;
             }
          }

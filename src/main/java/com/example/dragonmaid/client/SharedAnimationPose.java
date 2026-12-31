@@ -318,7 +318,12 @@ final class SharedAnimationPose {
 
    }
 
-   private static void writeRotation(Quaternionf rotation, float[] target, int o) {
+   static Quaternionf vanillaRotation(BoneAnimation bone, double tick, Quaternionf target) {
+      KeyframeStack<Keyframe<IValue>> keys = bone.rotationKeyFrames();
+      return target.rotationZYX(value(keys.zKeyframes(), tick, true, 1, 0.0F), -value(keys.yKeyframes(), tick, true, -1, 0.0F), -value(keys.xKeyframes(), tick, true, -1, 0.0F));
+   }
+
+   static void writeRotation(Quaternionf rotation, float[] target, int o) {
       double x = (double)rotation.x;
       double y = (double)rotation.y;
       double z = (double)rotation.z;

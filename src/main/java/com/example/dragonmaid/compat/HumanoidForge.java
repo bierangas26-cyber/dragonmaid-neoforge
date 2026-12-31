@@ -34,7 +34,7 @@ public final class HumanoidForge {
    }
 
    public static boolean eligible(EntityDragonBase dragon) {
-      return DragonForms.isHumanoid(dragon) && dragon.isTame() && dragon.getDragonStage() >= 3 && !HumanoidFlight.airborne(dragon) && !DragonForms.state(dragon).dragonmaid$isRecoveryRest() && !DragonForms.state(dragon).dragonmaid$isReturningToRest() && dragon.isAlive() && !dragon.isModelDead() && !dragon.isSleeping() && !dragon.isNoAi() && !dragon.isPassenger() && !dragon.isVehicle() && commandAllowsWork(dragon) && (dragon.getTarget() == null || !HumanoidTargetGoal.isEnemy(dragon, dragon.getTarget()));
+      return DragonForms.isHumanoid(dragon) && dragon.isTame() && dragon.getDragonStage() >= 3 && !HumanoidFlight.airborne(dragon) && !DragonForms.state(dragon).dragonmaid$isReturningToRest() && dragon.isAlive() && !dragon.isModelDead() && !dragon.isSleeping() && !dragon.isNoAi() && !dragon.isPassenger() && !dragon.isVehicle() && commandAllowsWork(dragon) && (dragon.getTarget() == null || !HumanoidTargetGoal.isEnemy(dragon, dragon.getTarget()));
    }
 
    private static boolean commandAllowsWork(EntityDragonBase dragon) {

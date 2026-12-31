@@ -47,7 +47,7 @@ public abstract class DragonForgeInputMixin {
          for(EntityDragonBase dragon : level.getEntitiesOfClass(EntityDragonBase.class, search)) {
             if (!DragonForms.isHumanoid(dragon)) {
                boolean boundHere = pos.equals(dragon.burningTarget);
-               boolean eligible = type >= 0 && dragon.dragonType.getIntFromType() == type && dragon.isAlive() && !dragon.isModelDead() && !dragon.isSleeping() && !dragon.isBaby() && !DragonForms.state(dragon).dragonmaid$isRecoveryRest() && !DragonForms.state(dragon).dragonmaid$isReturningToRest() && dragon.distanceToSqr(target) < 115.0D * (double)dragon.getDragonStage();
+               boolean eligible = type >= 0 && dragon.dragonType.getIntFromType() == type && dragon.isAlive() && !dragon.isModelDead() && !dragon.isSleeping() && !dragon.isBaby() && !DragonForms.state(dragon).dragonmaid$isReturningToRest() && dragon.distanceToSqr(target) < 115.0D * (double)dragon.getDragonStage();
                if (eligible && !dragon.isTame()) {
                   eligible = GuardEscort.hasChain(dragon);
                }

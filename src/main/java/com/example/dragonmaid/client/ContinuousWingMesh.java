@@ -45,6 +45,10 @@ final class ContinuousWingMesh {
    }
 
    static ContinuousWingMesh parse(JsonObject json) {
+      return parse(json, false);
+   }
+
+   static ContinuousWingMesh parse(JsonObject json, boolean sharedSurface) {
       require("dragonmaid.continuous_wing.v1".equals(json.get("schema").getAsString()), "schema");
       float[] tex = floats(json.getAsJsonArray("texture_size"), 2);
       require(tex[0] == 128.0F && tex[1] == 128.0F, "texture dimensions");
@@ -97,7 +101,8 @@ final class ContinuousWingMesh {
             JsonObject j = t.getAsJsonObject();
             int[] v = ints(j.getAsJsonArray("v"), 3, points.size());
             require(v[0] != v[1] && v[0] != v[2] && v[1] != v[2], "degenerate topology");
-            faces.add(new ContinuousWingMesh.Face(v, uv(j.getAsJsonArray("uv_front")), uv(j.getAsJsonArray("uv_back"))));
+            float[] back = uv(j.getAsJsonArray("uv_back"));
+            faces.add(new ContinuousWingMesh.Face(v, sharedSurface ? back : uv(j.getAsJsonArray("uv_front")), back));
          }
 
          require(!faces.isEmpty() && faces.size() <= 8192, "face count");
@@ -223,6 +228,19 @@ final class ContinuousWingMesh {
 
    private static boolean near(float a, float b) {
       return (double)Math.abs(a - b) < 1.0E-4D;
+   }
+
+   static int previewWinding(Matrix4f projection, Matrix4f view) {
+      if (flat(projection) && flat(view)) {
+         float sign = projection.m00() * projection.m11() * view.m00() * view.m11();
+         return sign < 0.0F ? -1 : (sign > 0.0F ? 1 : 0);
+      } else {
+         return 0;
+      }
+   }
+
+   private static boolean flat(Matrix4f m) {
+      return m.m03() == 0.0F && m.m13() == 0.0F && m.m23() == 0.0F && m.m33() == 1.0F && m.m01() == 0.0F && m.m10() == 0.0F && m.m20() == 0.0F && m.m21() == 0.0F;
    }
 
    static record Anchor(String bone, float[] local) {
@@ -427,7 +445,7 @@ final class ContinuousWingMesh {
 
       }
 
-      void draw(PoseStack pose, VertexConsumer out, int light, int overlay, float red, float green, float blue, float alpha) {
+      void draw(PoseStack pose, VertexConsumer out, int light, int overlay, float red, float green, float blue, float alpha, int winding) {
          PoseStack.Pose matrix = pose.last();
          BufferBuilder batch = DragonVertexBatch.target(out);
          int color = DragonVertexBatch.color(red, green, blue, alpha);
@@ -459,16 +477,22 @@ final class ContinuousWingMesh {
                   ny = this.temp.y;
                   nz = this.temp.z;
                   if (batch != null) {
-                     int back = DragonVertexBatch.normal(nx, ny, nz);
-                     int front = DragonVertexBatch.normal(-nx, -ny, -nz);
-                     emitBatch(batch, draw, a, face.back, 0, color, overlay, light, back);
-                     emitBatch(batch, draw, b, face.back, 2, color, overlay, light, back);
-                     emitBatch(batch, draw, c, face.back, 4, color, overlay, light, back);
-                     emitBatch(batch, draw, c, face.back, 4, color, overlay, light, back);
-                     emitBatch(batch, draw, a, face.front, 0, color, overlay, light, front);
-                     emitBatch(batch, draw, c, face.front, 4, color, overlay, light, front);
-                     emitBatch(batch, draw, b, face.front, 2, color, overlay, light, front);
-                     emitBatch(batch, draw, b, face.front, 2, color, overlay, light, front);
+                     int side = winding == 0 ? 0 : visibleSide(draw, a, b, c, winding);
+                     if (side >= 0) {
+                        int back = DragonVertexBatch.normal(nx, ny, nz);
+                        emitBatch(batch, draw, a, face.back, 0, color, overlay, light, back);
+                        emitBatch(batch, draw, b, face.back, 2, color, overlay, light, back);
+                        emitBatch(batch, draw, c, face.back, 4, color, overlay, light, back);
+                        emitBatch(batch, draw, c, face.back, 4, color, overlay, light, back);
+                     }
+
+                     if (side <= 0) {
+                        int front = DragonVertexBatch.normal(-nx, -ny, -nz);
+                        emitBatch(batch, draw, a, face.front, 0, color, overlay, light, front);
+                        emitBatch(batch, draw, c, face.front, 4, color, overlay, light, front);
+                        emitBatch(batch, draw, b, face.front, 2, color, overlay, light, front);
+                        emitBatch(batch, draw, b, face.front, 2, color, overlay, light, front);
+                     }
                   } else {
                      emit(out, draw, a, face.back, 0, nx, ny, nz, light, overlay, red, green, blue, alpha);
                      emit(out, draw, b, face.back, 2, nx, ny, nz, light, overlay, red, green, blue, alpha);
@@ -487,6 +511,16 @@ final class ContinuousWingMesh {
             DragonVertexBatch.flush(batch);
          }
 
+      }
+
+      private static int visibleSide(float[] p, int a, int b, int c, int winding) {
+         float x = p[b] - p[a];
+         float y = p[b + 1] - p[a + 1];
+         float u = p[c] - p[a];
+         float v = p[c + 1] - p[a + 1];
+         float area = (x * v - y * u) * (float)winding;
+         float margin = (Math.abs(x) + Math.abs(y) + Math.abs(u) + Math.abs(v) + 0.02F) * 0.01F;
+         return area > margin ? 1 : (area < -margin ? -1 : 0);
       }
 
       private static void emitBatch(BufferBuilder batch, float[] p, int index, float[] uv, int corner, int color, int overlay, int light, int normal) {

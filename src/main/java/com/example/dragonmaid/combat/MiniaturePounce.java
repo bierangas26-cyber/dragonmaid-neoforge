@@ -1,7 +1,6 @@
 package com.example.dragonmaid.combat;
 
 import com.example.dragonmaid.accessory.MiniatureForm;
-import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidLife;
 import com.iafenvoy.uranus.animation.Animation;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
@@ -37,7 +36,7 @@ public final class MiniaturePounce {
          STARTED.put(dragon, flight);
       }
 
-      if (MiniatureForm.isMatureMini(dragon) && !dragon.isNoAi() && !dragon.isPassenger() && !dragon.isVehicle() && !dragon.isSleeping() && dragon.getCommand() != 1 && !HumanoidLife.isInjured(dragon) && !EntityGorgon.isStoneMob(dragon) && !DragonForms.state(dragon).dragonmaid$isRecoveryRest() && !dragon.isInWater()) {
+      if (MiniatureForm.isMatureMini(dragon) && !dragon.isNoAi() && !dragon.isPassenger() && !dragon.isVehicle() && !dragon.isSleeping() && dragon.getCommand() != 1 && !HumanoidLife.isInjured(dragon) && !EntityGorgon.isStoneMob(dragon) && !dragon.isInWater()) {
          dragon.setBreathingFire(false);
          long elapsed = com.example.dragonmaid.util.DragonLevels.of(dragon).getGameTime() - flight.started;
          if (dragon.onGround() && elapsed > 0L) {
@@ -71,7 +70,7 @@ public final class MiniaturePounce {
    }
 
    public static boolean tryStart(EntityDragonBase dragon, LivingEntity target) {
-      if (!isPouncing(dragon) && MiniatureForm.isMatureMini(dragon) && dragon.canMove() && !dragon.isNoAi() && dragon.onGround() && !dragon.isFlying() && !dragon.isHovering() && !dragon.isInWater() && !dragon.isPassenger() && !dragon.isVehicle() && dragon.getCommand() != 1 && !dragon.isSleeping() && !HumanoidLife.isInjured(dragon) && !DragonForms.state(dragon).dragonmaid$isRecoveryRest() && !EntityGorgon.isStoneMob(dragon) && HumanoidTargetGoal.isEnemy(dragon, target) && dragon.hasLineOfSight(target)) {
+      if (!isPouncing(dragon) && MiniatureForm.isMatureMini(dragon) && dragon.canMove() && !dragon.isNoAi() && dragon.onGround() && !dragon.isFlying() && !dragon.isHovering() && !dragon.isInWater() && !dragon.isPassenger() && !dragon.isVehicle() && dragon.getCommand() != 1 && !dragon.isSleeping() && !HumanoidLife.isInjured(dragon) && !EntityGorgon.isStoneMob(dragon) && HumanoidTargetGoal.isEnemy(dragon, target) && dragon.hasLineOfSight(target)) {
          Animation animation = dragon.getAnimation();
          if (animation == EntityDragonBase.NO_ANIMATION || animation == EntityDragonBase.ANIMATION_BITE && dragon.getAnimationTick() < 4) {
             double distance = dragon.position().distanceToSqr(target.position());

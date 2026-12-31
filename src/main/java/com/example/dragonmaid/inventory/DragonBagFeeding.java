@@ -2,6 +2,7 @@ package com.example.dragonmaid.inventory;
 
 import com.example.dragonmaid.accessory.DragonStorage;
 import com.example.dragonmaid.accessory.DragonStorageInventory;
+import com.example.dragonmaid.data.CompanionAffinity;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.InjuryRecovery;
 import com.iafenvoy.uranus.object.item.FoodUtils;
@@ -11,7 +12,6 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class DragonBagFeeding {
    private static final int HUNGER_THRESHOLD = 80;
-   private static final int COMBAT_INTERVAL = 20;
+   private static final int LOW_HEALTH_INTERVAL = 20;
    private static final String LAST_BITE = "DragonMaidPackLastBite";
    private static final String CALM_DELAY = "DragonMaidPackCalmDelay";
    private static final Map<DragonStorageInventory, DragonBagFeeding.Checked> NO_FOOD = new WeakHashMap();
@@ -48,10 +48,7 @@ public final class DragonBagFeeding {
                            CompoundTag data = dragon.getPersistentData();
                            data.putLong("DragonMaidPackLastBite", now);
                            data.putInt("DragonMaidPackCalmDelay", 80 + dragon.getRandom().nextInt(41));
-                           if (dragonMeal) {
-                              dragon.growDragon(1);
-                           }
-
+                           CompanionAffinity.Meal meal = dragonMeal ? CompanionAffinity.Meal.grow(dragon, 1) : CompanionAffinity.Meal.meat(dragon);
                            dragon.setHunger(dragon.getHunger() + food);
                            if (dragonMeal) {
                               float normal = Math.min(dragon.getHealth(), (float)((int)(dragon.getMaxHealth() / 2.0F)));
@@ -62,6 +59,7 @@ public final class DragonBagFeeding {
 
                            feedback(dragon, bite, dragonMeal);
                            // [PORT-DEGRADE] CE 1.3.1 的 EntityDragonBase 没有 eatFoodBonus(ItemStack)；饥饿/治疗加成已在上方显式结算。
+                           meal.finish(dragon);
                            return;
                         }
                      }
@@ -80,27 +78,8 @@ public final class DragonBagFeeding {
          return false;
       } else {
          long elapsed = now - data.getLong("DragonMaidPackLastBite");
-         if (elapsed >= 0L && elapsed < (long)data.getInt("DragonMaidPackCalmDelay")) {
-            if (elapsed < 20L) {
-               return true;
-            } else {
-               LivingEntity target = dragon.getTarget();
-               if (target != null && target.isAlive() && target.level() == dragon.level()) {
-                  if (target instanceof EntityDragonBase) {
-                     EntityDragonBase other = (EntityDragonBase)target;
-                     if (other.isModelDead()) {
-                        return true;
-                     }
-                  }
-
-                  return false;
-               } else {
-                  return true;
-               }
-            }
-         } else {
-            return false;
-         }
+         int interval = dragon.getHealth() < dragon.getMaxHealth() * 0.5F ? 20 : data.getInt("DragonMaidPackCalmDelay");
+         return elapsed >= 0L && elapsed < (long)interval;
       }
    }
 

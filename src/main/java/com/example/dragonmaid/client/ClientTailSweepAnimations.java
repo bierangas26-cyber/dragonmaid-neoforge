@@ -107,7 +107,7 @@ public final class ClientTailSweepAnimations {
    static TailSweepTimeline.Frame frame(EntityDragonBase dragon, float partial) {
       ClientLevel level = level();
       ClientTailSweepAnimations.Entry entry = (ClientTailSweepAnimations.Entry)ENTRIES.get(dragon.getUUID());
-      if (level != null && dragon.level() == level && entry != null && entry.entityId == dragon.getId()) {
+      if (level != null && com.example.dragonmaid.util.DragonLevels.of(dragon) == level && entry != null && entry.entityId == dragon.getId()) {
          updateSuppression(entry, dragon);
          return !entry.invalidated && !suppressed(dragon) ? entry.timeline.frame((double)level.getGameTime() + (double)partial) : null;
       } else {
@@ -121,7 +121,7 @@ public final class ClientTailSweepAnimations {
 
    static float bodyYaw(EntityDragonBase dragon, float partial, float ordinaryYaw) {
       TailSweepTimeline.Frame frame = frame(dragon, partial);
-      return frame != null && !frame.armed() ? Mth.rotLerp(1.0F - frame.weight(), frame.yaw(), ordinaryYaw) : ordinaryYaw;
+      return frame != null && !frame.armed() && !frame.motion().rescue() ? Mth.rotLerp(1.0F - frame.weight(), frame.yaw(), ordinaryYaw) : ordinaryYaw;
    }
 
    private static final class Entry {

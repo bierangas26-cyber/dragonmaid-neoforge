@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.cache.object.GeoCube;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
@@ -50,13 +51,12 @@ final class TailArmorLayer extends GeoRenderLayer<IceFemaleAnimatable> {
    void drawArmor(PoseStack pose, GeoBone bone, MultiBufferSource buffers, int light) {
       EntityDragonBase dragon = (EntityDragonBase)this.parent.getCurrentEntity();
       int segment = TailArmorMesh.segment(bone.getName());
-      ResourceLocation texture = DragonArmorMaterial.getArmorTexture(dragon.dragonInventory.getItem(4), EquipmentSlot.FEET);
-      if (texture == null) {
-         return;
-      }
-      ServiceDragonArmorItem.Style style = ServiceDragonArmorItem.styleOf(dragon.dragonInventory.getItem(4));
+      ItemStack stack = dragon.dragonInventory.getItem(4);
+      ResourceLocation texture = DragonArmorMaterial.getArmorTexture(stack, EquipmentSlot.FEET);
+      if (texture == null) return;
+      ServiceDragonArmorItem.Style style = ServiceDragonArmorItem.styleOf(stack);
       if (style != null) {
-         texture = ServiceArmorResources.of(style).humanoidTailTexture(dragon);
+         texture = ServiceDragonArmorTextures.dyedTexture(ServiceArmorResources.of(style).humanoidTailTexture(dragon), stack);
       }
 
       GeoCube shell = (GeoCube)this.shells.computeIfAbsent((GeoCube)bone.getCubes().get(0), (key) -> TailArmorMesh.bake(key, segment));

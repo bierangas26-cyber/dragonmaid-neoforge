@@ -30,8 +30,8 @@ public final class BladeMovementInput {
       if (charging instanceof LocalPlayer player) {
          if (!player.isPassenger() && SpecialWeapons.isKatana(player.getMainHandItem())) {
             boolean chargingR190 = charging(player);
-            boolean windstepSwing = windstepSwing(player);
-            boolean drawing = windstepSwing || !player.isUsingItem() && player.getCooldowns().isOnCooldown(player.getMainHandItem().getItem());
+            boolean windstepDraw = windstepDraw(player);
+            boolean drawing = windstepDraw || !player.isUsingItem() && drawCoolingDown(player);
             if (!chargingR190 && !drawing) {
                return;
             }
@@ -41,7 +41,7 @@ public final class BladeMovementInput {
             if (chargingR190) {
                scale = 5.0F;
             } else {
-               scale = !windstepSwing && !player.isMovingSlowly() ? Mth.clamp(0.3F + EnchantmentHelper.getSneakingSpeedBonus(player), 0.0F, 1.0F) : 1.0F;
+               scale = !windstepDraw && !player.isMovingSlowly() ? Mth.clamp(0.3F + EnchantmentHelper.getSneakingSpeedBonus(player), 0.0F, 1.0F) : 1.0F;
             }
 
             player.setSprinting(false);
@@ -57,7 +57,11 @@ public final class BladeMovementInput {
       return !player.isPassenger() && player.isUsingItem() && player.getUsedItemHand() == InteractionHand.MAIN_HAND && SpecialWeapons.isKatana(player.getUseItem());
    }
 
-   public static boolean windstepSwing(LocalPlayer player) {
-      return !player.isPassenger() && !player.isUsingItem() && PlayerBladeAnimation.isKatanaSwinging(player) && BladeEnchantments.hasWindstep(player.getMainHandItem());
+   private static boolean drawCoolingDown(LocalPlayer player) {
+      return player.getCooldowns().isOnCooldown(player.getMainHandItem().getItem());
+   }
+
+   public static boolean windstepDraw(LocalPlayer player) {
+      return !player.isPassenger() && !player.isUsingItem() && SpecialWeapons.isKatana(player.getMainHandItem()) && (drawCoolingDown(player) || PlayerBladeAnimation.isKatanaSwinging(player)) && BladeEnchantments.hasWindstep(player.getMainHandItem());
    }
 }

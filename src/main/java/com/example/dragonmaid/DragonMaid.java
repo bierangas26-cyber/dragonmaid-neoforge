@@ -1,10 +1,16 @@
 package com.example.dragonmaid;
 
+import com.example.dragonmaid.compat.OldWorldEnderCompat;
+import com.example.dragonmaid.config.DragonMaidClientConfig;
 import com.example.dragonmaid.config.GlobalBalanceConfig;
-import com.example.dragonmaid.config.HumanoidRidingConfig;
+import com.example.dragonmaid.combat.BoneSealCombat;
+import com.example.dragonmaid.combat.DragonCombatAccessories;
+import com.example.dragonmaid.combat.LivingSealCombat;
+import com.iafenvoy.uranus.animation.AnimationEvents;
 import com.example.dragonmaid.entity.ModEntities;
 import com.example.dragonmaid.item.BladeEnchantments;
 import com.example.dragonmaid.item.ModItems;
+import com.example.dragonmaid.item.ServiceDragonArmorItem;
 import com.example.dragonmaid.learning.KnowledgeUpgrades;
 import com.example.dragonmaid.menu.ModMenus;
 import com.example.dragonmaid.network.DragonNetwork;
@@ -13,6 +19,7 @@ import com.example.dragonmaid.recall.RecallContent;
 import com.example.dragonmaid.recipe.ModRecipes;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -49,6 +56,7 @@ public class DragonMaid {
          output.accept((ItemLike)ModItems.DRAGON_MAID_GUIDE.get());
          output.accept((ItemLike)ModItems.TRINITY_DRAGON_GEM.get());
          output.accept((ItemLike)ModItems.REINFORCED_DRAGON_HORN.get());
+         output.accept((ItemLike)ModItems.DRAGON_MIRROR.get());
          output.accept((ItemLike)ModItems.DRAGON_RECALL_ALTAR.get());
          output.accept((ItemLike)ModItems.PETRIFICATION_REMEDY.get());
          output.accept((ItemLike)ModItems.KAISHAKU_BLADE.get());
@@ -67,6 +75,13 @@ public class DragonMaid {
          output.accept((ItemLike)ModItems.VENOMFANG_PENDANT.get());
          output.accept((ItemLike)ModItems.FROSTY_TAIL_FIN.get());
          output.accept((ItemLike)ModItems.WING_GUARD_LEGEND.get());
+         output.accept((ItemLike)ModItems.ANCESTRAL_BONE_SEAL.get());
+         output.accept((ItemLike)ModItems.LIVING_MEMORY_SEAL.get());
+         if (OldWorldEnderCompat.available()) {
+            output.accept((ItemLike)ModItems.OLD_WORLD_ENDER_SEAL.get());
+         }
+
+         output.accept((ItemLike)ModItems.BUCKTHORN_DRAGON_MEAL.get());
          output.accept((ItemLike)ModItems.DRAGON_BREATH_EMBLEM.get());
          output.accept((ItemLike)ModItems.STEAMING_DRINK.get());
          output.accept((ItemLike)ModItems.ICY_DRINK.get());
@@ -84,6 +99,7 @@ public class DragonMaid {
       FMLJavaModLoadingContext context = FMLJavaModLoadingContext.get();
       GeckoLib.initialize();
       IEventBus modEventBus = context.getModEventBus();
+      OldWorldEnderCompat.register(modEventBus);
       ModItems.register(modEventBus);
       BladeEnchantments.register(modEventBus);
       ModRecipes.register(modEventBus);
@@ -92,7 +108,7 @@ public class DragonMaid {
       ModMenus.MENUS.register(modEventBus);
       DragonNetwork.register();
       ModLoadingContext.get().registerConfig(Type.SERVER, DragonMaidConfig.SPEC, "dragonmaid-sync-server.toml");
-      ModLoadingContext.get().registerConfig(Type.CLIENT, HumanoidRidingConfig.SPEC, "dragonmaid-client.toml");
+      ModLoadingContext.get().registerConfig(Type.CLIENT, DragonMaidClientConfig.SPEC, "dragonmaid-client.toml");
       RecallContent.setup(modEventBus);
       GlobalBalanceConfig.register();
       modEventBus.addListener(this::commonSetup);
@@ -102,7 +118,17 @@ public class DragonMaid {
    }
 
    private void commonSetup(FMLCommonSetupEvent event) {
-      event.enqueueWork(KnowledgeUpgrades::registerDefaults);
+      event.enqueueWork(() -> {
+         KnowledgeUpgrades.registerDefaults();
+         AnimationEvents.TICK.register(LivingSealCombat::nativeMeleeRelease);
+         AnimationEvents.TICK.register(DragonCombatAccessories::nativeMeleeRecovery);
+         AnimationEvents.TICK.register(BoneSealCombat::nativeChargeRecovery);
+
+         for(ServiceDragonArmorItem.Dyeable armor : ModItems.dyeableServiceArmor()) {
+            CauldronInteraction.WATER.put(armor, CauldronInteraction.DYED_ITEM);
+         }
+
+      });
    }
 
    @SubscribeEvent

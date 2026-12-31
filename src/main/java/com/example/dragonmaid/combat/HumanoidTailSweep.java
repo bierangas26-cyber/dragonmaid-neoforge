@@ -40,6 +40,7 @@ public final class HumanoidTailSweep {
    private boolean swung;
    private TailSweepState timeline;
    private LivingEntity primaryTarget;
+   private LivingSealCombat.Attack sealAttack;
 
    public HumanoidTailSweep(EntityDragonBase dragon) {
       this.dragon = dragon;
@@ -108,6 +109,7 @@ public final class HumanoidTailSweep {
             this.holdPose();
             if (!this.swung && elapsed >= this.timeline.swingTick() && elapsed <= this.timeline.hitEnd()) {
                this.dragon.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.9F, 0.8F);
+               this.sealAttack = LivingSealCombat.beginAttack(this.dragon);
                this.swung = true;
             }
 
@@ -139,6 +141,7 @@ public final class HumanoidTailSweep {
          this.startedAt = -1L;
          this.timeline = null;
          this.primaryTarget = null;
+         this.sealAttack = null;
          this.previousElapsed = -1;
          this.attempted.clear();
          if (DragonForms.state(this.dragon).dragonmaid$getAction() == 6) {
@@ -166,7 +169,7 @@ public final class HumanoidTailSweep {
             Vec3 contact = contact(level, this.dragon, enemy, frames, from, to);
             if (contact != null) {
                this.attempted.add(enemy.getUUID());
-               if (DragonCombatAccessories.humanoidTail(this.dragon, enemy, level.damageSources().mobAttack(this.dragon), this.damage, enemy == this.primaryTarget, false)) {
+               if (LivingSealCombat.hit(this.dragon, this.sealAttack, () -> DragonCombatAccessories.humanoidTail(this.dragon, enemy, level.damageSources().mobAttack(this.dragon), this.damage, enemy == this.primaryTarget, false))) {
                   level.sendParticles(ParticleTypes.CRIT, contact.x, contact.y, contact.z, 8, 0.12D, 0.12D, 0.12D, 0.14D);
                   level.playSound((Player)null, enemy.getX(), enemy.getY(), enemy.getZ(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.NEUTRAL, 0.65F, 0.85F);
                }

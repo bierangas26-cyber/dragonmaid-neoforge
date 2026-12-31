@@ -101,9 +101,12 @@ public final class DragonAccessoryInventory extends SimpleContainer {
       int adapters = -1;
       boolean eligible;
       double armor;
+      double armorToughness;
       boolean regenerates;
       boolean enhancesBreath;
       double breathDamageBonus;
+      BoneSealBonuses boneSeal = BoneSealBonuses.EMPTY;
+      int livingSeal;
       int storageSlots;
       int healingTicks;
       Set<ResourceLocation> activeEffects = Set.of();

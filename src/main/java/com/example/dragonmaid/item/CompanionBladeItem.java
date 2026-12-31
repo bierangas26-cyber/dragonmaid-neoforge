@@ -96,7 +96,7 @@ public class CompanionBladeItem extends SwordItem {
 
    public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remaining) {
       if (!this.longsword && !level.isClientSide && user instanceof Player player) {
-         BladeCombat.chargeParticles(player, (long)(this.getUseDuration(stack) - remaining));
+         BladeCombat.chargeParticles(player, stack, this.getUseDuration(stack) - remaining);
       }
 
    }

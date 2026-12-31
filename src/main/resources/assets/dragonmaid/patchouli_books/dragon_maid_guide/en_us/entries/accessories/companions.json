@@ -46,17 +46,17 @@
     {
       "type": "patchouli:text",
       "title": "Breath Enhancement",
-      "text": "The $(l:dragonmaid:accessories/dragon_breath_emblem)Dragon Breath Emblem$(/l) improves human-form combat breath. Fire and ice dragons have shorter pauses between bursts; lightning dragons can breathe for longer."
+      "text": "The $(l:dragonmaid:accessories/dragon_breath_emblem)Dragon Breath Emblem$(/l) improves combat breath in both forms. Fire and ice dragons recover sooner, and lightning dragons can sustain their breath longer."
     },
     {
       "type": "patchouli:text",
       "title": "Type-Specific Gear",
-      "text": "Prepare a $(l:dragonmaid:accessories/lightning_discharge_device)Lightning Discharge Device$(/l) for a lightning dragon, a $(l:dragonmaid:accessories/steaming_drink)Steaming Drink$(/l) for a fire dragon, or an $(l:dragonmaid:accessories/icy_drink)Icy Drink$(/l) for an ice dragon.$(br2)Each fits only its matching type and strengthens breath and charges in humanoid and miniature form."
+      "text": "Prepare a $(l:dragonmaid:accessories/lightning_discharge_device)Lightning Discharge Device$(/l) for a lightning dragon, a $(l:dragonmaid:accessories/steaming_drink)Steaming Drink$(/l) for a fire dragon, or an $(l:dragonmaid:accessories/icy_drink)Icy Drink$(/l) for an ice dragon.$(br2)Each fits only its matching type and strengthens breath and charges in both forms."
     },
     {
       "type": "patchouli:text",
       "title": "Combining Effects",
-      "text": "The $(l:dragonmaid:accessories/ultimate_dragon_breath_device)Ultimate Dragon Breath Device$(/l) combines four breath accessories in one slot and fits all three dragon types.$(br2)Armor bonuses can stack; accessories with other identical benefits cannot be worn together."
+      "text": "The $(l:dragonmaid:accessories/ultimate_dragon_breath_device)Ultimate Dragon Breath Device$(/l) combines four breath accessories in one slot and fits all three dragon types.$(br2)Armor and toughness stack. Accessories with other identical benefits cannot be worn together."
     },
     {
       "type": "patchouli:text",

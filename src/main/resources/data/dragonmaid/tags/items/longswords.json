@@ -12,6 +12,9 @@
     "dragonmaid:silver_jian",
     "dragonmaid:dragonbone_jian_fire",
     "dragonmaid:dragonbone_jian_ice",
-    "dragonmaid:dragonbone_jian_lightning"
+    "dragonmaid:dragonbone_jian_lightning",
+    "dragonmaid:dragonsteel_fire_jian",
+    "dragonmaid:dragonsteel_ice_jian",
+    "dragonmaid:dragonsteel_lightning_jian"
   ]
 }

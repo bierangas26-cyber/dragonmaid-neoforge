@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Check jar structure, mappings and resources
-        run: python tools/verify_jar.py download-cn/dragonmaid-neoforge-1.20.1-1.2.7-neoforge.1.jar
+        run: python tools/verify_jar.py download-cn/dragonmaid-neoforge-1.20.1-1.2.95_hotfix1-neoforge.1.jar
       - name: Check download checksum
         working-directory: download-cn
         run: sha256sum --check sha256.txt

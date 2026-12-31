@@ -55,29 +55,31 @@ public final class HumanoidWater {
    }
 
    public static boolean travel(EntityDragonBase dragon, Vec3 movement) {
-      if (!active(dragon)) {
-         return false;
+      MoveControl controller = dragon.getMoveControl();
+      HumanoidMoveControl var10000;
+      if (controller instanceof HumanoidMoveControl human) {
+         var10000 = human;
       } else {
-         if (dragon.isControlledByLocalInstance()) {
-            MoveControl error = dragon.getMoveControl();
-            HumanoidMoveControl var10000;
-            if (error instanceof HumanoidMoveControl) {
-               HumanoidMoveControl human = (HumanoidMoveControl)error;
-               var10000 = human;
-            } else {
-               var10000 = null;
-            }
+         var10000 = null;
+      }
 
-            HumanoidMoveControl control = var10000;
+      HumanoidMoveControl control = var10000;
+      boolean inWater = active(dragon);
+      if (inWater || control != null && control.remainingShoreExit() != null) {
+         if (dragon.isControlledByLocalInstance()) {
             boolean steering = control != null && control.steering();
             double errorR359 = WaterMotion.surfaceError(dragon.getFluidHeight(FluidTags.WATER), (double)dragon.getEyeHeight());
             boolean shore = false;
             boolean surface = true;
             if (steering) {
-               Vec3 exit = nearbyExit(dragon, control);
+               Vec3 exit = inWater ? nearbyExit(dragon, control) : control.remainingShoreExit();
                BlockPos feet = BlockPos.containing(control.getWantedX(), control.getWantedY(), control.getWantedZ());
                BlockPos eyes = BlockPos.containing(control.getWantedX(), control.getWantedY() + (double)dragon.getEyeHeight(), control.getWantedZ());
                if (exit != null) {
+                  if (inWater) {
+                     control.rememberShoreExit(exit);
+                  }
+
                   shore = true;
                   surface = false;
                   errorR359 = exit.y + 0.1D - dragon.getY();
@@ -108,6 +110,8 @@ public final class HumanoidWater {
 
          dragon.calculateEntityAnimation(false);
          return true;
+      } else {
+         return false;
       }
    }
 

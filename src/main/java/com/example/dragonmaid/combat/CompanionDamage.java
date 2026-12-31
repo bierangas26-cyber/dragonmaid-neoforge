@@ -22,8 +22,13 @@ public final class CompanionDamage {
    }
 
    public static double multiplier(DamageSource source) {
+      EntityDragonBase dragon = creditedDragon(source);
+      return dragon != null && CompanionGrowth.owned(dragon) ? configuredMultiplier(source) : 1.0D;
+   }
+
+   static EntityDragonBase creditedDragon(DamageSource source) {
       Entity attacker = source.getEntity();
-      if (!(attacker instanceof EntityDragonBase)) {
+      if (!(attacker instanceof EntityDragonBase) && !(attacker instanceof Projectile)) {
          attacker = source.getDirectEntity();
       }
 
@@ -31,30 +36,37 @@ public final class CompanionDamage {
          attacker = projectile.getOwner();
       }
 
-      if (attacker instanceof EntityDragonBase dragon) {
-         if (CompanionGrowth.owned(dragon)) {
-            CompanionBalanceConfig.Values config = CompanionBalanceConfig.values();
-            if (source.is(IafDamageTypes.DRAGON_FIRE_TYPE)) {
-               return config.fireDamage();
+      if (attacker instanceof EntityDragonBase) {
+         return (EntityDragonBase)attacker;
+      } else {
+         Entity direct = source.getDirectEntity();
+         if (direct instanceof EntityDragonBase) {
+            return (EntityDragonBase)direct;
+         } else {
+            if (direct instanceof Projectile) {
+               Projectile projectile = (Projectile)direct;
+               Entity var5 = projectile.getOwner();
+               if (var5 instanceof EntityDragonBase) {
+                  return (EntityDragonBase)var5;
+               }
             }
 
-            if (source.is(IafDamageTypes.DRAGON_ICE_TYPE)) {
-               return config.iceDamage();
-            }
-
-            if (source.is(IafDamageTypes.DRAGON_LIGHTNING_TYPE)) {
-               return config.lightningDamage();
-            }
-
-            if (!source.is(DamageTypes.MOB_ATTACK) && (!source.is(DamageTypes.TRIDENT) || !(source.getDirectEntity() instanceof DragonTridentFlight))) {
-               return 1.0D;
-            }
-
-            return config.meleeMultiplier();
+            return null;
          }
       }
+   }
 
-      return 1.0D;
+   private static double configuredMultiplier(DamageSource source) {
+      CompanionBalanceConfig.Values config = CompanionBalanceConfig.values();
+      if (source.is(IafDamageTypes.DRAGON_FIRE_TYPE)) {
+         return config.fireDamage();
+      } else if (source.is(IafDamageTypes.DRAGON_ICE_TYPE)) {
+         return config.iceDamage();
+      } else if (source.is(IafDamageTypes.DRAGON_LIGHTNING_TYPE)) {
+         return config.lightningDamage();
+      } else {
+         return !source.is(DamageTypes.MOB_ATTACK) && (!source.is(DamageTypes.TRIDENT) || !(source.getDirectEntity() instanceof DragonTridentFlight)) ? 1.0D : config.meleeMultiplier();
+      }
    }
 
    @SubscribeEvent(
@@ -62,11 +74,15 @@ public final class CompanionDamage {
    )
    public static void hurt(LivingHurtEvent event) {
       if (!event.getEntity().level().isClientSide && !(event.getAmount() <= 0.0F) && Float.isFinite(event.getAmount())) {
-         double factor = multiplier(event.getSource());
-         if (factor != 1.0D) {
-            event.setAmount((float)Math.min((double)Float.MAX_VALUE, (double)event.getAmount() * factor));
-         }
+         DamageSource source = event.getSource();
+         EntityDragonBase dragon = creditedDragon(source);
+         if (dragon != null && CompanionGrowth.owned(dragon)) {
+            double factor = configuredMultiplier(source) * BoneSealCombat.outgoing(dragon, event.getEntity(), source);
+            if (factor != 1.0D) {
+               event.setAmount((float)Math.min((double)Float.MAX_VALUE, (double)event.getAmount() * factor));
+            }
 
+         }
       }
    }
 }

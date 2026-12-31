@@ -9,6 +9,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 
+// CE forwards multipart interaction directly on the server, without a second client packet.
 @Mixin({EntityMultipartPart.class})
 public abstract class DragonPartInjuryMixin extends Entity {
    protected DragonPartInjuryMixin(EntityType<?> type, Level level) {

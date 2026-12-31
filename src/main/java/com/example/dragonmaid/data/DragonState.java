@@ -2,6 +2,7 @@ package com.example.dragonmaid.data;
 
 import com.example.dragonmaid.accessory.DragonAccessoryInventory;
 import com.example.dragonmaid.accessory.DragonStorageInventory;
+import com.example.dragonmaid.appearance.Appearance;
 import com.example.dragonmaid.combat.RestReturnGoal;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -9,6 +10,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 public interface DragonState {
+   Appearance dragonmaid$getAppearance();
+
+   void dragonmaid$setAppearance(Appearance var1);
+
    DragonAccessoryInventory dragonmaid$getAccessories();
 
    DragonStorageInventory dragonmaid$getStorage();
@@ -35,6 +40,10 @@ public interface DragonState {
 
    void dragonmaid$setFrostyTail(boolean var1);
 
+   boolean dragonmaid$hasSealSwiftness();
+
+   void dragonmaid$setSealSwiftness(boolean var1);
+
    boolean dragonmaid$isFastClaw();
 
    int dragonmaid$getMeleeMotion();
@@ -55,7 +64,7 @@ public interface DragonState {
 
    void dragonmaid$setLifeTracked(boolean var1);
 
-   boolean dragonmaid$isRecoveryRest();
+   LivingEntity dragonmaid$getRetaliationAttacker();
 
    boolean dragonmaid$isCombatInterruptedRest();
 
@@ -74,6 +83,8 @@ public interface DragonState {
    void dragonmaid$setRecoveryTicks(int var1);
 
    void dragonmaid$wakeForOwnerDamage(long var1, LivingEntity var3);
+
+   boolean dragonmaid$ignoreOwnerHurtMemory(LivingEntity var1);
 
    void dragonmaid$wakeForCompanionDamage(LivingEntity var1);
 

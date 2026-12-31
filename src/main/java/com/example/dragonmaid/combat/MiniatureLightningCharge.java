@@ -3,6 +3,7 @@ package com.example.dragonmaid.combat;
 import com.example.dragonmaid.entity.ModEntities;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.entity.EntityDragonLightningCharge;
+import com.iafenvoy.iceandfire.registry.IafDamageTypes;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -43,6 +44,7 @@ public final class MiniatureLightningCharge extends EntityDragonLightningCharge 
       shot.remaining = MiniatureBalance.range.get();
       shot.setDeltaMovement(direction.scale(MiniatureBalance.boltSpeed.get()));
       if (com.example.dragonmaid.util.DragonLevels.of(dragon).addFreshEntity(shot)) {
+         LivingSealCombat.rememberShot(dragon, shot);
          MiniatureBreathSounds.launch(dragon, origin);
       }
 
@@ -141,7 +143,7 @@ public final class MiniatureLightningCharge extends EntityDragonLightningCharge 
                      for(LivingEntity enemy : level.getEntitiesOfClass(LivingEntity.class, (new AABB(centerR265, centerR265)).inflate(radius), (target) -> HumanoidTargetGoal.isEnemy(dragon, target))) {
                         AABB box = enemy.getBoundingBox();
                         Vec3 sample = box.contains(centerR265) ? centerR265 : (Vec3)box.clip(centerR265, box.getCenter()).orElse(box.getCenter());
-                        if (centerR265.distanceToSqr(sample) <= radius * radius && MiniatureCombat.clear(dragon, centerR265, box.getCenter()) && HumanoidCombat.damage(dragon, enemy, this.stage, this.damage)) {
+                        if (centerR265.distanceToSqr(sample) <= radius * radius && MiniatureCombat.clear(dragon, centerR265, box.getCenter()) && LivingSealCombat.hit(dragon, LivingSealCombat.shot(this), () -> enemy.hurt(IafDamageTypes.causeDragonLightningDamage(dragon), this.damage))) {
                            enemy.knockback(this.enhanced() ? 0.65D : 0.4D, dragon.getX() - enemy.getX(), dragon.getZ() - enemy.getZ());
                         }
                      }

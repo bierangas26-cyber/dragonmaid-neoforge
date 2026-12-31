@@ -29,7 +29,7 @@ final class DragonKatanaOpener {
 
    void observe(LivingEntity enemy) {
       if (this.dragon instanceof EntityLightningDragon && SpecialWeapons.trained(this.dragon) && this.dragon.getCommand() != 1 && !this.dragon.isSleeping() && !this.dragon.isPassenger() && !this.dragon.isModelDead()) {
-         if (enemy != null && enemy.isAlive() && enemy.level() == this.dragon.level()) {
+         if (enemy != null && enemy.isAlive() && enemy.level() == com.example.dragonmaid.util.DragonLevels.of(this.dragon)) {
             double reach = DragonCombatAccessories.clawRadius(this.dragon, HumanoidCombat.clawReach(this.dragon));
             double distance = (double)this.dragon.distanceTo(enemy);
             if (this.close) {
@@ -67,7 +67,7 @@ final class DragonKatanaOpener {
    boolean tryStart(LivingEntity enemy, boolean visible, double distance) {
       if (this.opening && visible && this.dragon.onGround() && HumanoidTailSweep.canAct(this.dragon) && !HumanoidRoar.isRoaring(this.dragon)) {
          ItemStack held = DragonHands.availableMainHand(this.dragon);
-         if (!SpecialWeapons.isKatana(held)) {
+         if (!SpecialWeapons.isDragonKatana(held)) {
             return false;
          } else {
             long now = com.example.dragonmaid.util.DragonLevels.of(this.dragon).getGameTime();

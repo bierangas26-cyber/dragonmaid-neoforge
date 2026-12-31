@@ -52,31 +52,45 @@ public final class HumanoidTargetGoal extends Goal {
          }
       }
 
-      if (entity != dragon && entity.isAlive() && entity.level() == dragon.level() && !CompanionRelations.isAlly(dragon, entity)) {
+      if (entity != dragon && entity.isAlive() && entity.level() == com.example.dragonmaid.util.DragonLevels.of(dragon) && !CompanionRelations.isAlly(dragon, entity)) {
          LivingEntity owner = dragon.getOwner();
-         if (entity instanceof Player) {
-            Player player = (Player)entity;
-            if (player.isCreative() || player.isSpectator() || dragon.getServer() == null || !dragon.getServer().isPvpAllowed()) {
-               return false;
-            }
-
-            if (owner instanceof Player) {
-               Player ownerPlayer = (Player)owner;
-               if (!ownerPlayer.canHarmPlayer(player)) {
+         CombatLists lists = CombatLists.of(dragon);
+         CombatLists.Rule rule = lists.rule(entity);
+         if (rule == CombatLists.Rule.NEVER) {
+            return false;
+         } else {
+            if (entity instanceof Player) {
+               Player player = (Player)entity;
+               if (player.isCreative() || player.isSpectator() || dragon.getServer() == null || !dragon.getServer().isPvpAllowed()) {
                   return false;
                }
-            }
-         }
 
-         boolean threatened = threatens(entity, dragon) || owner != null && (threatens(entity, owner) || recentlyAttacked(owner, entity)) || CompanionDefense.isThreat(dragon, entity);
-         if (!(entity instanceof Player) && CompanionRelations.protectedOwners(entity).isEmpty()) {
-            return entity instanceof Enemy || WildDragonCombat.isHostileWildDragon(dragon, entity) || threatened;
-         } else {
-            return threatened;
+               if (owner instanceof Player) {
+                  Player ownerPlayer = (Player)owner;
+                  if (!ownerPlayer.canHarmPlayer(player)) {
+                     return false;
+                  }
+               }
+            }
+
+            if (rule == CombatLists.Rule.COUNTER || lists.exclusive() && rule == CombatLists.Rule.DEFAULT) {
+               return DragonRetaliation.isAttacker(dragon, entity) || wasHitBy(dragon, entity) || owner != null && (wasHitBy(owner, entity) || recentlyAttacked(owner, entity)) || CompanionDefense.revision(dragon, entity) >= 0L;
+            } else {
+               boolean threatened = DragonRetaliation.isAttacker(dragon, entity) || threatens(entity, dragon) || owner != null && (threatens(entity, owner) || recentlyAttacked(owner, entity)) || CompanionDefense.isThreat(dragon, entity);
+               if (!(entity instanceof Player) && CompanionRelations.protectedOwners(entity).isEmpty()) {
+                  return rule == CombatLists.Rule.ATTACK || entity instanceof Enemy || WildDragonCombat.isHostileWildDragon(dragon, entity) || threatened;
+               } else {
+                  return threatened;
+               }
+            }
          }
       } else {
          return false;
       }
+   }
+
+   static boolean patrolCandidate(EntityDragonBase dragon, LivingEntity candidate) {
+      return candidate instanceof Enemy || CombatLists.of(dragon).rule(candidate) == CombatLists.Rule.ATTACK;
    }
 
    private static boolean recent(LivingEntity actor, int timestamp) {
@@ -95,6 +109,10 @@ public final class HumanoidTargetGoal extends Goal {
          }
       }
 
+      return wasHitBy(victim, attacker);
+   }
+
+   private static boolean wasHitBy(LivingEntity victim, LivingEntity attacker) {
       return victim.getLastHurtByMob() == attacker && recent(victim, victim.getLastHurtByMobTimestamp());
    }
 
@@ -140,9 +158,9 @@ public final class HumanoidTargetGoal extends Goal {
    }
 
    private boolean prioritizeOwnerCombat(LivingEntity owner) {
-      if (owner != null && owner.isAlive() && !owner.isSpectator() && owner.level() == this.dragon.level()) {
+      if (owner != null && owner.isAlive() && !owner.isSpectator() && owner.level() == com.example.dragonmaid.util.DragonLevels.of(this.dragon)) {
          LivingEntity attacker = owner.getLastHurtByMob();
-         if (recent(owner, owner.getLastHurtByMobTimestamp()) && this.canSelect(attacker)) {
+         if (recent(owner, owner.getLastHurtByMobTimestamp()) && this.canSelect(attacker) && !DragonForms.state(this.dragon).dragonmaid$ignoreOwnerHurtMemory(owner)) {
             this.dragon.setTarget(attacker);
             return true;
          } else {
@@ -219,14 +237,14 @@ public final class HumanoidTargetGoal extends Goal {
    }
 
    public void tick() {
-      if (!this.dragon.isModelDead() && this.dragon.getCommand() != 1 && !this.dragon.isOrderedToSit() && !this.dragon.isSleeping() && !this.dragon.isNoAi() && !this.dragon.isPassenger() && this.dragon.isAlive() && !HumanoidLife.isInjured(this.dragon) && !DragonForms.state(this.dragon).dragonmaid$isRecoveryRest() && !DragonForms.state(this.dragon).dragonmaid$isReturningToRest() && !EntityGorgon.isStoneMob(this.dragon)) {
+      if (!this.dragon.isModelDead() && this.dragon.getCommand() != 1 && !this.dragon.isOrderedToSit() && !this.dragon.isSleeping() && !this.dragon.isNoAi() && !this.dragon.isPassenger() && this.dragon.isAlive() && !HumanoidLife.isInjured(this.dragon) && !DragonForms.state(this.dragon).dragonmaid$isReturningToRest() && !EntityGorgon.isStoneMob(this.dragon)) {
          LivingEntity owner = GuardEscort.owner(this.dragon);
          if (this.dragon.getCommand() == 2 && owner == null) {
             this.dragon.setTarget((LivingEntity)null);
             this.progress.reset();
          } else {
             LivingEntity current = this.dragon.getTarget();
-            if (current != null && (!isEnemy(this.dragon, current) || owner == null && !WildDragonCombat.withinTargetRange(this.dragon, current) || !GuardEscort.reachableTarget(this.dragon, current))) {
+            if (current != null && (!isEnemy(this.dragon, current) || owner == null && !DragonRetaliation.isAttacker(this.dragon, current) && !WildDragonCombat.withinTargetRange(this.dragon, current) || !GuardEscort.reachableTarget(this.dragon, current))) {
                this.dragon.setTarget((LivingEntity)null);
             }
 
@@ -236,55 +254,50 @@ public final class HumanoidTargetGoal extends Goal {
                   LivingEntity companionAttacker = CompanionDefense.recentAttacker(this.dragon);
                   if (this.canSelect(companionAttacker)) {
                      this.dragon.setTarget(companionAttacker);
-                  } else if (this.dragon.tickCount % 10 == 0) {
+                  } else {
                      if (this.dragon.getTarget() == null) {
-                        if (owner == null && this.dragon.getCommand() == 0 && CompanionDefense.canRespond(this.dragon)) {
-                           LivingEntity threat = (LivingEntity)com.example.dragonmaid.util.DragonLevels.of(this.dragon).getEntitiesOfClass(LivingEntity.class, this.dragon.getBoundingBox().inflate(24.0D), (e) -> CompanionDefense.isThreat(this.dragon, e) && this.canSelect(e)).stream().min(Comparator.comparingDouble(this.dragon::distanceToSqr)).orElse(null);
-                           if (threat != null) {
-                              this.dragon.setTarget(threat);
-                              return;
-                           }
+                        LivingEntity attacker = DragonForms.state(this.dragon).dragonmaid$getRetaliationAttacker();
+                        if (DragonRetaliation.isAttacker(this.dragon, attacker) && isEnemy(this.dragon, attacker) && this.mayRetry(attacker)) {
+                           this.dragon.setTarget(attacker);
+                           return;
                         }
+                     }
 
-                        if (WildDragonCombat.canAcquireTargets(this.dragon)) {
-                           LivingEntity origin = (LivingEntity)(owner == null ? this.dragon : owner);
-                           double range = WildDragonCombat.targetRange();
-                           LivingEntity wild = (LivingEntity)com.example.dragonmaid.util.DragonLevels.of(this.dragon).getEntitiesOfClass(EntityDragonBase.class, origin.getBoundingBox().inflate(range), (candidate) -> WildDragonCombat.isHostileWildDragon(this.dragon, candidate) && WildDragonCombat.distanceToSqr(this.dragon, origin, candidate) <= range * range && this.canSelect(candidate)).stream().min(Comparator.comparingDouble((candidate) -> WildDragonCombat.distanceToSqr(this.dragon, this.dragon, candidate))).orElse(null);
-                           if (wild != null) {
-                              this.dragon.setTarget(wild);
-                              return;
-                           }
-                        }
-
-                        if (owner != null) {
-                           if (this.dragon.getTarget() != null) {
-                              return;
+                     if (this.dragon.tickCount % 10 == 0) {
+                        if (this.dragon.getTarget() == null) {
+                           if (owner == null && this.dragon.getCommand() == 0 && CompanionDefense.canRespond(this.dragon)) {
+                              LivingEntity threat = (LivingEntity)com.example.dragonmaid.util.DragonLevels.of(this.dragon).getEntitiesOfClass(LivingEntity.class, this.dragon.getBoundingBox().inflate(24.0D), (e) -> CompanionDefense.isThreat(this.dragon, e) && this.canSelect(e)).stream().min(Comparator.comparingDouble(this.dragon::distanceToSqr)).orElse(null);
+                              if (threat != null) {
+                                 this.dragon.setTarget(threat);
+                                 return;
+                              }
                            }
 
-                           double searchRange = DragonMaidConfig.GUARD_COMBAT_RADIUS.get() + BreathProfile.forDragon(this.dragon).range();
-                           this.dragon.setTarget((LivingEntity)com.example.dragonmaid.util.DragonLevels.of(this.dragon).getEntitiesOfClass(LivingEntity.class, owner.getBoundingBox().inflate(searchRange), (e) -> isEnemy(this.dragon, e) && GuardEscort.reachableTarget(this.dragon, e) && this.dragon.hasLineOfSight(e) && this.mayRetry(e)).stream().min(Comparator.comparingDouble(this.dragon::distanceToSqr)).orElse(null));
-                        } else {
-                           if (this.dragon.getCommand() == 0 && DragonForms.state(this.dragon).dragonmaid$getKnowledgeLevel() >= 1) {
-                              this.dragon.setTarget((LivingEntity)com.example.dragonmaid.util.DragonLevels.of(this.dragon).getEntitiesOfClass(Mob.class, this.dragon.getBoundingBox().inflate(24.0D), (e) -> e instanceof Enemy && this.canSelect(e)).stream().min(Comparator.comparingDouble(this.dragon::distanceToSqr)).orElse(null));
+                           if (WildDragonCombat.canAcquireTargets(this.dragon)) {
+                              LivingEntity origin = (LivingEntity)(owner == null ? this.dragon : owner);
+                              double range = WildDragonCombat.targetRange();
+                              LivingEntity wild = (LivingEntity)com.example.dragonmaid.util.DragonLevels.of(this.dragon).getEntitiesOfClass(EntityDragonBase.class, origin.getBoundingBox().inflate(range), (candidate) -> WildDragonCombat.isHostileWildDragon(this.dragon, candidate) && WildDragonCombat.distanceToSqr(this.dragon, origin, candidate) <= range * range && this.canSelect(candidate)).stream().min(Comparator.comparingDouble((candidate) -> WildDragonCombat.distanceToSqr(this.dragon, this.dragon, candidate))).orElse(null);
+                              if (wild != null) {
+                                 this.dragon.setTarget(wild);
+                                 return;
+                              }
+                           }
+
+                           if (owner != null) {
+                              if (this.dragon.getTarget() != null) {
+                                 return;
+                              }
+
+                              double searchRange = DragonMaidConfig.GUARD_COMBAT_RADIUS.get() + BreathProfile.forDragon(this.dragon).range();
+                              this.dragon.setTarget((LivingEntity)com.example.dragonmaid.util.DragonLevels.of(this.dragon).getEntitiesOfClass(LivingEntity.class, owner.getBoundingBox().inflate(searchRange), (e) -> isEnemy(this.dragon, e) && GuardEscort.reachableTarget(this.dragon, e) && this.dragon.hasLineOfSight(e) && this.mayRetry(e)).stream().min(Comparator.comparingDouble(this.dragon::distanceToSqr)).orElse(null));
+                           } else if (this.dragon.getCommand() == 0 && DragonForms.state(this.dragon).dragonmaid$getKnowledgeLevel() >= 1) {
+                              this.dragon.setTarget((LivingEntity)com.example.dragonmaid.util.DragonLevels.of(this.dragon).getEntitiesOfClass(Mob.class, this.dragon.getBoundingBox().inflate(24.0D), (e) -> patrolCandidate(this.dragon, e) && this.canSelect(e)).stream().min(Comparator.comparingDouble(this.dragon::distanceToSqr)).orElse(null));
                               if (this.dragon.getTarget() != null) {
                                  return;
                               }
                            }
 
-                           LivingEntity attacker = this.dragon.getLastHurtByMob();
-                           if (attacker != null && this.dragon.tickCount - this.dragon.getLastHurtByMobTimestamp() < 200 && isEnemy(this.dragon, attacker)) {
-                              if (WildDragonCombat.isHostileWildDragon(this.dragon, attacker)) {
-                                 if (!WildDragonCombat.withinTargetRange(this.dragon, attacker)) {
-                                    return;
-                                 }
-                              } else if (!(this.dragon.distanceToSqr(attacker) <= 400.0D)) {
-                                 return;
-                              }
-
-                              this.dragon.setTarget(attacker);
-                           }
                         }
-
                      }
                   }
                }

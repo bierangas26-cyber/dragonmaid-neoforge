@@ -3,7 +3,10 @@ package com.example.dragonmaid.accessory;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidLife;
 import com.example.dragonmaid.data.InjuryRecovery;
+import com.example.dragonmaid.item.AncestralBoneSealItem;
 import com.example.dragonmaid.item.DragonAccessoryItem;
+import com.example.dragonmaid.item.LivingMemorySealItem;
+import com.example.dragonmaid.item.OldWorldEnderSealItem;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.entity.EntityFireDragon;
 import com.iafenvoy.iceandfire.entity.EntityLightningDragon;
@@ -28,6 +31,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 public final class DragonAccessories {
    private static final CopyOnWriteArrayList<DragonAccessories.AdapterEntry> ADAPTERS = new CopyOnWriteArrayList();
    private static final UUID ARMOR_ID = UUID.fromString("ad50241b-983f-4b85-9134-e89459abe1e0");
+   private static final UUID ARMOR_TOUGHNESS_ID = UUID.fromString("ecdd60cc-e743-4b1e-8eac-33cddf1d58f3");
    public static final int REGENERATION_INTERVAL = 50;
    public static final int MAX_SLOTS = 5;
 
@@ -116,8 +120,7 @@ public final class DragonAccessories {
    }
 
    public static int unlockedSlots(int growthStage, int knowledgeLevel) {
-      int growthSlots = growthStage >= 3 ? 2 : 1;
-      return growthSlots + Math.max(0, Math.min(3, knowledgeLevel));
+      return AccessoryRules.unlockedSlots(growthStage, knowledgeLevel);
    }
 
    static int bonusStorageSlots(EntityDragonBase dragon) {
@@ -130,7 +133,7 @@ public final class DragonAccessories {
    }
 
    public static boolean canManage(EntityDragonBase dragon, Player player) {
-      return dragon != null && player != null && player.isAlive() && !player.isSpectator() && !dragon.isRemoved() && dragon.level() == player.level() && dragon.isTame() && dragon.isOwnedBy(player) && DragonForms.withinManagementReach(dragon, player) && (dragon.isAlive() && !dragon.isModelDead() || HumanoidLife.isInjured(dragon) && dragon.getDeathStage() == 0);
+      return dragon != null && player != null && player.isAlive() && !player.isSpectator() && !dragon.isRemoved() && com.example.dragonmaid.util.DragonLevels.of(dragon) == player.level() && dragon.isTame() && dragon.isOwnedBy(player) && DragonForms.withinManagementReach(dragon, player) && (dragon.isAlive() && !dragon.isModelDead() || HumanoidLife.isInjured(dragon) && dragon.getDeathStage() == 0);
    }
 
    private static boolean effectsAllowed(EntityDragonBase dragon) {
@@ -147,9 +150,13 @@ public final class DragonAccessories {
             boolean eligible = effectsAllowed(dragon);
             if (effects.dirty || effects.stage != stage || effects.slots != slots || effects.adapters != ADAPTERS.size() || effects.eligible != eligible) {
                double armor = 0.0D;
+               double armorToughness = 0.0D;
                boolean regenerates = false;
                boolean enhancesBreath = false;
                double breathDamageBonus = 0.0D;
+               BoneSealBonuses boneSeal = BoneSealBonuses.EMPTY;
+               int livingSeal = 0;
+               boolean foundBoneSeal = false;
                int storageSlots = 0;
                Set<ResourceLocation> activeEffects = new HashSet();
                if (eligible) {
@@ -158,9 +165,23 @@ public final class DragonAccessories {
                      DragonAccessoryBehavior behavior = behavior(stack);
                      if (behavior != null && behavior.canEquip(stack, dragon)) {
                         activeEffects.addAll(behavior.activeEffects(stack, dragon));
+                        if (!foundBoneSeal && behavior instanceof AncestralBoneSealItem) {
+                           boneSeal = BoneSealBonuses.read(stack);
+                           if (behavior instanceof LivingMemorySealItem || behavior instanceof OldWorldEnderSealItem) {
+                              livingSeal = LivingSealImprint.unlockedMask(stack);
+                           }
+
+                           foundBoneSeal = true;
+                        }
+
                         double bonus = behavior.armorBonus(stack, dragon);
                         if (Double.isFinite(bonus) && bonus > 0.0D) {
                            armor = Math.min(Double.MAX_VALUE, armor + bonus);
+                        }
+
+                        double toughness = behavior.armorToughnessBonus(stack, dragon);
+                        if (Double.isFinite(toughness) && toughness > 0.0D) {
+                           armorToughness = Math.min(Double.MAX_VALUE, armorToughness + toughness);
                         }
 
                         regenerates |= behavior.regeneratesHealth(stack, dragon);
@@ -180,9 +201,12 @@ public final class DragonAccessories {
                }
 
                effects.armor = armor;
+               effects.armorToughness = armorToughness;
                effects.regenerates = regenerates;
                effects.enhancesBreath = enhancesBreath;
                effects.breathDamageBonus = breathDamageBonus;
+               effects.boneSeal = boneSeal;
+               effects.livingSeal = livingSeal;
                effects.storageSlots = storageSlots;
                effects.activeEffects = Set.copyOf(activeEffects);
                if (dragon instanceof EntityFireDragon && activeEffects.contains(DragonAccessoryBehavior.FIRE_FANG) && dragon.hasEffect(MobEffects.POISON)) {
@@ -190,6 +214,7 @@ public final class DragonAccessories {
                }
 
                DragonForms.state(dragon).dragonmaid$setFrostyTail(activeEffects.contains(DragonAccessoryBehavior.ICE_TAIL));
+               DragonForms.state(dragon).dragonmaid$setSealSwiftness(LivingSealImprint.AMPHITHERE.in(livingSeal));
                effects.stage = stage;
                effects.slots = slots;
                effects.adapters = ADAPTERS.size();
@@ -198,20 +223,24 @@ public final class DragonAccessories {
                MiniatureForm.equipmentChanged(dragon, activeEffects.contains(DragonAccessoryBehavior.MINIATURE));
             }
 
-            AttributeInstance armor = dragon.getAttribute(Attributes.ARMOR);
-            if (armor != null) {
-               AttributeModifier previous = armor.getModifier(ARMOR_ID);
-               if (previous != null && (effects.armor <= 0.0D || previous.getAmount() != effects.armor)) {
-                  armor.removeModifier(ARMOR_ID);
-                  previous = null;
-               }
-
-               if (effects.armor > 0.0D && previous == null) {
-                  armor.addTransientModifier(new AttributeModifier(ARMOR_ID, "Dragon Maid accessory armor", effects.armor, Operation.ADDITION));
-               }
-
-            }
+            applyDefenseBonus(dragon.getAttribute(Attributes.ARMOR), ARMOR_ID, "Dragon Maid accessory armor", effects.armor);
+            applyDefenseBonus(dragon.getAttribute(Attributes.ARMOR_TOUGHNESS), ARMOR_TOUGHNESS_ID, "Dragon Maid accessory armor toughness", effects.armorToughness);
          }
+      }
+   }
+
+   private static void applyDefenseBonus(AttributeInstance attribute, UUID id, String name, double amount) {
+      if (attribute != null) {
+         AttributeModifier previous = attribute.getModifier(id);
+         if (previous != null && (amount <= 0.0D || previous.getAmount() != amount)) {
+            attribute.removeModifier(id);
+            previous = null;
+         }
+
+         if (amount > 0.0D && previous == null) {
+            attribute.addTransientModifier(new AttributeModifier(id, name, amount, Operation.ADDITION));
+         }
+
       }
    }
 
@@ -234,7 +263,7 @@ public final class DragonAccessories {
    }
 
    public static boolean enhancesBreath(EntityDragonBase dragon) {
-      if (!com.example.dragonmaid.util.DragonLevels.of(dragon).isClientSide && DragonForms.isHumanoid(dragon)) {
+      if (!com.example.dragonmaid.util.DragonLevels.of(dragon).isClientSide && dragon.isTame()) {
          DragonAccessoryInventory.Effects effects = DragonForms.state(dragon).dragonmaid$getAccessories().effects;
          if (effects.dirty || effects.stage != dragon.getDragonStage() || effects.slots != unlockedSlots(dragon) || effects.adapters != ADAPTERS.size() || effects.eligible != effectsAllowed(dragon)) {
             refresh(dragon);
@@ -247,7 +276,7 @@ public final class DragonAccessories {
    }
 
    public static float breathDamageMultiplier(EntityDragonBase dragon) {
-      if (!com.example.dragonmaid.util.DragonLevels.of(dragon).isClientSide && (DragonForms.isHumanoid(dragon) || MiniatureForm.isMatureMini(dragon)) && dragon.isAlive() && !dragon.isModelDead()) {
+      if (!com.example.dragonmaid.util.DragonLevels.of(dragon).isClientSide && dragon.isTame() && dragon.isAlive() && !dragon.isModelDead()) {
          DragonAccessoryInventory.Effects effects = DragonForms.state(dragon).dragonmaid$getAccessories().effects;
          if (effects.dirty || effects.stage != dragon.getDragonStage() || effects.slots != unlockedSlots(dragon) || effects.adapters != ADAPTERS.size() || effects.eligible != effectsAllowed(dragon)) {
             refresh(dragon);
@@ -256,6 +285,38 @@ public final class DragonAccessories {
          return (float)(1.0D + effects.breathDamageBonus);
       } else {
          return 1.0F;
+      }
+   }
+
+   public static BoneSealBonuses boneSeal(EntityDragonBase dragon) {
+      DragonAccessoryInventory inventory = DragonForms.state(dragon).dragonmaid$getAccessories();
+      if (inventory != null && !com.example.dragonmaid.util.DragonLevels.of(dragon).isClientSide) {
+         DragonAccessoryInventory.Effects effects = inventory.effects;
+         if (effects.dirty || effects.stage != dragon.getDragonStage() || effects.slots != unlockedSlots(dragon) || effects.adapters != ADAPTERS.size() || effects.eligible != effectsAllowed(dragon)) {
+            refresh(dragon);
+         }
+
+         return effects.boneSeal;
+      } else {
+         return BoneSealBonuses.EMPTY;
+      }
+   }
+
+   public static int livingSeal(EntityDragonBase dragon) {
+      if (!com.example.dragonmaid.util.DragonLevels.of(dragon).isClientSide && dragon.isTame()) {
+         DragonAccessoryInventory inventory = DragonForms.state(dragon).dragonmaid$getAccessories();
+         if (inventory == null) {
+            return 0;
+         } else {
+            DragonAccessoryInventory.Effects effects = inventory.effects;
+            if (effects.dirty || effects.stage != dragon.getDragonStage() || effects.slots != unlockedSlots(dragon) || effects.adapters != ADAPTERS.size() || effects.eligible != effectsAllowed(dragon)) {
+               refresh(dragon);
+            }
+
+            return effects.livingSeal;
+         }
+      } else {
+         return 0;
       }
    }
 

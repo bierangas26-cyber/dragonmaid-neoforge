@@ -20,6 +20,7 @@ import java.util.WeakHashMap;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -139,7 +140,7 @@ public final class MiniatureCombat {
                         aim.shotAt = now + (long)((Integer)MiniatureBalance.betweenShots.get()).intValue();
                      } else {
                         aim.cancel();
-                        aim.readyAt = now + (long)((Integer)MiniatureBalance.recovery.get()).intValue();
+                        aim.readyAt = now + (long)BoneSealCombat.recoveryTicks(dragon, DragonAccessories.breathRecoveryTicks(dragon, MiniatureBalance.recovery.get()));
                      }
 
                   }
@@ -170,13 +171,14 @@ public final class MiniatureCombat {
             MiniatureLightningCharge.launch(dragon, origin, direction);
          } else {
             MiniatureBreathSounds.launch(dragon, origin);
+            LivingSealCombat.Attack attack = LivingSealCombat.beginAttack(dragon);
             Vec3 desiredEnd = origin.add(direction.scale(MiniatureBalance.range.get()));
             BlockHitResult blockHit = level.clip(new ClipContext(origin, desiredEnd, Block.COLLIDER, Fluid.NONE, dragon));
             Vec3 end = blockHit.getLocation();
             LivingEntity hit = firstEnemy(dragon, origin, end);
             if (hit != null) {
                end = (Vec3)hit.getBoundingBox().clip(origin, end).orElse(origin);
-               elementalHit(dragon, hit, stage);
+               elementalHit(dragon, hit, stage, attack);
             }
 
             if (hit != null || blockHit.getType() == Type.BLOCK) {
@@ -195,10 +197,10 @@ public final class MiniatureCombat {
       }
    }
 
-   private static void elementalHit(EntityDragonBase dragon, LivingEntity hit, int stage) {
+   private static void elementalHit(EntityDragonBase dragon, LivingEntity hit, int stage, LivingSealCombat.Attack attack) {
       boolean ice = dragon instanceof EntityIceDragon;
-      IafDamageTypes.CustomEntityDamageSource source = ice ? IafDamageTypes.causeDragonIceDamage(dragon) : IafDamageTypes.causeDragonFireDamage(dragon);
-      if (hit.hurt(source, damage(dragon))) {
+      DamageSource source = ice ? IafDamageTypes.causeDragonIceDamage(dragon) : IafDamageTypes.causeDragonFireDamage(dragon);
+      if (LivingSealCombat.hit(dragon, attack, () -> hit.hurt(source, damage(dragon)))) {
          if (ice) {
             com.example.dragonmaid.util.IafData.of(hit).ifPresent((data) -> {
                if (data.frozenData != null) {
@@ -240,7 +242,7 @@ public final class MiniatureCombat {
       LivingEntity first = null;
       double nearest = Double.POSITIVE_INFINITY;
 
-      for(LivingEntity living : dragon.level().getEntitiesOfClass(LivingEntity.class, (new AABB(from, to)).inflate(0.2D), (other) -> HumanoidTargetGoal.isEnemy(dragon, other))) {
+      for(LivingEntity living : com.example.dragonmaid.util.DragonLevels.of(dragon).getEntitiesOfClass(LivingEntity.class, (new AABB(from, to)).inflate(0.2D), (other) -> HumanoidTargetGoal.isEnemy(dragon, other))) {
          AABB bounds = living.getBoundingBox();
          Vec3 point = bounds.contains(from) ? from : (Vec3)bounds.clip(from, to).orElse(null);
          if (point != null && from.distanceToSqr(point) < nearest) {

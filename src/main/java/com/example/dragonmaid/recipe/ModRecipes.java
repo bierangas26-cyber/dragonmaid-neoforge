@@ -14,6 +14,7 @@ public final class ModRecipes {
    public static final RegistryObject<RecipeSerializer<UltimateDragonBreathRecipe>> ULTIMATE_DRAGON_BREATH = SERIALIZERS.register("ultimate_dragon_breath", UltimateDragonBreathRecipe.Serializer::new);
    public static final RegistryObject<RecipeSerializer<ReinforcedDragonHornRecipe>> REINFORCED_DRAGON_HORN = SERIALIZERS.register("reinforced_dragon_horn", ReinforcedDragonHornRecipe.Serializer::new);
    public static final RegistryObject<RecipeSerializer<DragonBloodBladeRecipe>> DRAGON_BLOOD_BLADE = SERIALIZERS.register("dragon_blood_blade", DragonBloodBladeRecipe.Serializer::new);
+   public static final RegistryObject<RecipeSerializer<LivingMemorySealRecipe>> LIVING_MEMORY_SEAL = SERIALIZERS.register("living_bone_seal", LivingMemorySealRecipe.Serializer::new);
 
    private ModRecipes() {
    }

@@ -3,6 +3,7 @@ package com.example.dragonmaid.client;
 import com.example.dragonmaid.accessory.DragonAccessories;
 import com.example.dragonmaid.accessory.MiniatureForm;
 import com.example.dragonmaid.data.DragonForms;
+import com.example.dragonmaid.item.ModItems;
 import com.example.dragonmaid.menu.DragonDetailsMenu;
 import com.example.dragonmaid.mixin.client.RendererAccessor;
 import com.example.dragonmaid.network.AccessoryMenuAction;
@@ -11,6 +12,8 @@ import com.iafenvoy.iceandfire.IceAndFire;
 import com.iafenvoy.iceandfire.screen.gui.DragonScreen;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.screen.handler.DragonScreenHandler;
+import com.iafenvoy.iceandfire.registry.IafItems;
+import com.iafenvoy.iceandfire.item.armor.ItemDragonArmor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
@@ -21,6 +24,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.ItemLike;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderLivingEvent;
@@ -121,8 +126,21 @@ public final class ClientEvents {
          event.addListener(DragonScreenTabs.currentPage(tabsX, top + 8, "button.dragonmaid.equipment"));
          event.addListener(new ClientEvents.DragonButton(screen, tabsX, top + 32, ClientEvents.DragonPage.KNOWLEDGE));
          event.addListener(new ClientEvents.DragonButton(screen, tabsX, top + 56, ClientEvents.DragonPage.ACCESSORIES));
-         event.addListener(new ClientEvents.DragonButton(screen, tabsX, top + 96, ClientEvents.DragonPage.TRANSFORM));
+         event.addListener(new ClientEvents.DragonButton(screen, tabsX, top + 104, ClientEvents.DragonPage.RELATIONSHIP));
+         event.addListener(new ClientEvents.DragonButton(screen, tabsX, top + 80, ClientEvents.DragonPage.TRANSFORM));
+         event.addListener(DragonScreenTabs.battle(tabsX, top + 128, () -> referencedClientDragon(screen)));
       }
+   }
+
+   @SubscribeEvent
+   public static void hideCombatSettingsParent(ScreenEvent.Render.Pre event) {
+      Screen var2 = Minecraft.getInstance().screen;
+      if (var2 instanceof CombatSettingsScreen battle) {
+         if (battle.parent == event.getScreen()) {
+            event.setCanceled(true);
+         }
+      }
+
    }
 
    public static void renderDetailsSlots(GuiGraphics graphics, DragonScreen screen, int left, int top) {
@@ -186,22 +204,59 @@ public final class ClientEvents {
          super(x, y, Component.empty(), (button) -> {
             EntityDragonBase dragon = ClientEvents.referencedClientDragon(screen);
             if (dragon != null) {
-               if (target == ClientEvents.DragonPage.ACCESSORIES) {
-                  DragonNetwork.CHANNEL.sendToServer(new AccessoryMenuAction(((DragonScreenHandler)screen.getMenu()).containerId, dragon.getId(), dragon.getUUID()));
-               } else {
+               if (target != ClientEvents.DragonPage.ACCESSORIES && target != ClientEvents.DragonPage.RELATIONSHIP) {
                   DragonNetwork.CHANNEL.sendToServer(new DragonNetwork.Action(((DragonScreenHandler)screen.getMenu()).containerId, dragon.getId(), dragon.getUUID(), target == ClientEvents.DragonPage.KNOWLEDGE));
+               } else {
+                  DragonNetwork.CHANNEL.sendToServer(new AccessoryMenuAction(((DragonScreenHandler)screen.getMenu()).containerId, dragon.getId(), dragon.getUUID(), target == ClientEvents.DragonPage.RELATIONSHIP));
                }
             }
 
          });
          this.screen = screen;
          this.target = target;
+         Object var10001;
+         switch (target) {
+            case KNOWLEDGE:
+               var10001 = (Item)ModItems.DRAGON_MAID_GUIDE.get();
+               break;
+            case ACCESSORIES:
+               var10001 = (ItemDragonArmor)IafItems.DRAGONARMOR_IRON_BODY.get();
+               break;
+            case RELATIONSHIP:
+               var10001 = (Item)IafItems.DRAGON_MEAL.get();
+               break;
+            case TRANSFORM:
+               var10001 = (Item)IafItems.DRAGON_HORN.get();
+               break;
+            default:
+               throw new IncompatibleClassChangeError();
+         }
+
+         this.icon((ItemLike)var10001);
          this.update();
       }
 
       private void update() {
          EntityDragonBase dragon = ClientEvents.referencedClientDragon(this.screen);
-         String fixedLabel = this.target == ClientEvents.DragonPage.ACCESSORIES ? "button.dragonmaid.accessories" : (this.target == ClientEvents.DragonPage.KNOWLEDGE ? "button.dragonmaid.knowledge" : null);
+         String var10000;
+         switch (this.target) {
+            case KNOWLEDGE:
+               var10000 = "button.dragonmaid.knowledge";
+               break;
+            case ACCESSORIES:
+               var10000 = "button.dragonmaid.accessories";
+               break;
+            case RELATIONSHIP:
+               var10000 = "menu.dragonmaid.relationship";
+               break;
+            case TRANSFORM:
+               var10000 = null;
+               break;
+            default:
+               throw new IncompatibleClassChangeError();
+         }
+
+         String fixedLabel = var10000;
          if (dragon != null && Minecraft.getInstance().player != null) {
             boolean human = DragonForms.isHumanoid(dragon);
             this.setMessage(Component.translatable(fixedLabel != null ? fixedLabel : (human ? "button.dragonmaid.to_dragon" : "button.dragonmaid.to_human")));
@@ -219,6 +274,7 @@ public final class ClientEvents {
    private static enum DragonPage {
       KNOWLEDGE,
       ACCESSORIES,
+      RELATIONSHIP,
       TRANSFORM;
 
       private DragonPage() {

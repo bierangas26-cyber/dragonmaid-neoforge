@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 public final class RecallCosts {
@@ -34,6 +35,10 @@ public final class RecallCosts {
    }
 
    public static long availablePoints(ServerPlayer player) {
+      return availablePoints((Player)player);
+   }
+
+   public static long availablePoints(Player player) {
       long level = (long)Math.max(0, player.experienceLevel);
       long base = level <= 16L ? level * level + 6L * level : (level <= 31L ? (5L * level * level - 81L * level + 720L) / 2L : (9L * level * level - 325L * level + 4440L) / 2L);
       return Math.max(0L, base + (long)Math.round(player.experienceProgress * (float)player.getXpNeededForNextLevel()));

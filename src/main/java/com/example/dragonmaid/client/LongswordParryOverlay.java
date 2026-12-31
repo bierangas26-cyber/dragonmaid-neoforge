@@ -1,6 +1,7 @@
 package com.example.dragonmaid.client;
 
 import com.example.dragonmaid.combat.BladeMotion;
+import com.example.dragonmaid.combat.DragonShield;
 import com.example.dragonmaid.combat.LongswordParry;
 import com.example.dragonmaid.combat.SpecialWeapons;
 import com.example.dragonmaid.data.DragonForms;
@@ -90,8 +91,8 @@ public final class LongswordParryOverlay {
                         return;
                      }
 
-                     if (dragon.isUsingItem() && dragon.getUsedItemHand() == InteractionHand.MAIN_HAND && SpecialWeapons.isLongsword(dragon.getUseItem())) {
-                        drawWindow(gui, dragon.getUseItem(), dragon.getTicksUsingItem(), partialTick);
+                     if (dragon.isUsingItem() && dragon.getUsedItemHand() == InteractionHand.MAIN_HAND && SpecialWeapons.isDragonLongsword(dragon.getUseItem())) {
+                        drawWindow(gui, dragon.getUseItem(), DragonShield.of(dragon).guardAge(dragon), partialTick);
                         return;
                      }
                   }

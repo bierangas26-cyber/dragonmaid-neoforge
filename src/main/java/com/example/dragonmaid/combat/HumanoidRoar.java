@@ -69,7 +69,7 @@ public final class HumanoidRoar {
                dragon.getPersistentData().putLong("DragonMaidNextRoar", nowR705 + (long)((Integer)DragonMaidConfig.ROAR_COOLDOWN.get()).intValue());
                dragon.setAnimation(dragon.getDragonStage() >= 5 ? EntityDragonBase.ANIMATION_EPIC_ROAR : EntityDragonBase.ANIMATION_ROAR);
                dragon.setAnimationTick(0);
-               dragon.playSound(dragon.getRoarSound(), 1.5F, dragon.getDragonStage() >= 5 ? 0.85F : 1.0F);
+               dragon.playSound(dragon.getRoarSound(), 1.5F, dragon.getVoicePitch());
                int duration = dragon.getDragonStage() >= 5 ? 300 : 200;
                boolean enhanced = DragonAccessories.hasEffect(dragon, DragonAccessoryBehavior.ROAR_MAJESTY);
                if (enhanced) {

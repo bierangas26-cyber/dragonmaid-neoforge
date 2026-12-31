@@ -4,6 +4,7 @@ import com.example.dragonmaid.accessory.DragonAccessories;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidLife;
 import com.example.dragonmaid.data.InjuryRecovery;
+import com.example.dragonmaid.item.ModItems;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.registry.IafItems;
 import com.iafenvoy.iceandfire.item.ItemDragonHorn;
@@ -46,7 +47,7 @@ public final class DragonPanelInteraction {
 
    private static boolean nativeDragonItem(ItemStack stack) {
       Item item = stack.getItem();
-      return item instanceof ItemDragonHorn || item instanceof ItemSummoningCrystal || item == IafItems.DRAGON_STAFF.get() || item == IafItems.DRAGON_DEBUG_STICK.get() || item == IafItems.DRAGON_MEAL.get() || item == IafItems.CREATIVE_DRAGON_MEAL.get() || item == IafItems.SICKLY_DRAGON_MEAL.get() || stack.is(HumanoidLife.EXECUTION_TOOLS);
+      return item instanceof ItemDragonHorn || item instanceof ItemSummoningCrystal || item == IafItems.DRAGON_STAFF.get() || item == IafItems.DRAGON_DEBUG_STICK.get() || item == IafItems.DRAGON_MEAL.get() || item == IafItems.CREATIVE_DRAGON_MEAL.get() || item == IafItems.SICKLY_DRAGON_MEAL.get() || item == ModItems.BUCKTHORN_DRAGON_MEAL.get() || stack.is(HumanoidLife.EXECUTION_TOOLS);
    }
 
    public static boolean hasPriorityAction(ItemStack stack) {

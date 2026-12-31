@@ -3,6 +3,8 @@ package com.example.dragonmaid.client;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.menu.AccessoryMenu;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
+import com.iafenvoy.iceandfire.registry.IafItems;
+import com.iafenvoy.iceandfire.item.armor.ItemDragonArmor;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -33,8 +35,10 @@ public final class AccessoryScreen extends AbstractContainerScreen<AccessoryMenu
       this.addRenderableWidget(DragonScreenTabs.button(x, this.topPos + 8, "button.dragonmaid.equipment", (b) -> this.minecraft.gameMode.handleInventoryButtonClick(((AccessoryMenu)this.menu).containerId, 1)));
       this.knowledge = (Button)this.addRenderableWidget(DragonScreenTabs.button(x, this.topPos + 32, "button.dragonmaid.knowledge", (b) -> this.minecraft.gameMode.handleInventoryButtonClick(((AccessoryMenu)this.menu).containerId, 2)));
       this.addRenderableWidget(DragonScreenTabs.currentPage(x, this.topPos + 56, "button.dragonmaid.accessories"));
-      this.transform = (Button)this.addRenderableWidget(DragonScreenTabs.button(x, this.topPos + 96, "button.dragonmaid.to_human", (b) -> this.minecraft.gameMode.handleInventoryButtonClick(((AccessoryMenu)this.menu).containerId, 3)));
-      this.pickup = (Button)this.addRenderableWidget(DragonScreenTabs.button(this.leftPos + 176, this.topPos + 40, "button.dragonmaid.pickup.off", (b) -> this.minecraft.gameMode.handleInventoryButtonClick(((AccessoryMenu)this.menu).containerId, 4)));
+      this.addRenderableWidget(DragonScreenTabs.relationship(x, this.topPos + 104, (b) -> this.minecraft.gameMode.handleInventoryButtonClick(((AccessoryMenu)this.menu).containerId, 6)));
+      this.addRenderableWidget(DragonScreenTabs.battle(x, this.topPos + 128, ((AccessoryMenu)this.menu)::dragon));
+      this.transform = (Button)this.addRenderableWidget(DragonScreenTabs.button(x, this.topPos + 80, "button.dragonmaid.to_human", (b) -> this.minecraft.gameMode.handleInventoryButtonClick(((AccessoryMenu)this.menu).containerId, 3)));
+      this.pickup = (Button)this.addRenderableWidget(PartnerArt.pickup(this.leftPos + 176, this.topPos + 57, Component.translatable("button.dragonmaid.pickup.off"), (b) -> this.minecraft.gameMode.handleInventoryButtonClick(((AccessoryMenu)this.menu).containerId, 4)));
       this.updateButtons();
    }
 
@@ -53,14 +57,17 @@ public final class AccessoryScreen extends AbstractContainerScreen<AccessoryMenu
    }
 
    protected void renderBg(GuiGraphics g, float partial, int mouseX, int mouseY) {
-      DragonPanel.background(g, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
-      g.fill(this.leftPos + 7, this.topPos + 17, this.leftPos + 73, this.topPos + 128, -13158601);
-      g.fill(this.leftPos + 8, this.topPos + 18, this.leftPos + 72, this.topPos + 127, -15263977);
       EntityDragonBase dragon = ((AccessoryMenu)this.menu).dragon();
+      PartnerArt.image(g, PartnerArt.of(dragon).gear, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
       if (dragon != null) {
-         g.enableScissor(this.leftPos + 8, this.topPos + 18, this.leftPos + 72, this.topPos + 127);
-         int size = DragonForms.isHumanoid(dragon) ? 31 : Math.max(1, (int)(6.8F / Math.max(0.4F, dragon.getScale())));
-         InventoryScreen.renderEntityInInventoryFollowsMouse(g, this.leftPos + 40, this.topPos + 122, size, (float)(this.leftPos + 40 - mouseX), (float)(this.topPos + 70 - mouseY), dragon);
+         g.enableScissor(this.leftPos + 8, this.topPos + 23, this.leftPos + 72, this.topPos + 104);
+         boolean human = DragonForms.isHumanoid(dragon);
+         float scale = human ? 1.0F : 38.0F / (27.0F * Math.max(1.0F, dragon.getRenderSize()));
+         g.pose().pushPose();
+         g.pose().translate((float)(this.leftPos + 40), (float)(this.topPos + (human ? 100 : 73)), human ? 0.0F : 75.0F);
+         g.pose().scale(scale, scale, scale);
+         InventoryScreen.renderEntityInInventoryFollowsMouse(g, 0, 0, 27, (float)(this.leftPos + 40 - mouseX), (float)(this.topPos + 60 - mouseY), dragon);
+         g.pose().popPose();
          g.disableScissor();
       }
 
@@ -128,11 +135,30 @@ public final class AccessoryScreen extends AbstractContainerScreen<AccessoryMenu
    }
 
    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-      g.drawString(this.font, this.title, 8, 6, 4210752, false);
-      Component inventoryName = Component.translatable("label.dragonmaid.dragon_storage").append(" \u00b7 " + ((AccessoryMenu)this.menu).storageSlots() + " / 27");
-      DragonPanel.centered(g, this.font, inventoryName, 162, 63, 160, 4210752);
-      g.drawString(this.font, this.playerInventoryTitle, 82, 138, 4210752, false);
+      EntityDragonBase dragon = ((AccessoryMenu)this.menu).dragon();
+      PartnerArt.heading(g, this.font, 0, 0, this.imageWidth, this.title, ((ItemDragonArmor)IafItems.DRAGONARMOR_IRON_BODY.get()).getDefaultInstance(), dragon);
+      if (dragon != null) {
+         this.gauge(g, "health", 163, (int)Math.ceil((double)dragon.getHealth()), (int)Math.ceil((double)dragon.getMaxHealth()), -4761511);
+         this.gauge(g, "hunger", 188, dragon.getHunger(), 100, -5343693);
+      }
+
+      g.drawString(this.font, Component.translatable("label.dragonmaid.equipment.armor"), 82, 21, 2437699, false);
+      g.drawString(this.font, Component.translatable("label.dragonmaid.equipment.accessories"), 82, 49, 2437699, false);
+      g.drawString(this.font, Component.translatable("label.dragonmaid.equipment.pickup"), 176, 47, 2437699, false);
+      DragonPanel.centered(g, this.font, Component.translatable("label.dragonmaid.equipment.hands"), 40, 110, 64, 2437699);
+      g.drawString(this.font, Component.translatable("label.dragonmaid.dragon_storage"), 82, 77, 2437699, false);
+      String capacity = ((AccessoryMenu)this.menu).storageSlots() + " / 27";
+      g.drawString(this.font, capacity, 242 - this.font.width(capacity), 77, 5464663, false);
+      g.drawString(this.font, this.playerInventoryTitle, 82, 145, 2437699, false);
       DragonPanel.centered(g, this.font, Component.translatable("label.dragonmaid.accessory_knowledge", new Object[]{((AccessoryMenu)this.menu).knowledgeLevel()}), 40, 141, 64, 4210752);
+   }
+
+   private void gauge(GuiGraphics g, String key, int y, int value, int max, int color) {
+      DragonPanel.centered(g, this.font, Component.translatable("label.dragonmaid.partner." + key, new Object[]{value, max}), 40, y, 62, 2437699);
+      int amount = Math.max(0, Math.min(58, value * 58 / Math.max(1, max)));
+      g.fill(10, y + 11, 70, y + 16, -9141614);
+      g.fill(11, y + 12, 69, y + 15, -1576713);
+      g.fill(11, y + 12, 11 + amount, y + 15, color);
    }
 
    public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {

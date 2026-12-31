@@ -1,5 +1,7 @@
 package com.example.dragonmaid.client;
 
+import com.example.dragonmaid.accessory.BoneSealBonuses;
+import com.example.dragonmaid.accessory.LivingSealImprint;
 import com.example.dragonmaid.item.ModItems;
 import com.example.dragonmaid.item.ServiceDragonArmorItem;
 import com.example.dragonmaid.menu.ModMenus;
@@ -22,9 +24,11 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.ItemLike;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
@@ -44,6 +48,14 @@ public final class ClientRegistration {
    }
 
    @SubscribeEvent
+   public static void serviceArmorColors(RegisterColorHandlersEvent.Item event) {
+      for(ServiceDragonArmorItem.Dyeable armor : ModItems.dyeableServiceArmor()) {
+         event.register((stack, layer) -> layer == 0 ? ServiceDragonArmorItem.dyeColor(stack) : -1, new ItemLike[]{armor});
+      }
+
+   }
+
+   @SubscribeEvent
    public static void chestplateResources(RegisterClientReloadListenersEvent event) {
       event.registerReloadListener(FemaleChestplateResources.INSTANCE);
 
@@ -52,6 +64,7 @@ public final class ClientRegistration {
       }
 
       event.registerReloadListener(ContinuousWingResources.INSTANCE);
+      event.registerReloadListener(WardrobeTextures.INSTANCE);
       event.registerReloadListener(PlayerBladeMotion.INSTANCE);
    }
 
@@ -106,10 +119,14 @@ public final class ClientRegistration {
    public static void setup(FMLClientSetupEvent event) {
       event.enqueueWork(() -> {
          MenuScreens.register((MenuType)ModMenus.KNOWLEDGE.get(), KnowledgeScreen::new);
+         MenuScreens.register((MenuType)ModMenus.RELATIONSHIP.get(), RelationshipScreen::new);
          MenuScreens.register((MenuType)ModMenus.ACCESSORIES.get(), AccessoryScreen::new);
          RecallClientContent.setup();
          ItemProperties.register((Item)ModItems.REINFORCED_DRAGON_HORN.get(), new ResourceLocation("iceorfire"), (stack, level, entity, seed) -> (float)ItemDragonHorn.getDragonType(stack) / 4.0F);
          ItemProperties.register((Item)ModItems.TRINITY_DRAGON_GEM.get(), new ResourceLocation("has_dragon"), (stack, level, entity, seed) -> ItemSummoningCrystal.hasDragon(stack) ? 1.0F : 0.0F);
+         ItemProperties.register((Item)ModItems.ANCESTRAL_BONE_SEAL.get(), new ResourceLocation("dragonmaid", "bone_seal_stage"), (stack, level, entity, seed) -> (float)(BoneSealBonuses.appearanceStage(stack) - 1) / 2.0F);
+         ItemProperties.register((Item)ModItems.LIVING_MEMORY_SEAL.get(), new ResourceLocation("dragonmaid", "seal_stage"), (stack, level, entity, seed) -> (float)(LivingSealImprint.appearanceStage(stack) - 1) / 2.0F);
+         ItemProperties.register((Item)ModItems.OLD_WORLD_ENDER_SEAL.get(), new ResourceLocation("dragonmaid", "seal_stage"), (stack, level, entity, seed) -> (float)(LivingSealImprint.appearanceStage(stack) - 1) / 2.0F);
       });
    }
 

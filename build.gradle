@@ -80,6 +80,7 @@ dependencies {
     compileOnly 'org.jetbrains:annotations:24.0.1'
     compileOnly files('libs/mclib-20.jar') // GeckoLib jarJar 依赖（运行时由 GeckoLib 自带）
     modCompileOnly "libs:jade:11.13.3"
+    modCompileOnly "libs:curios:5.14.1"
 
     // External mod APIs compiled against (IceAndFire CE / GeckoLib / Patchouli / Uranus / Jupiter).
     modCompileOnly "libs:iceandfirece:1.3.1"

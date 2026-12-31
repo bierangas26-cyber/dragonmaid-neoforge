@@ -2,6 +2,7 @@ package com.example.dragonmaid.data;
 
 import com.example.dragonmaid.DragonMaidConfig;
 import com.example.dragonmaid.accessory.DragonStorage;
+import com.example.dragonmaid.combat.BondRescueGoal;
 import com.example.dragonmaid.combat.CompanionDefense;
 import com.example.dragonmaid.compat.HumanoidForge;
 import com.example.dragonmaid.config.CompanionBalanceConfig;
@@ -75,6 +76,7 @@ public final class DragonEvents {
             }
 
             CompanionGrowth.refresh(dragon);
+            BondRescueGoal.syncWeakness(dragon);
          }
       }
 
@@ -82,9 +84,9 @@ public final class DragonEvents {
 
    @SubscribeEvent
    public static void tick(LivingEvent.LivingTickEvent event) {
-      LivingEntity owner = event.getEntity();
-      if (owner instanceof EntityDragonBase dragon) {
+      if (event.getEntity() instanceof EntityDragonBase dragon) {
          if (!com.example.dragonmaid.util.DragonLevels.of(dragon).isClientSide) {
+            BondRescueGoal.syncWeakness(dragon);
             DragonBagPickupGoal.livingTick(dragon);
             DragonBagFeeding.tick(dragon);
             if (dragon.tickCount % 20 == 0) {
@@ -104,16 +106,17 @@ public final class DragonEvents {
                if (dragon.isTame()) {
                   LivingEntity damage = dragon.getOwner();
                   if (damage instanceof Player) {
-                     Player ownerR600 = (Player)damage;
-                     if (ownerR600.level() == dragon.level()) {
+                     Player owner = (Player)damage;
+                     if (owner.level() == com.example.dragonmaid.util.DragonLevels.of(dragon)) {
+                        CompanionAffinity.tickTogether(dragon, owner);
                         CompanionDefense.tick(dragon);
                         if (!DragonForms.unlocked(dragon)) {
                            return;
                         }
 
-                        DragonEvents.OwnerDamage damageR166 = (DragonEvents.OwnerDamage)OWNER_DAMAGE.get(ownerR600);
+                        DragonEvents.OwnerDamage damageR166 = (DragonEvents.OwnerDamage)OWNER_DAMAGE.get(owner);
                         if (damageR166 != null && com.example.dragonmaid.util.DragonLevels.of(dragon).getGameTime() - damageR166.time >= 0L && com.example.dragonmaid.util.DragonLevels.of(dragon).getGameTime() - damageR166.time <= 100L) {
-                           Entity source = damageR166.attacker == null ? null : ((ServerLevel)dragon.level()).getEntity(damageR166.attacker);
+                           Entity source = damageR166.attacker == null ? null : ((ServerLevel)com.example.dragonmaid.util.DragonLevels.of(dragon)).getEntity(damageR166.attacker);
                            DragonState var10000 = DragonForms.state(dragon);
                            long var10001 = damageR166.time;
                            LivingEntity var10002;
@@ -152,6 +155,18 @@ public final class DragonEvents {
          }
       }
 
+   }
+
+   static void consumePendingOwnerDamage(EntityDragonBase dragon) {
+      if (dragon.getOwner() instanceof Player owner) {
+         DragonState state = DragonForms.state(dragon);
+         state.dragonmaid$ignoreOwnerHurtMemory(owner);
+         DragonEvents.OwnerDamage pending = (DragonEvents.OwnerDamage)OWNER_DAMAGE.get(owner);
+         if (pending != null) {
+            state.dragonmaid$wakeForOwnerDamage(pending.time(), (LivingEntity)null);
+         }
+
+      }
    }
 
    public static void recordOwnerDamage(Player player, DamageSource source) {

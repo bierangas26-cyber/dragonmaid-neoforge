@@ -2,9 +2,12 @@ package com.example.dragonmaid.starter;
 
 import com.example.dragonmaid.accessory.DragonAccessories;
 import com.example.dragonmaid.accessory.DragonAccessoryInventory;
+import com.example.dragonmaid.appearance.Appearance;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.DragonState;
+import com.example.dragonmaid.data.GrowthRules;
 import com.example.dragonmaid.item.DragonAccessoryItem;
+import com.example.dragonmaid.item.OldWorldEnderSealItem;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.entity.EntityFireDragon;
 import com.iafenvoy.iceandfire.entity.EntityIceDragon;
@@ -38,17 +41,18 @@ public final class StarterSettings {
    public int species = 1;
    public int color;
    public String name = "";
+   public Appearance appearance = Appearance.DEFAULT;
    public final List<ItemStack> accessories = new ArrayList(Collections.nCopies(5, ItemStack.EMPTY));
 
    public StarterSettings() {
    }
 
    public static int stage(int days) {
-      return days >= 100 ? 5 : (days >= 75 ? 4 : (days >= 50 ? 3 : (days >= 25 ? 2 : 1)));
+      return GrowthRules.stage(days);
    }
 
    public boolean canBeHuman() {
-      return stage(this.days) >= 3 && this.knowledge >= 1;
+      return GrowthRules.canStartHumanoid(this.days, this.knowledge);
    }
 
    public boolean isEgg() {
@@ -57,6 +61,10 @@ public final class StarterSettings {
 
    public int slots() {
       return this.isEgg() ? 0 : DragonAccessories.unlockedSlots(stage(this.days), this.knowledge);
+   }
+
+   public static boolean isStarterAccessory(Item item) {
+      return item instanceof DragonAccessoryItem && !(item instanceof OldWorldEnderSealItem);
    }
 
    public void normalize(StarterConfig.Limits limits) {
@@ -116,6 +124,7 @@ public final class StarterSettings {
       n.putInt("Species", this.species);
       n.putInt("Color", this.color);
       n.putString("Name", this.name);
+      this.appearance.save(n);
       ListTag list = new ListTag();
 
       for(int i = 0; i < this.accessories.size(); ++i) {
@@ -135,6 +144,7 @@ public final class StarterSettings {
       s.enabled = n.getBoolean("Enabled");
       s.horn = n.getBoolean("Horn");
       s.male = n.getBoolean("Male");
+      s.appearance = Appearance.load(n);
       StarterSettings.Form var10001;
       switch (n.getString("Form")) {
          case "human":
@@ -242,6 +252,7 @@ public final class StarterSettings {
             d.setAgeInDays(this.days);
             d.growDragon(0);
             d.setHunger(100);
+            Appearance.set(d, this.appearance.mergeWings(Appearance.key(d)));
             DragonState state = DragonForms.state(d);
             short var10001;
             switch (this.knowledge) {
@@ -268,7 +279,7 @@ public final class StarterSettings {
 
             for(int i = 0; i < this.accessories.size(); ++i) {
                ItemStack item = (ItemStack)this.accessories.get(i);
-               boolean valid = i < this.slots() && item.getItem() instanceof DragonAccessoryItem && DragonAccessories.accepts(item, d, i);
+               boolean valid = i < this.slots() && isStarterAccessory(item.getItem()) && DragonAccessories.accepts(item, d, i);
                if (valid) {
                   ItemStack one = item.copy();
                   one.setCount(1);

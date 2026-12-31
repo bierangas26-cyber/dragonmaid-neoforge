@@ -41,7 +41,11 @@ public final class CombatAccessoryItem extends DragonAccessoryItem {
    }
 
    public double armorBonus(ItemStack stack, EntityDragonBase dragon) {
-      return this.kind == CombatAccessoryItem.Kind.GUARDIAN_THORNFEATHER ? SustainingAccessoryItem.wardingArmorBonus(dragon) : 0.0D;
+      return this.kind == CombatAccessoryItem.Kind.GUARDIAN_THORNFEATHER ? (double)SustainingAccessoryItem.wardingArmorBonus(dragon) : 0.0D;
+   }
+
+   public double armorToughnessBonus(ItemStack stack, EntityDragonBase dragon) {
+      return this.kind == CombatAccessoryItem.Kind.GUARDIAN_THORNFEATHER ? (double)SustainingAccessoryItem.wardingToughnessBonus(dragon) : 0.0D;
    }
 
    public Set<ResourceLocation> activeEffects(ItemStack stack, EntityDragonBase dragon) {

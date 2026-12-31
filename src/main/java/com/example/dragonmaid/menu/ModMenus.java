@@ -12,6 +12,7 @@ public final class ModMenus {
    public static final RegistryObject<MenuType<KnowledgeMenu>> KNOWLEDGE = MENUS.register("knowledge", () -> IForgeMenuType.create(KnowledgeMenu::new));
    public static final RegistryObject<MenuType<AccessoryMenu>> ACCESSORIES = MENUS.register("accessories", () -> IForgeMenuType.create(AccessoryMenu::new));
    public static final RegistryObject<MenuType<?>> RECALL = RecallContent.menu();
+   public static final RegistryObject<MenuType<RelationshipMenu>> RELATIONSHIP = MENUS.register("relationship", () -> IForgeMenuType.create(RelationshipMenu::new));
 
    private ModMenus() {
    }

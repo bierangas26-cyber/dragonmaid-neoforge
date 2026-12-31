@@ -1,13 +1,16 @@
 package com.example.dragonmaid.mixin.client;
 
+import com.example.dragonmaid.client.MountedDragonInventoryInput;
 import com.example.dragonmaid.data.DragonForms;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
+import com.iafenvoy.iceandfire.entity.util.ICustomMoveController;
 import com.iafenvoy.iceandfire.event.ClientEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.client.Camera;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,29 +22,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
    remap = false
 )
 public abstract class HumanoidMountClientMixin {
-   // [PORT-DEGRADE task-27] shouldCancelRender / onEntityMount 注入点已随 CE 1.3.1 ClientEvents 重构删除。
-   public HumanoidMountClientMixin() {
+   private static boolean dragonmaid$isHumanoidMount() {
+      Player player = Minecraft.getInstance().player;
+      return player != null && player.getVehicle() instanceof EntityDragonBase dragon && DragonForms.isHumanoid(dragon);
    }
 
-   // [PORT-FIX task-33] CE 1.3.1 的 ClientEvents.onCameraSetup 是 public static void onCameraSetup(Camera)（javap 实测），
-   // 静态目标 => handler 必须 static，且参数取目标方法参数（Camera）+ CallbackInfo。
-   @Inject(
-      method = {"onCameraSetup"},
-      at = {@At("HEAD")},
-      cancellable = true
-   )
+   // Before CE 1.3.4, camera movement was applied directly in onCameraSetup.
+   @Inject(method = "onCameraSetup", at = @At("HEAD"), cancellable = true, require = 0)
    private static void dragonmaid$keepGroundMountCamera(Camera camera, CallbackInfo ci) {
-      Player player = Minecraft.getInstance().player;
-      if (player != null) {
-         Entity var5 = player.getVehicle();
-         if (var5 instanceof EntityDragonBase) {
-            EntityDragonBase dragon = (EntityDragonBase)var5;
-            if (DragonForms.isHumanoid(dragon)) {
-               ci.cancel();
-            }
-         }
-      }
+      if (dragonmaid$isHumanoidMount()) ci.cancel();
+   }
 
+   @Inject(method = "dragonCameraDistance", at = @At("HEAD"), cancellable = true, require = 0)
+   private static void dragonmaid$keepGroundDistance(double distance, CallbackInfoReturnable<Double> cir) {
+      if (dragonmaid$isHumanoidMount()) cir.setReturnValue(distance);
+   }
+
+   @Inject(method = "isAdjustingCamera", at = @At("HEAD"), cancellable = true, require = 0)
+   private static void dragonmaid$keepGroundScroll(Minecraft client, CallbackInfoReturnable<Boolean> cir) {
+      if (dragonmaid$isHumanoidMount()) cir.setReturnValue(false);
    }
 
    // [PORT-FIX task-33] onLivingUpdate 同样是 public static void onLivingUpdate(LivingEntity)，
@@ -64,5 +63,18 @@ public abstract class HumanoidMountClientMixin {
       }
 
       return mount;
+   }
+
+   @Redirect(
+      method = {"onLivingUpdate"},
+      at = @At(
+   value = "INVOKE",
+   ordinal = 1,
+   remap = false,
+   target = "Lcom/iafenvoy/iceandfire/entity/util/ICustomMoveController;dismount(Z)V"
+)
+   )
+   private static void dragonmaid$reserveRidingSneakForInventory(ICustomMoveController controller, boolean dismount) {
+      controller.dismount(MountedDragonInventoryInput.nativeDismount(controller, dismount));
    }
 }

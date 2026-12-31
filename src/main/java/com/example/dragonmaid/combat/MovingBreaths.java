@@ -49,6 +49,10 @@ public final class MovingBreaths {
    }
 
    static void emit(EntityDragonBase dragon, Vec3 aim, BreathProfile profile) {
+      emit(dragon, aim, profile, (LivingSealCombat.Attack)null);
+   }
+
+   static void emit(EntityDragonBase dragon, Vec3 aim, BreathProfile profile, LivingSealCombat.Attack burst) {
       Level waves = com.example.dragonmaid.util.DragonLevels.of(dragon);
       if (waves instanceof ServerLevel level) {
          List<MovingBreaths.Wave> wavesR525 = (List)ACTIVE.computeIfAbsent(level, (ignored) -> new ArrayList());
@@ -57,7 +61,8 @@ public final class MovingBreaths {
             Vec3 direction = aim.subtract(origin).normalize();
             if (!(direction.lengthSqr() < 0.5D)) {
                BreathFan fan = new BreathFan(origin, direction, profile.range(), profile.halfAngle(), profile.speed());
-               wavesR525.add(new MovingBreaths.Wave(++nextWaveId, dragon.getUUID(), profile.stage(), fan, HumanoidCombat.breathDamageAmount(dragon, profile.stage()), DragonCombatAccessories.fireFang(dragon)));
+               LivingSealCombat.Attack attack = burst == null ? LivingSealCombat.beginAttack(dragon) : burst;
+               wavesR525.add(new MovingBreaths.Wave(++nextWaveId, dragon.getUUID(), profile.stage(), fan, HumanoidCombat.breathDamageAmount(dragon, profile.stage()), DragonCombatAccessories.fireFang(dragon), attack));
                BreathAnimationSync.shot(dragon, 1);
                DragonNetwork.CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> dragon), new BreathWaveMessage(level.dimension().location(), fan, dragon instanceof EntityIceDragon, level.getGameTime(), dragon.getId(), dragon.getUUID()));
             }
@@ -110,17 +115,19 @@ public final class MovingBreaths {
       private final BreathFan fan;
       private final float damage;
       private final boolean poison;
+      private final LivingSealCombat.Attack attack;
       private final Set<UUID> hit = new HashSet();
       private double distance;
       private int reportedImpacts;
 
-      Wave(long id, UUID owner, int stage, BreathFan fan, float damage, boolean poison) {
+      Wave(long id, UUID owner, int stage, BreathFan fan, float damage, boolean poison, LivingSealCombat.Attack attack) {
          this.id = id;
          this.owner = owner;
          this.stage = stage;
          this.fan = fan;
          this.damage = damage;
          this.poison = poison;
+         this.attack = attack;
       }
 
       boolean tick(ServerLevel level) {
@@ -133,7 +140,7 @@ public final class MovingBreaths {
                for(LivingEntity enemy : level.getEntitiesOfClass(LivingEntity.class, this.fan.bounds(this.distance, frontR691), (e) -> HumanoidTargetGoal.isEnemy(dragon, e) && !this.hit.contains(e.getUUID()))) {
                   if (this.fan.intersects(enemy.getBoundingBox(), this.distance, frontR691) && level.clip(new ClipContext(this.fan.origin(), enemy.getBoundingBox().getCenter(), Block.COLLIDER, Fluid.NONE, dragon)).getType() == Type.MISS) {
                      this.hit.add(enemy.getUUID());
-                     if (HumanoidCombat.damage(dragon, enemy, this.stage, this.damage, this.poison) && this.reportedImpacts < 24 && (impacts == null || impacts.size() < 6)) {
+                     if (LivingSealCombat.hit(dragon, this.attack, () -> HumanoidCombat.damage(dragon, enemy, this.stage, this.damage, this.poison)) && this.reportedImpacts < 24 && (impacts == null || impacts.size() < 6)) {
                         if (impacts == null) {
                            impacts = new ArrayList();
                         }

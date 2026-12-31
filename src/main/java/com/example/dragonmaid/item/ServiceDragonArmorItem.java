@@ -5,15 +5,25 @@ import com.iafenvoy.iceandfire.entity.EntityFireDragon;
 import com.iafenvoy.iceandfire.entity.EntityIceDragon;
 import com.iafenvoy.iceandfire.item.armor.ItemDragonArmor;
 import com.iafenvoy.iceandfire.data.DragonArmorMaterial;
+import net.minecraft.world.item.DyeableLeatherItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import com.iafenvoy.iceandfire.data.DragonArmorPart;
 
-public final class ServiceDragonArmorItem extends ItemDragonArmor {
+public class ServiceDragonArmorItem extends ItemDragonArmor {
+   public static final int UNDYED_COLOR = 16777215;
    private final ServiceDragonArmorItem.Style style;
 
-   public ServiceDragonArmorItem(int dragonSlot) {
-      this(ServiceDragonArmorItem.Style.SERVICE, dragonSlot);
+   public static int dyeColor(ItemStack stack) {
+      Item var2 = stack.getItem();
+      int var10000;
+      if (var2 instanceof ServiceDragonArmorItem.Dyeable armor) {
+         var10000 = armor.getColor(stack) & 16777215;
+      } else {
+         var10000 = 16777215;
+      }
+
+      return var10000;
    }
 
    public ServiceDragonArmorItem(ServiceDragonArmorItem.Style style, int dragonSlot) {
@@ -75,6 +85,16 @@ public final class ServiceDragonArmorItem extends ItemDragonArmor {
       }
 
       return false;
+   }
+
+   public static final class Dyeable extends ServiceDragonArmorItem implements DyeableLeatherItem {
+      public Dyeable(int dragonSlot) {
+         super(ServiceDragonArmorItem.Style.SERVICE, dragonSlot);
+      }
+
+      public int getColor(ItemStack stack) {
+         return this.hasCustomColor(stack) ? DyeableLeatherItem.super.getColor(stack) : 16777215;
+      }
    }
 
    public static enum Style {

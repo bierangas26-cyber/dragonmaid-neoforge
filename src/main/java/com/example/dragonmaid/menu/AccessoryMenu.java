@@ -89,16 +89,16 @@ public final class AccessoryMenu extends AbstractContainerMenu {
       int[] gearX = new int[]{154, 82, 100, 118, 136};
 
       for(int i = 0; i < 5; ++i) {
-         this.addSlot(DragonEquipmentSlots.gear(this.gear, i, gearX[i], 18, () -> this.stillValid(this.viewer)));
+         this.addSlot(DragonEquipmentSlots.gear(this.gear, i, gearX[i], 31, () -> this.stillValid(this.viewer)));
       }
 
       for(int i = 0; i < 5; ++i) {
-         this.addSlot(DragonEquipmentSlots.accessory(this.accessories, i, 82 + i * 18, 42, dragon, this::unlockedSlots, () -> this.stillValid(this.viewer)));
+         this.addSlot(DragonEquipmentSlots.accessory(this.accessories, i, 82 + i * 18, 59, dragon, this::unlockedSlots, () -> this.stillValid(this.viewer)));
       }
 
       for(int i = 0; i < 27; ++i) {
          final int storageIndex = i;
-         this.addSlot(new Slot(this.storage, i, 82 + i % 9 * 18, 74 + i / 9 * 18) {
+         this.addSlot(new Slot(this.storage, i, 82 + i % 9 * 18, 87 + i / 9 * 18) {
             public boolean isActive() {
                return storageIndex < AccessoryMenu.this.storageSlots();
             }
@@ -115,19 +115,19 @@ public final class AccessoryMenu extends AbstractContainerMenu {
 
       for(int row = 0; row < 3; ++row) {
          for(int col = 0; col < 9; ++col) {
-            this.addSlot(this.playerSlot(inventory, col + row * 9 + 9, 82 + col * 18, 150 + row * 18));
+            this.addSlot(this.playerSlot(inventory, col + row * 9 + 9, 82 + col * 18, 155 + row * 18));
          }
       }
 
       for(int col = 0; col < 9; ++col) {
-         this.addSlot(this.playerSlot(inventory, col, 82 + col * 18, 208));
+         this.addSlot(this.playerSlot(inventory, col, 82 + col * 18, 211));
       }
 
       SimpleContainer hands = (SimpleContainer)(server ? DragonHands.inventory(dragon) : new SimpleContainer(2));
 
       for(int i = 0; i < 2; ++i) {
          final int hand = i;
-         this.addSlot(new Slot(hands, i, 208 + i * 18, 18) {
+         this.addSlot(new Slot(hands, i, 8 + i * 18, 121) {
             public boolean isActive() {
                return DragonHands.unlocked(AccessoryMenu.this.knowledgeLevel());
             }
@@ -240,6 +240,10 @@ public final class AccessoryMenu extends AbstractContainerMenu {
    public boolean clickMenuButton(Player player, int button) {
       if (player instanceof ServerPlayer serverPlayer) {
          if (this.current(player)) {
+            if (button == 6) {
+               return AccessoryMenuAction.openRelationship(serverPlayer, this.dragon);
+            }
+
             if (button == 1) {
                this.dragon.openInventory(player);
                return true;

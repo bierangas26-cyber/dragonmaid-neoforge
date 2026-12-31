@@ -58,7 +58,7 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
       super((MenuType)ModMenus.KNOWLEDGE.get(), id);
       this.dragon = dragon;
       this.viewer = inventory.player;
-      this.addSlot(new Slot(this.input, 0, 10, 51) {
+      this.addSlot(new Slot(this.input, 0, 86, 42) {
          public boolean mayPlace(ItemStack stack) {
             return KnowledgeMenu.this.stillValid(KnowledgeMenu.this.viewer) && KnowledgeMenu.this.canLearn() && KnowledgeMaterials.accepts(stack, KnowledgeMenu.this.knowledgeLevel());
          }
@@ -67,18 +67,18 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
             return KnowledgeMenu.this.stillValid(player);
          }
       });
-      this.addBookSlot(1, 10);
-      this.addBookSlot(2, 34);
-      this.addBookSlot(3, 70);
+      this.addBookSlot(1, 86);
+      this.addBookSlot(2, 105);
+      this.addBookSlot(3, 135);
 
       for(int row = 0; row < 3; ++row) {
          for(int col = 0; col < 9; ++col) {
-            this.addSlot(new Slot(inventory, col + row * 9 + 9, 34 + col * 18, 144 + row * 18));
+            this.addSlot(new Slot(inventory, col + row * 9 + 9, 83 + col * 18, 139 + row * 18));
          }
       }
 
       for(int col = 0; col < 9; ++col) {
-         this.addSlot(new Slot(inventory, col, 34 + col * 18, 202));
+         this.addSlot(new Slot(inventory, col, 83 + col * 18, 196));
       }
 
       this.addDataSlots(this.data);
@@ -86,7 +86,7 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
    }
 
    private void addBookSlot(int index, int x) {
-      this.addSlot(new Slot(this.input, index, x, 105) {
+      this.addSlot(new Slot(this.input, index, x, 94) {
          public boolean isActive() {
             return KnowledgeMenu.this.bookSlotEnabled(this.index) || this.hasItem();
          }
@@ -336,6 +336,10 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
    public boolean clickMenuButton(Player player, int button) {
       if (player instanceof ServerPlayer serverPlayer) {
          if (this.current(player)) {
+            if (button == 6) {
+               return AccessoryMenuAction.openRelationship(serverPlayer, this.dragon);
+            }
+
             if (button == 1) {
                this.dragon.openInventory(player);
                return true;

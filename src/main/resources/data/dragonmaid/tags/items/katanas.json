@@ -12,6 +12,9 @@
     "dragonmaid:silver_katana",
     "dragonmaid:dragonbone_katana_fire",
     "dragonmaid:dragonbone_katana_ice",
-    "dragonmaid:dragonbone_katana_lightning"
+    "dragonmaid:dragonbone_katana_lightning",
+    "dragonmaid:dragonsteel_fire_katana",
+    "dragonmaid:dragonsteel_ice_katana",
+    "dragonmaid:dragonsteel_lightning_katana"
   ]
 }

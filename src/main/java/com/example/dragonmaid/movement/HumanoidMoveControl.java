@@ -6,11 +6,16 @@ import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
 
 public final class HumanoidMoveControl extends MoveControl {
    private static final double LONGSWORD_WALK_MULTIPLIER = 0.55D;
    private final EntityDragonBase dragon;
    private boolean wasInWater;
+   private Path shorePath;
+   private Vec3 shore;
+   private int shoreUntil;
 
    public HumanoidMoveControl(EntityDragonBase dragon) {
       super(dragon);
@@ -26,11 +31,21 @@ public final class HumanoidMoveControl extends MoveControl {
    }
 
    public boolean steering() {
-      return this.operation == Operation.MOVE_TO && !this.dragon.getNavigation().isDone() && this.dragon.canMove() && !this.dragon.isNoAi() && HumanoidWater.active(this.dragon);
+      return this.operation == Operation.MOVE_TO && !this.dragon.getNavigation().isDone() && this.dragon.canMove() && !this.dragon.isNoAi() && (HumanoidWater.active(this.dragon) || this.remainingShoreExit() != null);
+   }
+
+   public void rememberShoreExit(Vec3 destination) {
+      this.shore = destination;
+      this.shorePath = this.dragon.getNavigation().getPath();
+      this.shoreUntil = this.dragon.tickCount + 12;
+   }
+
+   public Vec3 remainingShoreExit() {
+      return this.shore != null && this.dragon.tickCount < this.shoreUntil && this.dragon.getNavigation().getPath() == this.shorePath && !this.dragon.getNavigation().isDone() && this.dragon.canMove() && !this.dragon.isNoAi() && !this.dragon.isPassenger() && !(this.dragon.position().distanceToSqr(this.shore) < 0.25D) ? this.shore : null;
    }
 
    public void tick() {
-      if (!this.dragon.isInWater()) {
+      if (!this.dragon.isInWater() && this.remainingShoreExit() == null) {
          if (this.wasInWater) {
             this.dragon.setXRot(0.0F);
          }

@@ -11,15 +11,15 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 final class ManagedLayeredTexture extends AbstractTexture {
-   private final List<ResourceLocation> layers;
+   private final List<ManagedLayeredTexture.Layer> layers;
    private ManagedLayeredTexture.PendingImage pending;
    private boolean closed;
 
-   ManagedLayeredTexture(List<String> layers) {
+   ManagedLayeredTexture(List<ManagedLayeredTexture.Layer> layers) {
       if (layers.isEmpty()) {
          throw new IllegalArgumentException("A layered texture needs a base image");
       } else {
-         this.layers = layers.stream().map(ResourceLocation::new).toList();
+         this.layers = List.copyOf(layers);
       }
    }
 
@@ -60,13 +60,13 @@ final class ManagedLayeredTexture extends AbstractTexture {
    }
 
    private NativeImage compose(ResourceManager resources) throws IOException {
-      NativeImage base = read(resources, (ResourceLocation)this.layers.get(0));
+      NativeImage base = readLayer(resources, (ManagedLayeredTexture.Layer)this.layers.get(0));
       boolean complete = false;
 
       NativeImage var15;
       try {
          for(int layer = 1; layer < this.layers.size(); ++layer) {
-            NativeImage overlay = read(resources, (ResourceLocation)this.layers.get(layer));
+            NativeImage overlay = readLayer(resources, (ManagedLayeredTexture.Layer)this.layers.get(layer));
 
             try {
                for(int y = 0; y < Math.min(overlay.getHeight(), base.getHeight()); ++y) {
@@ -103,14 +103,17 @@ final class ManagedLayeredTexture extends AbstractTexture {
       return var15;
    }
 
-   private static NativeImage read(ResourceManager resources, ResourceLocation location) throws IOException {
+   private static NativeImage readLayer(ResourceManager resources, ManagedLayeredTexture.Layer layer) throws IOException {
       NativeImage image = null;
 
       try {
-         InputStream stream = resources.getResourceOrThrow(location).open();
+         InputStream stream = resources.getResourceOrThrow(layer.texture()).open();
 
          try {
             image = NativeImage.read(stream);
+            if (layer.color() != 16777215) {
+               tintCloth(image, layer.color());
+            }
          } catch (Throwable var7) {
             if (stream != null) {
                try {
@@ -135,6 +138,29 @@ final class ManagedLayeredTexture extends AbstractTexture {
 
          throw var8;
       }
+   }
+
+   private static void tintCloth(NativeImage image, int color) {
+      int dyeRed = color >> 16 & 255;
+      int dyeGreen = color >> 8 & 255;
+      int dyeBlue = color & 255;
+
+      for(int y = 0; y < image.getHeight(); ++y) {
+         for(int x = 0; x < image.getWidth(); ++x) {
+            int pixel = image.getPixelRGBA(x, y);
+            int alpha = pixel >>> 24;
+            int red = pixel & 255;
+            int green = pixel >> 8 & 255;
+            int blue = pixel >> 16 & 255;
+            if (alpha != 0 && Math.min(red, Math.min(green, blue)) >= 112) {
+               int dyedRed = red * dyeRed / 255;
+               int dyedGreen = green * dyeGreen / 255;
+               int dyedBlue = blue * dyeBlue / 255;
+               image.setPixelRGBA(x, y, alpha << 24 | dyedBlue << 16 | dyedGreen << 8 | dyedRed);
+            }
+         }
+      }
+
    }
 
    private void upload(ManagedLayeredTexture.PendingImage next) {
@@ -169,6 +195,9 @@ final class ManagedLayeredTexture extends AbstractTexture {
          canceled.close();
       }
 
+   }
+
+   static record Layer(ResourceLocation texture, int color) {
    }
 
    private static final class PendingImage {

@@ -4,6 +4,7 @@ import com.example.dragonmaid.accessory.DragonAccessories;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.menu.AccessoryMenu;
 import com.example.dragonmaid.menu.KnowledgeMenu;
+import com.example.dragonmaid.menu.RelationshipMenu;
 import com.example.dragonmaid.mixin.DragonMenuAccessor;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.screen.handler.DragonScreenHandler;
@@ -19,15 +20,20 @@ import net.minecraftforge.network.NetworkHooks;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 
-public record AccessoryMenuAction(int menuId, int entityId, UUID uuid) {
+public record AccessoryMenuAction(int menuId, int entityId, UUID uuid, boolean relationship) {
+   public AccessoryMenuAction(int menuId, int entityId, UUID uuid) {
+      this(menuId, entityId, uuid, false);
+   }
+
    public static void encode(AccessoryMenuAction message, FriendlyByteBuf buffer) {
       buffer.writeVarInt(message.menuId);
       buffer.writeVarInt(message.entityId);
       buffer.writeUUID(message.uuid);
+      buffer.writeBoolean(message.relationship);
    }
 
    public static AccessoryMenuAction decode(FriendlyByteBuf buffer) {
-      return new AccessoryMenuAction(buffer.readVarInt(), buffer.readVarInt(), buffer.readUUID());
+      return new AccessoryMenuAction(buffer.readVarInt(), buffer.readVarInt(), buffer.readUUID(), buffer.readBoolean());
    }
 
    public static void handle(AccessoryMenuAction message, Supplier<NetworkEvent.Context> supplier) {
@@ -55,7 +61,11 @@ public record AccessoryMenuAction(int menuId, int entityId, UUID uuid) {
    public boolean openFor(ServerPlayer player) {
       if (player != null && player.containerMenu.containerId == this.menuId && player.containerMenu instanceof DragonScreenHandler) {
          EntityDragonBase dragon = dragonFromMenu(player, player.containerMenu);
-         return dragon != null && DragonAccessories.canManage(dragon, player) && dragon.getId() == this.entityId && dragon.getUUID().equals(this.uuid) && player.containerMenu.stillValid(player) ? open(player, dragon) : false;
+         if (dragon != null && DragonAccessories.canManage(dragon, player) && dragon.getId() == this.entityId && dragon.getUUID().equals(this.uuid) && player.containerMenu.stillValid(player)) {
+            return this.relationship ? openRelationship(player, dragon) : open(player, dragon);
+         } else {
+            return false;
+         }
       } else {
          return false;
       }
@@ -101,6 +111,26 @@ public record AccessoryMenuAction(int menuId, int entityId, UUID uuid) {
       }
    }
 
+   public static boolean openRelationship(ServerPlayer player, EntityDragonBase dragon) {
+      if (!DragonForms.canManage(dragon, player)) {
+         return false;
+      } else {
+         NetworkHooks.openScreen(player, new SimpleMenuProvider((id, inventory, p) -> new RelationshipMenu(id, inventory, dragon), Component.translatable("menu.dragonmaid.relationship")), (buffer) -> {
+            buffer.writeVarInt(dragon.getId());
+            buffer.writeUUID(dragon.getUUID());
+         });
+         AbstractContainerMenu var3 = player.containerMenu;
+         if (var3 instanceof RelationshipMenu) {
+            RelationshipMenu menu = (RelationshipMenu)var3;
+            if (menu.dragon() == dragon) {
+               return true;
+            }
+         }
+
+         return false;
+      }
+   }
+
    public static boolean transform(ServerPlayer player, EntityDragonBase dragon) {
       if (player != null && DragonForms.canManage(dragon, player) && player.containerMenu.stillValid(player)) {
          AbstractContainerMenu current = player.containerMenu;
@@ -112,6 +142,9 @@ public record AccessoryMenuAction(int menuId, int entityId, UUID uuid) {
             var10000 = menu.dragon();
          } else if (current instanceof KnowledgeMenu) {
             KnowledgeMenu menu = (KnowledgeMenu)current;
+            var10000 = menu.dragon();
+         } else if (current instanceof RelationshipMenu) {
+            RelationshipMenu menu = (RelationshipMenu)current;
             var10000 = menu.dragon();
          } else {
             var10000 = null;

@@ -16,19 +16,22 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class DragonNetwork {
-   private static final String VERSION = "23";
-   public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation("dragonmaid", "main"), () -> "23", "23"::equals, "23"::equals);
+   private static final String VERSION = "26-combat-lists";
+   public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(new ResourceLocation("dragonmaid", "main"), () -> "26-combat-lists", "26-combat-lists"::equals, "26-combat-lists"::equals);
 
    private DragonNetwork() {
    }
 
    public static String protocolVersion() {
-      return "23";
+      return "26-combat-lists";
    }
 
    public static void register() {
+      WardrobeMessages.register();
+      CombatListMessages.register();
       PlayerRiposteMessage.register();
       PlayerKatanaDrawMessage.register();
+      OldWorldEnderActivation.register();
       CHANNEL.registerMessage(17, HumanoidFlightInputMessage.class, HumanoidFlightInputMessage::encode, HumanoidFlightInputMessage::decode, HumanoidFlightInputMessage::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
       CHANNEL.registerMessage(16, GemModeMessage.class, GemModeMessage::encode, GemModeMessage::decode, GemModeMessage::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
       CHANNEL.registerMessage(15, PerchFlightInputMessage.class, PerchFlightInputMessage::encode, PerchFlightInputMessage::decode, PerchFlightInputMessage::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));

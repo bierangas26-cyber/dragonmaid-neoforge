@@ -59,7 +59,7 @@ final class IceFemaleAnimatable implements GeoReplacedEntity {
    }
 
    void prepare(EntityDragonBase dragon) {
-      if (this.level != dragon.level()) {
+      if (this.level != com.example.dragonmaid.util.DragonLevels.of(dragon)) {
          this.clearWorldState();
          this.level = com.example.dragonmaid.util.DragonLevels.of(dragon);
       }
@@ -88,10 +88,31 @@ final class IceFemaleAnimatable implements GeoReplacedEntity {
 
    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
       IceFemaleAnimatable.SleepSequence sequence = new IceFemaleAnimatable.SleepSequence();
-      controllers.add(new AnimationController[]{new AnimationController(this, "sleep", 0, sequence::animate)});
+      controllers.add(new AnimationController[]{new IceFemaleAnimatable.SleepController(this, sequence)});
    }
 
    private static record SeatedPose(boolean seated, int tick, int generation) {
+   }
+
+   static final class SleepController extends AnimationController<IceFemaleAnimatable> {
+      private double clipTick;
+
+      SleepController(IceFemaleAnimatable owner, IceFemaleAnimatable.SleepSequence sequence) {
+         super(owner, "sleep", 0, sequence::animate);
+      }
+
+      protected double adjustTick(double tick) {
+         return this.clipTick = super.adjustTick(tick);
+      }
+
+      WardrobeWings.Rest wings(boolean kneeling) {
+         if (this.getCurrentAnimation() == null) {
+            return null;
+         } else {
+            WardrobeWings.Rest rest = WardrobeWings.Rest.of(this.getCurrentAnimation().animation(), this.clipTick);
+            return kneeling && rest.phase().startsWith("sleep_") ? new WardrobeWings.Rest(rest.phase().equals("sleep_enter") ? "sit_sleep_enter" : "sleep_sit_exit", rest.tick(), rest.length()) : rest;
+         }
+      }
    }
 
    private final class SleepSequence {

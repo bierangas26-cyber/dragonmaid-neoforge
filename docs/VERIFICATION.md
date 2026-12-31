@@ -1,3 +1,19 @@
+# 1.20.1 验证记录 · 2026-12-31
+
+[正式包](../download-cn/dragonmaid-neoforge-1.20.1-1.2.95_hotfix1-neoforge.1.jar) · [SHA-256](../download-cn/sha256.txt) · [上游原版](https://www.curseforge.com/minecraft/mc-mods/iaf-dragon-maid-companion/files/10572474)
+
+使用 Java 17、Gradle 8.14.7、NeoForge 47.1.106 和冰火社区版 1.3.4。原作 JAR 的 SHA-256 为 `62029e6e2a04ca9d72340374fbf34a162138f9465a088acb39fd7fca0c27bba4`。
+
+- 使用 Forge 47.1.3 开发映射构建并重混淆，在 NeoForge 47.1.106 中测试。正式包可在冰火社区版 1.3.1-bugfix 和 1.3.4 的环境启动。独立客户端与本机 1.3.4 服务端完成登录、召唤冰龙和电龙、读取龙钢太刀及四件和服龙铠、检查召回台并正常停服。
+- 用 `./gradlew clean build -PsmokeTests` 生成独立测试包，在临时服务端的 `mods` 目录中用它替换正式包。启动后应看到 `DRAGONMAID_SMOKE_PASS`。本次 1.3.4 检查通过 83 个配方、5 种附魔、12 个变体、2 种龙晶、12 个龙蛋、72 个外观目标、8 种印记、6 把龙钢刀剑，以及亲密度、战斗规则和诱饵。再用 `./gradlew clean build` 生成正式包。
+- 测试环境未安装 Farmer's Delight。冰火社区版会记录 5 个 `iceandfire:delight/` 联动配方错误，龙女仆的 83 个配方均已加载。
+
+`tools/verify_jar.py` 校验正式包的版本、Java 字节码、Mixin 实体类、JSON、配方、龙钢刀剑、衣柜资源引用和 37 份翼膜模型的 SHA-256。CI 还会校验下载目录的文件摘要。
+
+尚未覆盖所有材质组合、光影环境和长时间多人存档。移植测试使用独立世界。
+
+## 1.2.7 历史记录
+
 # 1.20.1 验证记录 · 2026-12-28
 
 本次检查的正式包为 [dragonmaid-neoforge-1.20.1-1.2.7-neoforge.1.jar](../download-cn/dragonmaid-neoforge-1.20.1-1.2.7-neoforge.1.jar)，10,314,587 字节。SHA-256 请核对[校验文件](../download-cn/sha256.txt)。客户端与独立服务端的加载副本和本文件逐字节一致。

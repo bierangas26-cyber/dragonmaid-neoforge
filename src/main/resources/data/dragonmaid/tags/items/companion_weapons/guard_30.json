@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    { "id": "#spartanweaponry:stone_weapons", "required": false },
+    { "id": "#spartanweaponry:copper_weapons", "required": false },
+    { "id": "#spartanweaponry:silver_weapons", "required": false }
+  ]
+}

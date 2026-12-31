@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    { "id": "#spartanweaponry:wooden_weapons", "required": false },
+    { "id": "#spartanweaponry:golden_weapons", "required": false }
+  ]
+}

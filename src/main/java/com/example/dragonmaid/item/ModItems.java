@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.level.ItemLike;
@@ -22,6 +23,7 @@ public class ModItems {
    public static final RegistryObject<PetrificationRemedyItem> PETRIFICATION_REMEDY = ITEMS.register("petrification_remedy", PetrificationRemedyItem::new);
    public static final RegistryObject<TrinityDragonGemItem> TRINITY_DRAGON_GEM = ITEMS.register("trinity_dragon_gem", TrinityDragonGemItem::new);
    public static final RegistryObject<ReinforcedDragonHornItem> REINFORCED_DRAGON_HORN = ITEMS.register("reinforced_dragon_horn", ReinforcedDragonHornItem::new);
+   public static final RegistryObject<DragonMirrorItem> DRAGON_MIRROR = ITEMS.register("dragon_mirror", DragonMirrorItem::new);
    public static final RegistryObject<GuardianTagItem> GUARDIAN_TAG = ITEMS.register("guardian_tag", GuardianTagItem::new);
    public static final RegistryObject<DragonBreathEmblemItem> DRAGON_BREATH_EMBLEM = ITEMS.register("dragon_breath_emblem", DragonBreathEmblemItem::new);
    public static final RegistryObject<SpeciesBreathAccessoryItem> LIGHTNING_DISCHARGE_DEVICE = ITEMS.register("lightning_discharge_device", () -> new SpeciesBreathAccessoryItem(SpeciesBreathAccessoryItem.Species.LIGHTNING, "lightning_discharge_device"));
@@ -31,10 +33,10 @@ public class ModItems {
    public static final RegistryObject<SustainingAccessoryItem> WARDING_EMBLEM = ITEMS.register("warding_emblem", () -> new SustainingAccessoryItem(true, false));
    public static final RegistryObject<SustainingAccessoryItem> NATURAL_DRAGON_HEART_NECKLACE = ITEMS.register("natural_dragon_heart_necklace", () -> new SustainingAccessoryItem(false, true));
    public static final RegistryObject<SustainingAccessoryItem> DRAGON_HEART_EMBLEM_NECKLACE = ITEMS.register("dragon_heart_emblem_necklace", () -> new SustainingAccessoryItem(true, true));
-   public static final RegistryObject<ServiceDragonArmorItem> SERVICE_DRAGON_ARMOR_HEAD = ITEMS.register("service_dragon_armor_head", () -> new ServiceDragonArmorItem(0));
-   public static final RegistryObject<ServiceDragonArmorItem> SERVICE_DRAGON_ARMOR_NECK = ITEMS.register("service_dragon_armor_neck", () -> new ServiceDragonArmorItem(1));
-   public static final RegistryObject<ServiceDragonArmorItem> SERVICE_DRAGON_ARMOR_BODY = ITEMS.register("service_dragon_armor_body", () -> new ServiceDragonArmorItem(2));
-   public static final RegistryObject<ServiceDragonArmorItem> SERVICE_DRAGON_ARMOR_TAIL = ITEMS.register("service_dragon_armor_tail", () -> new ServiceDragonArmorItem(3));
+   public static final RegistryObject<ServiceDragonArmorItem.Dyeable> SERVICE_DRAGON_ARMOR_HEAD = ITEMS.register("service_dragon_armor_head", () -> new ServiceDragonArmorItem.Dyeable(0));
+   public static final RegistryObject<ServiceDragonArmorItem.Dyeable> SERVICE_DRAGON_ARMOR_NECK = ITEMS.register("service_dragon_armor_neck", () -> new ServiceDragonArmorItem.Dyeable(1));
+   public static final RegistryObject<ServiceDragonArmorItem.Dyeable> SERVICE_DRAGON_ARMOR_BODY = ITEMS.register("service_dragon_armor_body", () -> new ServiceDragonArmorItem.Dyeable(2));
+   public static final RegistryObject<ServiceDragonArmorItem.Dyeable> SERVICE_DRAGON_ARMOR_TAIL = ITEMS.register("service_dragon_armor_tail", () -> new ServiceDragonArmorItem.Dyeable(3));
    private static final List<RegistryObject<ServiceDragonArmorItem>> KIMONO_ARMOR = registerDragonAttire("kimono", ServiceDragonArmorItem.Style.KIMONO);
    private static final List<RegistryObject<ServiceDragonArmorItem>> XIA_ARMOR = registerDragonAttire("xia", ServiceDragonArmorItem.Style.XIA);
    private static final List<RegistryObject<ServiceDragonArmorItem>> VIKING_ARMOR = registerDragonAttire("viking", ServiceDragonArmorItem.Style.VIKING);
@@ -57,8 +59,16 @@ public class ModItems {
    public static final RegistryObject<CombatAccessoryItem> MINIATURE_CHARM = ITEMS.register("miniaturization_charm", () -> new CombatAccessoryItem(CombatAccessoryItem.Kind.MINI));
    private static final List<ModItems.BladePair> CREATIVE_BLADES;
    private static final List<RegistryObject<ServiceDragonArmorItem>> FROSTSILVER_ARMOR;
+   public static final RegistryObject<AncestralBoneSealItem> ANCESTRAL_BONE_SEAL;
+   public static final RegistryObject<LivingMemorySealItem> LIVING_MEMORY_SEAL;
+   public static final RegistryObject<OldWorldEnderSealItem> OLD_WORLD_ENDER_SEAL;
+   public static final RegistryObject<BuckthornDragonMealItem> BUCKTHORN_DRAGON_MEAL;
 
    public ModItems() {
+   }
+
+   public static List<ServiceDragonArmorItem.Dyeable> dyeableServiceArmor() {
+      return List.of((ServiceDragonArmorItem.Dyeable)SERVICE_DRAGON_ARMOR_HEAD.get(), (ServiceDragonArmorItem.Dyeable)SERVICE_DRAGON_ARMOR_NECK.get(), (ServiceDragonArmorItem.Dyeable)SERVICE_DRAGON_ARMOR_BODY.get(), (ServiceDragonArmorItem.Dyeable)SERVICE_DRAGON_ARMOR_TAIL.get());
    }
 
    private static List<RegistryObject<ServiceDragonArmorItem>> registerDragonAttire(String set, ServiceDragonArmorItem.Style style) {
@@ -78,6 +88,10 @@ public class ModItems {
 
    private static ModItems.BladePair bloodBlades(String element, Supplier<Tier> tier, Supplier<Item> originalSword) {
       return new ModItems.BladePair(ITEMS.register("dragonbone_jian_" + element, () -> new DragonBloodBladeItem((Tier)tier.get(), true, originalSword)), ITEMS.register("dragonbone_katana_" + element, () -> new DragonBloodBladeItem((Tier)tier.get(), false, originalSword)));
+   }
+
+   private static ModItems.BladePair dragonsteelBlades(String element, Supplier<Item> originalSword) {
+      return new ModItems.BladePair(ITEMS.register("dragonsteel_" + element + "_jian", () -> new DragonsteelBladeItem(true, (SwordItem)originalSword.get())), ITEMS.register("dragonsteel_" + element + "_katana", () -> new DragonsteelBladeItem(false, (SwordItem)originalSword.get())));
    }
 
    public static void addBladesToTab(CreativeModeTab.Output output) {
@@ -108,8 +122,15 @@ public class ModItems {
       ModItems.BladePair fire = bloodBlades("fire", () -> IafItems.FIRE_DRAGONBONE_TOOL_MATERIAL, () -> IafItems.DRAGONBONE_SWORD_FIRE.get());
       ModItems.BladePair ice = bloodBlades("ice", () -> IafItems.ICE_DRAGONBONE_TOOL_MATERIAL, () -> IafItems.DRAGONBONE_SWORD_ICE.get());
       ModItems.BladePair lightning = bloodBlades("lightning", () -> IafItems.LIGHTNING_DRAGONBONE_TOOL_MATERIAL, () -> IafItems.DRAGONBONE_SWORD_LIGHTNING.get());
-      CREATIVE_BLADES = List.of(wooden, stone, copper, silver, iron, golden, diamond, netherite, dragonbone, fire, ice, lightning);
+      ModItems.BladePair fireSteel = dragonsteelBlades("fire", () -> IafItems.DRAGONSTEEL_FIRE_SWORD.get());
+      ModItems.BladePair iceSteel = dragonsteelBlades("ice", () -> IafItems.DRAGONSTEEL_ICE_SWORD.get());
+      ModItems.BladePair lightningSteel = dragonsteelBlades("lightning", () -> IafItems.DRAGONSTEEL_LIGHTNING_SWORD.get());
+      CREATIVE_BLADES = List.of(wooden, stone, copper, silver, iron, golden, diamond, netherite, dragonbone, fire, ice, lightning, fireSteel, iceSteel, lightningSteel);
       FROSTSILVER_ARMOR = registerDragonAttire("frostsilver", ServiceDragonArmorItem.Style.FROSTSILVER);
+      ANCESTRAL_BONE_SEAL = ITEMS.register("ancestral_bone_seal", AncestralBoneSealItem::new);
+      LIVING_MEMORY_SEAL = ITEMS.register("living_bone_seal", LivingMemorySealItem::new);
+      OLD_WORLD_ENDER_SEAL = ITEMS.register("old_world_ender_seal", OldWorldEnderSealItem::new);
+      BUCKTHORN_DRAGON_MEAL = ITEMS.register("wild_dragon_trial_bait", BuckthornDragonMealItem::new);
    }
 
    private static record BladePair(RegistryObject<Item> longsword, RegistryObject<Item> katana) {

@@ -1,6 +1,5 @@
 package com.example.dragonmaid.combat;
 
-import com.example.dragonmaid.DragonMaidConfig;
 import com.example.dragonmaid.accessory.MiniatureForm;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import java.util.EnumSet;
@@ -53,7 +52,7 @@ public final class MiniatureEscortGoal extends Goal {
       LivingEntity owner = this.owner();
       if (owner != null && target != null) {
          double radius = combatRadius();
-         return this.needsReturn() || WildDragonCombat.distanceToSqr(this.dragon, owner, target) > radius * radius;
+         return this.needsReturn() || !DragonRetaliation.isAttacker(this.dragon, target) && WildDragonCombat.distanceToSqr(this.dragon, owner, target) > radius * radius;
       } else {
          return false;
       }
@@ -88,11 +87,7 @@ public final class MiniatureEscortGoal extends Goal {
       if (owner != null) {
          this.dragon.setTarget((LivingEntity)null);
          this.dragon.setBreathingFire(false);
-         double teleportDistance = Math.max(DragonMaidConfig.GUARD_TELEPORT_DISTANCE.get(), combatRadius() + 8.0D);
-         if (this.dragon.distanceToSqr(owner) > teleportDistance * teleportDistance) {
-            this.escort.tryTeleport(owner);
-         }
-
+         this.escort.tryTeleport(owner);
          if (this.dragon.tickCount >= this.nextPathTick) {
             this.nextPathTick = this.dragon.tickCount + 10;
             if (!this.dragon.isFlying() && !this.dragon.isHovering()) {

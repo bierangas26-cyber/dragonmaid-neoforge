@@ -97,7 +97,7 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
    private void renderKatana(EntityDragonBase dragon, ItemStack held, boolean left, PoseStack pose, MultiBufferSource buffers, int light) {
       ItemDisplayContext display = left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
       BakedModel model = this.itemModels.getModel(held, com.example.dragonmaid.util.DragonLevels.of(dragon), dragon, dragon.getId() + display.ordinal());
-      float offset = KatanaSheathLayer.style(held).gripOffset;
+      float offset = KatanaSheathLayer.gripOffset(held);
       this.katanaTransform.setIdentity();
       model.getTransforms().getTransform(display).apply(left, this.katanaTransform);
       this.katanaTransform.last().pose().transformPosition(this.katanaGrip.set(-offset, -offset, 0.0F));
@@ -111,7 +111,7 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
          IceFemaleModel model = (IceFemaleModel)this.getGeoModel();
          if (!bone.isHidden() && bone.getName().equals("Left Leg")) {
             ItemStack blade = DragonHands.availableMainHand(dragon);
-            if (SpecialWeapons.isKatana(blade)) {
+            if (SpecialWeapons.isDragonKatana(blade)) {
                pose.pushPose();
 
                try {
@@ -140,7 +140,7 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
                      double slide = !left && model.tridentPose() && SpecialWeapons.isTrident(held) ? (double)(model.tridentGripZ() / 16.0F) : 0.0D;
                      pose.translate(0.0D, -0.09375D, slide);
                      pose.mulPose(Axis.XP.rotationDegrees(left ? -90.0F : -80.0F));
-                     if (SpecialWeapons.isKatana(held)) {
+                     if (SpecialWeapons.isDragonKatana(held)) {
                         this.renderKatana(dragon, held, left, pose, buffers, light);
                      } else {
                         this.items.renderItem(dragon, held, left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, left, pose, buffers, light);
@@ -254,7 +254,8 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
                throw new IllegalStateException("Dragon attire slot mismatch: " + bone.getName());
             }
 
-            VertexConsumer armorBuffer = buffers.getBuffer(RenderType.armorCutoutNoCull(resources.humanTexture(dragon.isMale())));
+            ResourceLocation texture = ServiceDragonArmorTextures.dyedTexture(resources.humanTexture(dragon.isMale()), stack);
+            VertexConsumer armorBuffer = buffers.getBuffer(RenderType.armorCutoutNoCull(texture));
             this.drawAttire(pose, resources.forBone(dragon.isMale(), bone.getName()), armorBuffer, light);
             return;
          }

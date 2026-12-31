@@ -13,6 +13,9 @@ public record TailSweepState(long round, int revision, long startedAt, float yaw
    public static final int MIN_WATERFOWL_FLIGHT = 14;
    public static final int MAX_WATERFOWL_FLIGHT = 24;
    private static final int IMPULSE_WATERFOWL_BASE = 15;
+   public static final int RESCUE = 37;
+   public static final int RESCUE_HIT = 23;
+   public static final int RESCUE_DURATION = 42;
    public static final int WATERFOWL_APPROACH = 18;
    public static final int WATERFOWL_DIVE = 34;
    public static final int QUICK_WATERFOWL_APPROACH = 12;
@@ -61,12 +64,16 @@ public record TailSweepState(long round, int revision, long startedAt, float yaw
       return this.motion() == 9;
    }
 
+   public boolean rescue() {
+      return this.motion() == 37;
+   }
+
    public boolean fast() {
       return this.revision == 3 || this.revision == 4;
    }
 
    public double speed() {
-      return !this.armed() && !this.thrust() ? (this.fast() ? 1.5D : 1.25D) : 1.0D;
+      return !this.armed() && !this.thrust() && !this.rescue() ? (this.fast() ? 1.5D : 1.25D) : 1.0D;
    }
 
    public double duration() {
@@ -78,16 +85,17 @@ public record TailSweepState(long round, int revision, long startedAt, float yaw
             case 5:
                var10000 = 54.0D;
                break;
-            case 6:
-            case 8:
-            default:
-               var10000 = 30.0D / this.speed();
-               break;
             case 7:
                var10000 = 82.0D;
                break;
             case 9:
                var10000 = 45.0D;
+               break;
+            case 37:
+               var10000 = 42.0D;
+               break;
+            default:
+               var10000 = 30.0D / this.speed();
          }
 
          return var10000;
@@ -166,7 +174,9 @@ public record TailSweepState(long round, int revision, long startedAt, float yaw
    }
 
    public String animation(double segmentStart) {
-      if (this.waterfowl()) {
+      if (this.rescue()) {
+         return "animation.dragon_shared.rescue_giant_tail_study";
+      } else if (this.waterfowl()) {
          String var3;
          switch ((int)segmentStart) {
             case 18:

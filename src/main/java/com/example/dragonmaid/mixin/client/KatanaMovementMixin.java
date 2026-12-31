@@ -24,7 +24,7 @@ abstract class KatanaMovementMixin {
             return speed * BladeEnchantments.chargeMovement(player.getUseItem());
          }
 
-         if (BladeMovementInput.windstepSwing(player)) {
+         if (BladeMovementInput.windstepDraw(player)) {
             return speed * BladeEnchantments.chargeMovement(player.getMainHandItem());
          }
       }

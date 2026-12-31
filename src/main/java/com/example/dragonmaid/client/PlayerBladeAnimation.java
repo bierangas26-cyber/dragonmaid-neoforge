@@ -1,7 +1,9 @@
 package com.example.dragonmaid.client;
 
+import com.example.dragonmaid.combat.KatanaCharge;
 import com.example.dragonmaid.combat.LongswordParry;
 import com.example.dragonmaid.combat.SpecialWeapons;
+import com.example.dragonmaid.item.BladeEnchantments;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
@@ -92,7 +94,7 @@ public final class PlayerBladeAnimation {
       PlayerBladeMotion.Clip charge = motions.get(PlayerBladeMotion.Action.CHARGE);
       PlayerBladeMotion.Clip action = motions.get(cancel ? PlayerBladeMotion.Action.CANCEL : PlayerBladeMotion.Action.RELEASE);
       if (charge != null && action != null) {
-         float seconds = (float)ticks / 20.0F;
+         float seconds = chargeSeconds((float)ticks, BladeEnchantments.chargeStageTicks(stack));
          float earliest = seconds < 0.38F ? (cancel ? action.seconds() : 0.135F) : 0.0F;
          playback = new PlayerBladeAnimation.Playback(stack, local.tickCount, action.continueFrom(charge.sample(seconds), earliest), cancel ? null : motions.get(PlayerBladeMotion.Action.RECOVER), true, cancel ? -1 : ticks);
       }
@@ -112,7 +114,7 @@ public final class PlayerBladeAnimation {
       return local.isUsingItem() && local.getUsedItemHand() == InteractionHand.MAIN_HAND && SpecialWeapons.isKatana(local.getUseItem()) && SpecialWeapons.isKatana(local.getMainHandItem());
    }
 
-   static PlayerBladeMotion.Pose katana(LocalPlayer local, float partialTick) {
+   static PlayerBladeMotion.Pose katana(LocalPlayer local, float partialTick, int stageTicks) {
       if (!ready(local)) {
          return null;
       } else if (isCharging(local)) {
@@ -121,7 +123,7 @@ public final class PlayerBladeAnimation {
          if (charge == null) {
             return null;
          } else {
-            float seconds = ((float)local.getTicksUsingItem() + partialTick) / 20.0F;
+            float seconds = chargeSeconds((float)local.getTicksUsingItem() + partialTick, stageTicks);
             PlayerBladeMotion.Clip held = motion.get(PlayerBladeMotion.Action.READY);
             return seconds >= charge.seconds() && held != null ? held.sample(0.0F) : charge.sample(seconds);
          }
@@ -134,11 +136,15 @@ public final class PlayerBladeAnimation {
       return ready(local) ? current(local, partialTick, false) : null;
    }
 
-   static float katanaChargeAge(LocalPlayer local, float partialTick) {
+   private static float chargeSeconds(float ticks, int stageTicks) {
+      return ticks * 20.0F / (20.0F * (float)stageTicks);
+   }
+
+   static float katanaChargeAge(LocalPlayer local, float partialTick, int stageTicks) {
       if (isCharging(local)) {
          return (float)local.getTicksUsingItem() + partialTick;
       } else {
-         return playback != null && playback.releaseChargeTicks >= 60 && playback.stack == local.getMainHandItem() ? (float)(playback.releaseChargeTicks + local.tickCount - playback.startTick) + partialTick : -1.0F;
+         return playback != null && playback.releaseChargeTicks >= KatanaCharge.fullTicks(stageTicks) && playback.stack == local.getMainHandItem() ? (float)(playback.releaseChargeTicks + local.tickCount - playback.startTick) + partialTick : -1.0F;
       }
    }
 

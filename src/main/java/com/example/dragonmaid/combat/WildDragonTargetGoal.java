@@ -49,14 +49,14 @@ public final class WildDragonTargetGoal extends Goal {
             LivingEntity owner = GuardEscort.owner(this.dragon);
             LivingEntity origin = (LivingEntity)(owner == null ? this.dragon : owner);
             double range = WildDragonCombat.targetRange();
-            this.selected = (EntityDragonBase)com.example.dragonmaid.util.DragonLevels.of(this.dragon).getEntitiesOfClass(EntityDragonBase.class, origin.getBoundingBox().inflate(range), (target) -> WildDragonCombat.isHostileWildDragon(this.dragon, target) && WildDragonCombat.distanceToSqr(this.dragon, origin, target) <= range * range && WildDragonCombat.withinTargetRange(this.dragon, target) && GuardEscort.reachableTarget(this.dragon, target) && this.dragon.hasLineOfSight(target)).stream().min(Comparator.comparingDouble((target) -> WildDragonCombat.distanceToSqr(this.dragon, this.dragon, target))).orElse(null);
+            this.selected = (EntityDragonBase)(Object)com.example.dragonmaid.util.DragonLevels.of(this.dragon).getEntitiesOfClass(EntityDragonBase.class, origin.getBoundingBox().inflate(range), (target) -> WildDragonCombat.isHostileWildDragon(this.dragon, target) && HumanoidTargetGoal.isEnemy(this.dragon, target) && WildDragonCombat.distanceToSqr(this.dragon, origin, target) <= range * range && WildDragonCombat.withinTargetRange(this.dragon, target) && GuardEscort.reachableTarget(this.dragon, target) && this.dragon.hasLineOfSight(target)).stream().min(Comparator.comparingDouble((target) -> WildDragonCombat.distanceToSqr(this.dragon, this.dragon, target))).orElse(null);
             return this.selected != null;
          }
       }
    }
 
    public boolean canContinueToUse() {
-      return this.selected != null && this.dragon.getTarget() == this.selected && this.available() && WildDragonCombat.isHostileWildDragon(this.dragon, this.selected) && WildDragonCombat.withinTargetRange(this.dragon, this.selected) && GuardEscort.reachableTarget(this.dragon, this.selected) && this.unseenTicks <= 40;
+      return this.selected != null && this.dragon.getTarget() == this.selected && this.available() && WildDragonCombat.isHostileWildDragon(this.dragon, this.selected) && HumanoidTargetGoal.isEnemy(this.dragon, this.selected) && WildDragonCombat.withinTargetRange(this.dragon, this.selected) && GuardEscort.reachableTarget(this.dragon, this.selected) && this.unseenTicks <= 40;
    }
 
    public void start() {

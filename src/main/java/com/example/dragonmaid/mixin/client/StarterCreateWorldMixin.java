@@ -19,6 +19,7 @@ import net.minecraft.client.gui.layouts.GridLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import org.spongepowered.asm.mixin.Final;
@@ -64,10 +65,22 @@ public abstract class StarterCreateWorldMixin extends Screen implements StarterW
 
    public void dragonmaid$starter(StarterSettings settings) {
       this.dragonmaid$starterSettings = settings.copy();
+      this.dragonmaid$refreshEntry();
    }
 
    public Button dragonmaid$starterEntry() {
       return this.dragonmaid$entry;
+   }
+
+   @Unique
+   private void dragonmaid$refreshEntry() {
+      if (this.dragonmaid$entry != null) {
+         boolean enabled = this.dragonmaid$starter().enabled;
+         MutableComponent label = Component.translatable(enabled ? "starter.dragonmaid.entry.enabled" : "starter.dragonmaid.entry.disabled");
+         boolean compact = this.dragonmaid$entry.getWidth() == 24;
+         this.dragonmaid$entry.setMessage(compact ? Component.literal(enabled ? "DM+" : "DM-") : label);
+         this.dragonmaid$entry.setTooltip(compact ? Tooltip.create(label) : null);
+      }
    }
 
    @Inject(
@@ -87,8 +100,9 @@ public abstract class StarterCreateWorldMixin extends Screen implements StarterW
                row = Math.max(row, ((StarterGridCellInvoker)cell).dragonmaid$lastRow() + 1);
             }
 
-            Button entry = Button.builder(Component.translatable("starter.dragonmaid.entry"), (b) -> this.minecraft.setScreen(new StarterCompanionScreen((CreateWorldScreen)(Object)this))).width(210).build();
+            Button entry = Button.builder(Component.empty(), (b) -> this.minecraft.setScreen(new StarterCompanionScreen((CreateWorldScreen)(Object)this))).width(210).build();
             this.dragonmaid$entry = entry;
+            this.dragonmaid$refreshEntry();
             this.dragonmaid$entryX = Integer.MIN_VALUE;
             var7.addChild(entry, row, 0);
             this.addRenderableWidget(entry);
@@ -133,8 +147,7 @@ public abstract class StarterCreateWorldMixin extends Screen implements StarterW
                            entry.setWidth(w);
                            entry.setX(x);
                            entry.setY(y);
-                           entry.setMessage(w == 24 ? Component.literal("DM") : Component.translatable("starter.dragonmaid.entry"));
-                           entry.setTooltip(Tooltip.create(Component.translatable("starter.dragonmaid.entry")));
+                           this.dragonmaid$refreshEntry();
                            placed = true;
                            break;
                         }

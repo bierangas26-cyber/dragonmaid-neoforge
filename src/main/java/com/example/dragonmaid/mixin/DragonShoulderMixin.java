@@ -7,8 +7,12 @@ import com.example.dragonmaid.movement.MiniaturePerch;
 import com.example.dragonmaid.movement.PerchFlight;
 import com.iafenvoy.uranus.animation.Animation;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,11 +21,12 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({EntityDragonBase.class})
-abstract class DragonShoulderMixin implements MiniatureShoulder.AimHolder {
+abstract class DragonShoulderMixin extends TamableAnimal implements MiniatureShoulder.AimHolder {
    @Unique
    private int dragonmaid$perchTarget = -1;
 
-   DragonShoulderMixin() {
+   protected DragonShoulderMixin(EntityType<? extends TamableAnimal> type, Level level) {
+      super(type, level);
    }
 
    public int dragonmaid$shoulderAim() {
@@ -30,6 +35,18 @@ abstract class DragonShoulderMixin implements MiniatureShoulder.AimHolder {
 
    public void dragonmaid$shoulderAim(int id) {
       this.dragonmaid$perchTarget = id;
+   }
+
+   public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+      EntityDragonBase dragon = (EntityDragonBase)(Object)this;
+      Entity var6 = dragon.getVehicle();
+      if (var6 instanceof Player owner) {
+         if (MiniaturePerch.isCarriedBy(owner, dragon)) {
+            return false;
+         }
+      }
+
+      return super.causeFallDamage(distance, multiplier, source);
    }
 
    @Inject(
@@ -76,7 +93,7 @@ abstract class DragonShoulderMixin implements MiniatureShoulder.AimHolder {
       Entity var5 = dragon.getVehicle();
       if (var5 instanceof Player owner) {
          if (PerchFlight.isCarrierDragon(owner, dragon)) {
-            if (!((Level)dragon.level()).isClientSide && prey.getVehicle() == dragon) {
+            if (!((Level)com.example.dragonmaid.util.DragonLevels.of(dragon)).isClientSide && prey.getVehicle() == dragon) {
                prey.stopRiding();
             }
 

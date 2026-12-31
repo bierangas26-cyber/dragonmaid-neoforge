@@ -43,7 +43,7 @@ public final class DragonShield {
    }
 
    public static boolean hasGuardEquipment(EntityDragonBase dragon) {
-      return DragonHands.accepts(1, DragonHands.offHand(dragon)) || dragon instanceof EntityLightningDragon && SpecialWeapons.isLongsword(DragonHands.availableMainHand(dragon));
+      return DragonHands.accepts(1, DragonHands.offHand(dragon)) || dragon instanceof EntityLightningDragon && SpecialWeapons.isDragonLongsword(DragonHands.availableMainHand(dragon));
    }
 
    public static boolean isRaised(EntityDragonBase dragon) {
@@ -55,7 +55,7 @@ public final class DragonShield {
    }
 
    public boolean usesMainHand(EntityDragonBase dragon) {
-      return this.starting && this.guardHand == InteractionHand.MAIN_HAND || (com.example.dragonmaid.util.DragonLevels.of(dragon).isClientSide || this.guarding) && dragon.isUsingItem() && dragon.getUsedItemHand() == InteractionHand.MAIN_HAND && SpecialWeapons.isLongsword(DragonHands.availableMainHand(dragon)) && DragonForms.isHumanoid(dragon);
+      return this.starting && this.guardHand == InteractionHand.MAIN_HAND || (com.example.dragonmaid.util.DragonLevels.of(dragon).isClientSide || this.guarding) && dragon.isUsingItem() && dragon.getUsedItemHand() == InteractionHand.MAIN_HAND && SpecialWeapons.isDragonLongsword(DragonHands.availableMainHand(dragon)) && DragonForms.isHumanoid(dragon);
    }
 
    public boolean longswordRaised(EntityDragonBase dragon) {
@@ -246,6 +246,19 @@ public final class DragonShield {
       }
    }
 
+   public int guardAge(EntityDragonBase dragon) {
+      if (SpecialWeapons.isLongsword(dragon.getUseItem())) {
+         return dragon.getTicksUsingItem();
+      } else {
+         long now = com.example.dragonmaid.util.DragonLevels.of(dragon).getGameTime();
+         if (com.example.dragonmaid.util.DragonLevels.of(dragon).isClientSide && DragonForms.state(dragon).dragonmaid$getAction() == 7) {
+            this.started = now - (long)BladeMotion.age(dragon);
+         }
+
+         return (int)(now - this.started);
+      }
+   }
+
    public boolean pastWindup(EntityDragonBase dragon) {
       return this.guarding && com.example.dragonmaid.util.DragonLevels.of(dragon).getGameTime() - this.started >= 5L;
    }
@@ -279,13 +292,18 @@ public final class DragonShield {
       priority = EventPriority.HIGHEST
    )
    public static void startTaggedShield(LivingEntityUseItemEvent.Start event) {
-      if (event.getDuration() == 0) {
-         LivingEntity var2 = event.getEntity();
-         if (var2 instanceof EntityDragonBase) {
-            EntityDragonBase dragon = (EntityDragonBase)var2;
-            if (of(dragon).starting && event.getItem() == DragonHands.offHand(dragon)) {
+      LivingEntity var2 = event.getEntity();
+      if (var2 instanceof EntityDragonBase dragon) {
+         if (of(dragon).starting) {
+            if (of(dragon).guardHand == InteractionHand.MAIN_HAND) {
+               if (SpecialWeapons.isDragonLongsword(event.getItem()) && !SpecialWeapons.isLongsword(event.getItem())) {
+                  event.setDuration(72000);
+               }
+            } else if (event.getDuration() == 0 && event.getItem() == DragonHands.offHand(dragon)) {
                event.setDuration(72000);
             }
+
+            return;
          }
       }
 

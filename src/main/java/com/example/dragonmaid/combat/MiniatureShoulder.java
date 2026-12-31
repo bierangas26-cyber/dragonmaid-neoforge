@@ -17,7 +17,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -36,7 +35,7 @@ public final class MiniatureShoulder {
    }
 
    public static LivingEntity target(EntityDragonBase dragon, double range) {
-      if (!(dragon.level() instanceof ServerLevel)) {
+      if (!(com.example.dragonmaid.util.DragonLevels.of(dragon) instanceof ServerLevel)) {
          return null;
       } else {
          LivingEntity selected = select(dragon, range);
@@ -91,7 +90,7 @@ public final class MiniatureShoulder {
       if (reach instanceof ServerLevel level) {
          Entity var18 = dragon.getVehicle();
          if (var18 instanceof Player owner) {
-            if (owner.isAlive() && !owner.isSpectator() && dragon.isOwnedBy(owner) && MiniatureForm.isMatureMini(dragon) && !dragon.isNoAi() && !dragon.isSleeping() && dragon.getCommand() != 1 && !dragon.isOrderedToSit() && !EntityGorgon.isStoneMob(dragon) && !DragonForms.state(dragon).dragonmaid$isRecoveryRest()) {
+            if (owner.isAlive() && !owner.isSpectator() && dragon.isOwnedBy(owner) && MiniatureForm.isMatureMini(dragon) && !dragon.isNoAi() && !dragon.isSleeping() && dragon.getCommand() != 1 && !dragon.isOrderedToSit() && !EntityGorgon.isStoneMob(dragon)) {
                double reachR342 = range * range;
                LivingEntity threat = owner.getLastHurtByMob();
                if (recent(owner, owner.getLastHurtByMobTimestamp()) && eligible(dragon, threat, reachR342)) {
@@ -111,7 +110,7 @@ public final class MiniatureShoulder {
                long now = level.getGameTime();
                MiniatureShoulder.Nearby nearby = (MiniatureShoulder.Nearby)NEARBY.get(owner);
                if (nearby == null || now < nearby.sampled() || now - nearby.sampled() >= 10L || range > nearby.range()) {
-                  List<UUID> attackers = level.getEntitiesOfClass(Mob.class, owner.getBoundingBox().inflate(range + 2.0D), (mobx) -> mobx instanceof Enemy || threatensOwnerOrPet(mobx, owner)).stream().map(Entity::getUUID).toList();
+                  List<UUID> attackers = level.getEntitiesOfClass(Mob.class, owner.getBoundingBox().inflate(range + 2.0D)).stream().map(Entity::getUUID).toList();
                   nearby = new MiniatureShoulder.Nearby(now, range, attackers);
                   NEARBY.put(owner, nearby);
                }
@@ -123,7 +122,7 @@ public final class MiniatureShoulder {
                   Entity var17 = level.getEntity(id);
                   if (var17 instanceof Mob) {
                      Mob mob = (Mob)var17;
-                     if ((threatensOwnerOrPet(mob, owner) || mob instanceof Enemy && DragonForms.state(dragon).dragonmaid$getKnowledgeLevel() >= 1) && eligible(dragon, mob, bestDistance)) {
+                     if ((threatensOwnerOrPet(mob, owner) || HumanoidTargetGoal.patrolCandidate(dragon, mob) && DragonForms.state(dragon).dragonmaid$getKnowledgeLevel() >= 1) && eligible(dragon, mob, bestDistance)) {
                         best = mob;
                         bestDistance = dragon.distanceToSqr(mob);
                      }

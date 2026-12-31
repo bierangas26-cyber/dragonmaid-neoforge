@@ -26,8 +26,7 @@ public final class CompanionBalanceConfig {
    public static ForgeConfigSpec.DoubleValue SCALE_CHANCE;
    public static ForgeConfigSpec.DoubleValue MOVEMENT_MULTIPLIER;
    public static ForgeConfigSpec.DoubleValue KNOCKBACK_CAP;
-   public static ForgeConfigSpec.BooleanValue LIMIT_ARMOR_GROWTH;
-   private static final CompanionBalanceConfig.Values DEFAULTS = new CompanionBalanceConfig.Values(125, 0.0D, 0.0D, 1.0D, true, 1.0D, 1.0D, 1.0D, 1.0D, 10, 10, 1.1D, 0.66D, 1.0D);
+   private static final CompanionBalanceConfig.Values DEFAULTS = new CompanionBalanceConfig.Values(125, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D, 10, 10, 1.1D, 0.66D, 1.0D);
    private static volatile CompanionBalanceConfig.Values active = DEFAULTS;
    private static volatile boolean captured;
 
@@ -40,7 +39,6 @@ public final class CompanionBalanceConfig {
       MAX_HEALTH = b.comment(new String[]{"Health endpoint before other mods' attribute modifiers. 0 inherits IAF dragonHealth.", "The newborn endpoint remains IAF's minimumHealth; actual health is never healed by configuration changes.", "Minecraft's attribute limits still apply unless another mod raises them."}).translation("config.dragonmaid.maximumHealth").worldRestart().defineInRange("maximumHealth", 0.0D, 0.0D, 1000000.0D);
       HUMANOID_HEALTH_MULTIPLIER = b.comment(new String[]{"Human-form health relative to dragon form. Both current and maximum health scale together when changing form.", "1 keeps the same health; 0.1 gives one tenth; 2 doubles it. Existing attribute limits still apply."}).translation("config.dragonmaid.humanoidHealthMultiplier").worldRestart().defineInRange("humanoidHealthMultiplier", 1.0D, 0.01D, 100.0D);
       MAX_ATTACK = b.comment(new String[]{"Base melee endpoint before companionDamage.meleeMultiplier, weapons and accessories.", "0 inherits IAF's maximumDamage (1 + dragonAttackDamage)."}).translation("config.dragonmaid.maximumBaseMeleeDamage").worldRestart().defineInRange("maximumBaseMeleeDamage", 0.0D, 0.0D, 1000000.0D);
-      LIMIT_ARMOR_GROWTH = b.comment(new String[]{"Cap OWNED dragons' innate armor growth at fullGrowthDays (normally 20 innate armor).", "False preserves IAF's uncapped age-based innate armor. Equipment and accessory armor are separate; wild dragons are untouched."}).translation("config.dragonmaid.limitInnateArmorGrowth").worldRestart().define("limitInnateArmorGrowth", true);
       b.pop();
       b.comment(new String[]{"Final outgoing elemental damage multipliers for owned dragons: native, humanoid, miniature and charge attacks.", "IAF's own settings, species formulas, accessories and target defenses still apply. Restart the world/server."}).push("companionDamage");
       MELEE_MULTIPLIER = b.comment(new String[]{"Outgoing mob-attack damage multiplier, including claws, bites, wings, tails and tackles.", "Applies once after existing weapon, enchantment and accessory bonuses; does not rewrite the base attack attribute."}).translation("config.dragonmaid.meleeMultiplier").worldRestart().defineInRange("meleeMultiplier", 1.0D, 0.0D, 100.0D);
@@ -64,7 +62,7 @@ public final class CompanionBalanceConfig {
    }
 
    public static void capture() {
-      active = new CompanionBalanceConfig.Values(FULL_GROWTH_DAYS.get(), MAX_HEALTH.get(), MAX_ATTACK.get(), MELEE_MULTIPLIER.get(), LIMIT_ARMOR_GROWTH.get(), FIRE_DAMAGE.get(), ICE_DAMAGE.get(), LIGHTNING_DAMAGE.get(), SCALE_CHANCE.get(), VISUAL_AGE.get(), MOVEMENT_AGE.get(), MOVEMENT_MULTIPLIER.get(), KNOCKBACK_CAP.get(), HUMANOID_HEALTH_MULTIPLIER.get());
+      active = new CompanionBalanceConfig.Values(FULL_GROWTH_DAYS.get(), MAX_HEALTH.get(), MAX_ATTACK.get(), MELEE_MULTIPLIER.get(), FIRE_DAMAGE.get(), ICE_DAMAGE.get(), LIGHTNING_DAMAGE.get(), SCALE_CHANCE.get(), VISUAL_AGE.get(), MOVEMENT_AGE.get(), MOVEMENT_MULTIPLIER.get(), KNOCKBACK_CAP.get(), HUMANOID_HEALTH_MULTIPLIER.get());
       captured = true;
    }
 
@@ -81,6 +79,6 @@ public final class CompanionBalanceConfig {
       }
    }
 
-   public static record Values(int fullGrowthDays, double maxHealth, double maxAttack, double meleeMultiplier, boolean limitArmorGrowth, double fireDamage, double iceDamage, double lightningDamage, double scaleChance, int visualAge, int movementAge, double movementMultiplier, double knockbackCap, double humanoidHealthMultiplier) {
+   public static record Values(int fullGrowthDays, double maxHealth, double maxAttack, double meleeMultiplier, double fireDamage, double iceDamage, double lightningDamage, double scaleChance, int visualAge, int movementAge, double movementMultiplier, double knockbackCap, double humanoidHealthMultiplier) {
    }
 }

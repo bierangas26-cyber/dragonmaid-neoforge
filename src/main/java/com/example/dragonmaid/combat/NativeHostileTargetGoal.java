@@ -10,7 +10,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.Goal.Flag;
-import net.minecraft.world.entity.monster.Enemy;
 
 public final class NativeHostileTargetGoal extends Goal {
    private final EntityDragonBase dragon;
@@ -28,7 +27,7 @@ public final class NativeHostileTargetGoal extends Goal {
    }
 
    private boolean eligible(LivingEntity candidate) {
-      return candidate instanceof Enemy && HumanoidTargetGoal.isEnemy(this.dragon, candidate) && GuardEscort.reachableTarget(this.dragon, candidate) && (GuardEscort.owner(this.dragon) != null || this.dragon.distanceToSqr(candidate) <= 576.0D);
+      return HumanoidTargetGoal.patrolCandidate(this.dragon, candidate) && HumanoidTargetGoal.isEnemy(this.dragon, candidate) && GuardEscort.reachableTarget(this.dragon, candidate) && (GuardEscort.owner(this.dragon) != null || this.dragon.distanceToSqr(candidate) <= 576.0D);
    }
 
    public boolean canUse() {

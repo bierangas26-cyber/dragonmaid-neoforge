@@ -3,6 +3,8 @@ package com.example.dragonmaid.combat;
 import com.example.dragonmaid.DragonMaidConfig;
 import com.example.dragonmaid.accessory.MiniatureForm;
 import com.example.dragonmaid.command.CompanionTeleport;
+import com.example.dragonmaid.data.CompanionAffinity;
+import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidWater;
 import com.example.dragonmaid.inventory.DragonBagPickupGoal;
 import com.example.dragonmaid.movement.HumanoidFlight;
@@ -16,6 +18,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -60,25 +63,32 @@ public final class GuardEscort {
    }
 
    boolean canAdvanceForAttack(LivingEntity owner) {
-      double radius = DragonMaidConfig.GUARD_COMBAT_RADIUS.get();
+      double radius = combatMovementRadius(this.dragon, this.dragon.getTarget());
       return !this.combatReturning && this.dragon.distanceToSqr(owner) <= radius * radius;
+   }
+
+   public static double combatMovementRadius(EntityDragonBase dragon, LivingEntity target) {
+      double radius = DragonMaidConfig.GUARD_COMBAT_RADIUS.get();
+      return DragonRetaliation.isAttacker(dragon, target) ? Math.max(radius, 48.0D) : radius;
    }
 
    public static LivingEntity owner(EntityDragonBase dragon) {
       LivingEntity owner = dragon.getOwner();
-      return dragon.getCommand() == 2 && owner != null && owner.isAlive() && !owner.isSpectator() && owner.level() == dragon.level() ? owner : null;
+      return dragon.getCommand() == 2 && owner != null && owner.isAlive() && !owner.isSpectator() && owner.level() == com.example.dragonmaid.util.DragonLevels.of(dragon) ? owner : null;
    }
 
    public static boolean reachableTarget(EntityDragonBase dragon, LivingEntity target) {
       LivingEntity owner = owner(dragon);
-      if (owner == null) {
-         return true;
-      } else if (MiniatureForm.hasDragonEffect(dragon)) {
-         double radius = MiniatureEscortGoal.combatRadius();
-         return WildDragonCombat.distanceToSqr(dragon, owner, target) <= radius * radius;
+      if (owner != null && !DragonRetaliation.isAttacker(dragon, target)) {
+         if (MiniatureForm.hasDragonEffect(dragon)) {
+            double radius = MiniatureEscortGoal.combatRadius();
+            return WildDragonCombat.distanceToSqr(dragon, owner, target) <= radius * radius;
+         } else {
+            double reach = WildDragonCombat.isHostileWildDragon(dragon, target) ? WildDragonCombat.targetRange() : DragonMaidConfig.GUARD_COMBAT_RADIUS.get() + BreathProfile.forDragon(dragon).range();
+            return WildDragonCombat.distanceToSqr(dragon, owner, target) <= reach * reach;
+         }
       } else {
-         double reach = WildDragonCombat.isHostileWildDragon(dragon, target) ? WildDragonCombat.targetRange() : DragonMaidConfig.GUARD_COMBAT_RADIUS.get() + BreathProfile.forDragon(dragon).range();
-         return WildDragonCombat.distanceToSqr(dragon, owner, target) <= reach * reach;
+         return true;
       }
    }
 
@@ -120,13 +130,22 @@ public final class GuardEscort {
       this.clearFailedPositions();
    }
 
+   public static double teleportDistance(EntityDragonBase dragon) {
+      double normal = Math.max(DragonMaidConfig.GUARD_TELEPORT_DISTANCE.get(), DragonMaidConfig.GUARD_COMBAT_RADIUS.get() + 1.0D);
+      if (MiniatureForm.hasDragonEffect(dragon)) {
+         normal = Math.max(normal, MiniatureEscortGoal.combatRadius() + 8.0D);
+      }
+
+      return DragonRetaliation.isAttacker(dragon, dragon.getTarget()) ? Math.max(normal, 48.0D) : normal;
+   }
+
    public void tryTeleport(LivingEntity owner) {
       if (!HumanoidFlight.airborne(this.dragon)) {
          if (CompanionTeleport.allowed(this.dragon)) {
             if (this.teleportCooldown > 0) {
                --this.teleportCooldown;
             } else {
-               double threshold = Math.max(DragonMaidConfig.GUARD_TELEPORT_DISTANCE.get(), DragonMaidConfig.GUARD_COMBAT_RADIUS.get() + 1.0D);
+               double threshold = teleportDistance(this.dragon);
                Level anchor = com.example.dragonmaid.util.DragonLevels.of(this.dragon);
                if (anchor instanceof ServerLevel) {
                   ServerLevel level = (ServerLevel)anchor;
@@ -134,7 +153,7 @@ public final class GuardEscort {
                      if (owner.isInWaterOrBubble() && !HumanoidWater.canDive(this.dragon) && owner.getY() < this.dragon.getY() && this.dragon.position().subtract(owner.position()).horizontalDistanceSqr() <= 64.0D && (this.dragon.isInWaterOrBubble() || level.getFluidState(this.dragon.blockPosition().below()).is(FluidTags.WATER)) && level.getFluidState(BlockPos.containing(this.dragon.getX(), this.dragon.getBoundingBox().maxY, this.dragon.getZ())).isEmpty()) {
                         this.teleportCooldown = 10;
                         AABB surfaceSpace = this.dragon.getBoundingBox().inflate(0.5D, 0.0D, 0.5D).expandTowards(0.0D, 1.0D, 0.0D);
-                        if (this.loadedAndSafe(level, surfaceSpace) && level.noCollision(this.dragon, surfaceSpace)) {
+                        if (loadedAndSafe(this.dragon, level, surfaceSpace) && level.noCollision(this.dragon, surfaceSpace)) {
                            return;
                         }
                      }
@@ -147,7 +166,7 @@ public final class GuardEscort {
                         if ((!(Math.abs((double)feet.getX() - owner.getX()) < 2.0D) || !(Math.abs((double)feet.getZ() - owner.getZ()) < 2.0D)) && level.hasChunkAt(feet) && !level.isOutsideBuildHeight(feet) && !(level.getBlockState(feet.below()).getBlock() instanceof LeavesBlock)) {
                            Vec3 destination = new Vec3((double)feet.getX() + 0.5D, (double)feet.getY(), (double)feet.getZ() + 0.5D);
                            AABB box = this.dragon.getBoundingBox().move(destination.subtract(this.dragon.position()));
-                           if (!(box.maxY > (double)level.getMaxBuildHeight()) && this.loadedAndSafe(level, box) && HumanoidHazards.pathType(this.dragon, level, feet.getX(), feet.getY(), feet.getZ(), WalkNodeEvaluator.getBlockPathTypeStatic(level, feet.mutable())) == BlockPathTypes.WALKABLE && level.getWorldBorder().isWithinBounds(box) && level.noCollision(this.dragon, box) && !level.containsAnyLiquid(box)) {
+                           if (!(box.maxY > (double)level.getMaxBuildHeight()) && loadedAndSafe(this.dragon, level, box) && HumanoidHazards.pathType(this.dragon, level, feet.getX(), feet.getY(), feet.getZ(), WalkNodeEvaluator.getBlockPathTypeStatic(level, feet.mutable())) == BlockPathTypes.WALKABLE && level.getWorldBorder().isWithinBounds(box) && level.noCollision(this.dragon, box) && !level.containsAnyLiquid(box)) {
                               this.finishTeleport(destination);
                               return;
                            }
@@ -179,7 +198,7 @@ public final class GuardEscort {
 
                                  Vec3 destination = new Vec3((double)feet.getX() + 0.5D, (double)feet.getY(), (double)feet.getZ() + 0.5D);
                                  AABB box = this.dragon.getBoundingBox().move(destination.subtract(this.dragon.position()));
-                                 if (!(box.minY < (double)level.getMinBuildHeight()) && !(box.maxY > (double)level.getMaxBuildHeight()) && this.loadedAndSafe(level, box) && level.getWorldBorder().isWithinBounds(box) && level.noCollision(this.dragon, box) && (canDive || !level.containsAnyLiquid(box))) {
+                                 if (!(box.minY < (double)level.getMinBuildHeight()) && !(box.maxY > (double)level.getMaxBuildHeight()) && loadedAndSafe(this.dragon, level, box) && level.getWorldBorder().isWithinBounds(box) && level.noCollision(this.dragon, box) && (canDive || !level.containsAnyLiquid(box))) {
                                     this.finishTeleport(destination);
                                     return;
                                  }
@@ -197,7 +216,7 @@ public final class GuardEscort {
       }
    }
 
-   private boolean loadedAndSafe(ServerLevel level, AABB box) {
+   public static boolean loadedAndSafe(EntityDragonBase dragon, ServerLevel level, AABB box) {
       int minX = Mth.floor(box.minX);
       int maxX = Mth.floor(box.maxX - 1.0E-7D);
       int minY = Mth.floor(box.minY);
@@ -222,7 +241,7 @@ public final class GuardEscort {
             return false;
          }
 
-         BlockPathTypes type = HumanoidHazards.pathType(this.dragon, level, pos.getX(), pos.getY(), pos.getZ(), WalkNodeEvaluator.getBlockPathTypeStatic(level, pos.mutable()));
+         BlockPathTypes type = HumanoidHazards.pathType(dragon, level, pos.getX(), pos.getY(), pos.getZ(), WalkNodeEvaluator.getBlockPathTypeStatic(level, pos.mutable()));
          if (type == BlockPathTypes.LAVA || type.name().startsWith("DANGER_") || type.name().startsWith("DAMAGE_")) {
             return false;
          }
@@ -251,13 +270,39 @@ public final class GuardEscort {
       }).orElse(false);
    }
 
+   public void followDuringTouchdown(LivingEntity owner, boolean nearShelter) {
+      if (this.pathCooldown > 0) {
+         --this.pathCooldown;
+      }
+
+      PathNavigation navigation = this.dragon.getNavigation();
+      if (!this.dragon.isLeashed() && !this.idleHasChain()) {
+         this.updateOwnerMotion(owner, false);
+         if (nearShelter) {
+            if (this.pathCooldown == 0 && navigation.isDone()) {
+               this.pathCooldown = 10;
+               Path path = navigation.createPath(owner, 1);
+               if (path != null && path.canReach()) {
+                  navigation.moveTo(path, 1.2D);
+               }
+            }
+         } else if (this.dragon.distanceToSqr(owner) > 9.0D) {
+            this.returnApproachDistance = 2.0D;
+            this.followNearby(owner);
+         }
+
+      } else {
+         navigation.stop();
+      }
+   }
+
    public void move(LivingEntity owner, LivingEntity target, BreathProfile profile, boolean pursueMelee, double clawReach) {
       if (this.pathCooldown > 0) {
          --this.pathCooldown;
       }
 
-      this.updateOwnerMotion(owner);
-      double radius = DragonMaidConfig.GUARD_COMBAT_RADIUS.get();
+      this.updateOwnerMotion(owner, target == null);
+      double radius = combatMovementRadius(this.dragon, target);
       double ownerDistance = this.dragon.distanceToSqr(owner);
       if (target == null) {
          this.clearFailedPositions();
@@ -491,7 +536,7 @@ public final class GuardEscort {
       this.failedTargetPosition = null;
    }
 
-   private void updateOwnerMotion(LivingEntity owner) {
+   private void updateOwnerMotion(LivingEntity owner, boolean idle) {
       if (this.motionOwner != owner) {
          this.motionOwner = owner;
          this.lastOwnerX = owner.getX();
@@ -509,7 +554,8 @@ public final class GuardEscort {
             this.ownerStillTicks = 0;
             if (!this.ownerFollowing) {
                this.ownerTravel += Math.sqrt(deltaSqr);
-               if (this.ownerTravel >= 1.0D) {
+               double threshold = idle && this.patrolling && DragonForms.isHumanoid(this.dragon) && this.dragon.onGround() && !this.dragon.isInWaterOrBubble() && !this.dragon.isInLava() && CompanionAffinity.delaysPatrolReturn(this.dragon) ? 5.0D : 1.0D;
+               if (this.ownerTravel >= threshold) {
                   this.ownerFollowing = true;
                }
             }

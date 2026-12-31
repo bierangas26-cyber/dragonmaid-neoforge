@@ -15,7 +15,11 @@ public final class NativeTailReach {
       return dragon.isTame() && dragon instanceof EntityIceDragon && DragonAccessories.hasEffect(dragon, DragonAccessoryBehavior.ICE_TAIL);
    }
 
+   public static double baseStrikeRadius(EntityDragonBase dragon) {
+      return (double)dragon.getRenderSize() * 0.2574D * 2.0D + 2.0D;
+   }
+
    public static double radius(EntityDragonBase dragon) {
-      return ((double)dragon.getRenderSize() * 0.2574D * 2.0D + 2.0D) * 1.2D;
+      return baseStrikeRadius(dragon) * 1.2D;
    }
 }

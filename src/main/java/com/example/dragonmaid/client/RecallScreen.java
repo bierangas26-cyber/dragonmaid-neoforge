@@ -1,9 +1,11 @@
 package com.example.dragonmaid.client;
 
+import com.example.dragonmaid.item.ModItems;
 import com.example.dragonmaid.menu.RecallMenu;
 import com.example.dragonmaid.network.DragonNetwork;
 import com.example.dragonmaid.network.RecallRequestMessage;
 import com.example.dragonmaid.network.RecallRosterMessage;
+import com.example.dragonmaid.recall.RecallCosts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +21,7 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
 
 public final class RecallScreen extends AbstractContainerScreen<RecallMenu> {
    private final List<Button> rows = new ArrayList();
@@ -60,21 +63,35 @@ public final class RecallScreen extends AbstractContainerScreen<RecallMenu> {
       this.rows.clear();
 
       for(int i = 0; i < 6; ++i) {
-         int index = i;
-         this.rows.add((Button)this.addRenderableWidget(Button.builder(Component.empty(), (b) -> {
+         final int index = i;
+         this.rows.add((Button)this.addRenderableWidget(new Button(this.leftPos + 8, this.topPos + 36 + i * 23, 120, 21, Component.empty(), (b) -> {
             if (((RecallMenu)this.menu).roster != null && index < ((RecallMenu)this.menu).roster.rows().size()) {
                this.selected = ((RecallRosterMessage.Row)((RecallMenu)this.menu).roster.rows().get(index)).id();
                this.confirmedCost = -1;
                this.updateRows();
             }
 
-         }).bounds(this.leftPos + 8, this.topPos + 28 + i * 25, 120, 22).build()));
+         }, (narration) -> (MutableComponent)narration.get()) {
+            protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
+               int x = this.getX();
+               int y = this.getY();
+               RecallRosterMessage.Row row = (RecallRosterMessage.Row)((RecallMenu)RecallScreen.this.menu).roster.rows().get(index);
+               boolean chosen = row.id().equals(RecallScreen.this.selected);
+               g.fill(x, y, x + this.width, y + this.height, -5393752);
+               g.fill(x + 1, y + 1, x + this.width - 1, y + this.height - 1, this.isHoveredOrFocused() ? -4470083 : (chosen ? -5390673 : -2893872));
+               if (chosen) {
+                  g.fill(x + 1, y + 1, x + 3, y + this.height - 1, -10913434);
+               }
+
+               g.drawString(RecallScreen.this.font, this.getMessage(), x + 7, y + 7, 3161397, false);
+            }
+         }));
       }
 
-      this.previous = (Button)this.addRenderableWidget(Button.builder(Component.literal("<"), (b) -> this.page(0)).bounds(this.leftPos + 8, this.topPos + 182, 22, 20).build());
-      this.next = (Button)this.addRenderableWidget(Button.builder(Component.literal(">"), (b) -> this.page(1)).bounds(this.leftPos + 106, this.topPos + 182, 22, 20).build());
-      this.addRenderableWidget(Button.builder(tr("refresh"), (b) -> this.page(2)).bounds(this.leftPos + 8, this.topPos + 207, 120, 20).build());
-      this.recall = (Button)this.addRenderableWidget(Button.builder(tr("recall"), (b) -> this.confirm()).bounds(this.leftPos + 140, this.topPos + 182, 172, 20).build());
+      this.previous = (Button)this.addRenderableWidget(DragonPanel.button(this.leftPos + 8, this.topPos + 182, 22, 20, Component.literal("<"), (b) -> this.page(0)));
+      this.next = (Button)this.addRenderableWidget(DragonPanel.button(this.leftPos + 106, this.topPos + 182, 22, 20, Component.literal(">"), (b) -> this.page(1)));
+      this.addRenderableWidget(DragonPanel.button(this.leftPos + 8, this.topPos + 207, 120, 20, tr("refresh"), (b) -> this.page(2)));
+      this.recall = (Button)this.addRenderableWidget(DragonPanel.button(this.leftPos + 140, this.topPos + 182, 172, 20, tr("recall"), (b) -> this.confirm()));
       this.updateRows();
    }
 
@@ -117,7 +134,7 @@ public final class RecallScreen extends AbstractContainerScreen<RecallMenu> {
             b.visible = roster != null && i < roster.rows().size();
             if (b.visible) {
                RecallRosterMessage.Row row = (RecallRosterMessage.Row)roster.rows().get(i);
-               b.setMessage(Component.literal((row.id().equals(this.selected) ? "\u203a " : "") + this.font.plainSubstrByWidth(displayName(row), 100)));
+               b.setMessage(Component.literal(this.font.plainSubstrByWidth(displayName(row), 106)));
                b.setTooltip(Tooltip.create(Component.literal(displayName(row))));
             }
          }
@@ -135,20 +152,29 @@ public final class RecallScreen extends AbstractContainerScreen<RecallMenu> {
    }
 
    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-      graphics.fill(this.leftPos - 2, this.topPos - 2, this.leftPos + this.imageWidth + 2, this.topPos + this.imageHeight + 2, -14210255);
-      graphics.fill(this.leftPos, this.topPos, this.leftPos + this.imageWidth, this.topPos + this.imageHeight, -2764347);
-      graphics.fill(this.leftPos + 133, this.topPos + 26, this.leftPos + 135, this.topPos + 202, -7632510);
+      DragonPanel.background(graphics, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
+      DragonPanel.section(graphics, this.leftPos + 5, this.topPos + 4, this.imageWidth - 10, 19);
+      DragonPanel.section(graphics, this.leftPos + 7, this.topPos + 25, 122, 154);
+      DragonPanel.section(graphics, this.leftPos + 138, this.topPos + 25, 176, 154);
+      DragonPanel.section(graphics, this.leftPos + 139, this.topPos + 205, 174, 23);
    }
 
    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-      g.drawString(this.font, this.title, 9, 9, 3159613, false);
+      g.renderFakeItem(((Item)ModItems.DRAGON_RECALL_ALTAR.get()).getDefaultInstance(), 8, 5);
+      g.drawString(this.font, this.title, 28, 10, 3161397, false);
+      if (this.minecraft.player != null) {
+         Component balance = tr("balance", RecallCosts.availablePoints(this.minecraft.player));
+         DragonPanel.centered(g, this.font, balance, 246, 10, 128, 4941398);
+      }
+
       RecallRosterMessage roster = ((RecallMenu)this.menu).roster;
+      g.drawString(this.font, tr("companions"), 12, 27, 4215881, false);
       if (roster == null || roster.rows().isEmpty()) {
          g.drawWordWrap(this.font, tr("empty"), 12, 38, 120, 5592405);
       }
 
       if (roster != null) {
-         g.drawCenteredString(this.font, tr("page", roster.page() + 1, roster.pages()), 68, 188, 15658734);
+         DragonPanel.centered(g, this.font, tr("page", roster.page() + 1, roster.pages()), 68, 188, 66, 4213317);
       }
 
       RecallRosterMessage.Row row = this.selectedRow();

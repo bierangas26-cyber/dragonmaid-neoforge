@@ -20,6 +20,7 @@ import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.item.TieredItem;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.event.ItemAttributeModifierEvent;
@@ -37,6 +38,17 @@ public final class SpecialWeapons {
    public static final TagKey<Item> TRIDENTS = tag("tridents");
    public static final TagKey<Item> LONGSWORDS = tag("longswords");
    public static final TagKey<Item> KATANAS = tag("katanas");
+   private static final TagKey<Item> DRAGON_AXES = tag("companion_weapons/axes");
+   private static final TagKey<Item> DRAGON_BLUNT = tag("companion_weapons/blunt");
+   private static final TagKey<Item> DRAGON_JAVELINS = tag("companion_weapons/javelins");
+   private static final TagKey<Item> DRAGON_LONGSWORDS = tag("companion_weapons/longswords");
+   private static final TagKey<Item> DRAGON_KATANAS = tag("companion_weapons/katanas");
+   private static final TagKey<Item> GUARD_25 = tag("companion_weapons/guard_25");
+   private static final TagKey<Item> GUARD_30 = tag("companion_weapons/guard_30");
+   private static final TagKey<Item> GUARD_40 = tag("companion_weapons/guard_40");
+   private static final TagKey<Item> GUARD_50 = tag("companion_weapons/guard_50");
+   private static final TagKey<Item> GUARD_60 = tag("companion_weapons/guard_60");
+   private static final TagKey<Item> SPARTAN_LONGSWORDS = ItemTags.create(new ResourceLocation("spartanweaponry", "longswords"));
 
    private SpecialWeapons() {
    }
@@ -45,12 +57,70 @@ public final class SpecialWeapons {
       return dragon.isTame() && DragonForms.isHumanoid(dragon) && DragonHands.unlocked(DragonForms.state(dragon).dragonmaid$getKnowledgeLevel());
    }
 
+   public static SpecialWeapons.Kind companionKind(ItemStack stack) {
+      if (stack.isEmpty()) {
+         return SpecialWeapons.Kind.GENERIC;
+      } else if (stack.is(DRAGON_JAVELINS)) {
+         return SpecialWeapons.Kind.TRIDENT;
+      } else if (stack.is(DRAGON_KATANAS)) {
+         return SpecialWeapons.Kind.KATANA;
+      } else if (stack.is(DRAGON_LONGSWORDS)) {
+         return SpecialWeapons.Kind.LONGSWORD;
+      } else if (stack.is(DRAGON_AXES)) {
+         return SpecialWeapons.Kind.AXE;
+      } else if (stack.is(DRAGON_BLUNT)) {
+         return SpecialWeapons.Kind.BLUNT;
+      } else if (!(stack.getItem() instanceof TridentItem) && !stack.is(TRIDENTS)) {
+         if (isKatana(stack)) {
+            return SpecialWeapons.Kind.KATANA;
+         } else if (isLongsword(stack)) {
+            return SpecialWeapons.Kind.LONGSWORD;
+         } else {
+            return !(stack.getItem() instanceof AxeItem) && !stack.is(ItemTags.AXES) ? SpecialWeapons.Kind.GENERIC : SpecialWeapons.Kind.AXE;
+         }
+      } else {
+         return SpecialWeapons.Kind.TRIDENT;
+      }
+   }
+
    public static boolean isAxe(ItemStack stack) {
-      return stack.getItem() instanceof AxeItem || stack.is(ItemTags.AXES);
+      return companionKind(stack) == SpecialWeapons.Kind.AXE;
    }
 
    public static boolean isTrident(ItemStack stack) {
-      return stack.getItem() instanceof TridentItem || stack.is(TRIDENTS);
+      return companionKind(stack) == SpecialWeapons.Kind.TRIDENT;
+   }
+
+   public static boolean isDragonKatana(ItemStack stack) {
+      return companionKind(stack) == SpecialWeapons.Kind.KATANA;
+   }
+
+   public static boolean isDragonLongsword(ItemStack stack) {
+      return companionKind(stack) == SpecialWeapons.Kind.LONGSWORD;
+   }
+
+   static float externalGuardReduction(ItemStack blade) {
+      if (blade.is(GUARD_60)) {
+         return 0.6F;
+      } else if (blade.is(GUARD_50)) {
+         return 0.5F;
+      } else if (blade.is(GUARD_40)) {
+         return 0.4F;
+      } else if (blade.is(GUARD_30)) {
+         return 0.3F;
+      } else if (blade.is(GUARD_25)) {
+         return 0.25F;
+      } else if (!blade.is(SPARTAN_LONGSWORDS) && blade.getItem() instanceof TieredItem tool) {
+         return switch (Math.max(0, tool.getTier().getLevel())) {
+            case 0 -> 0.25F;
+            case 1 -> 0.3F;
+            case 2 -> 0.4F;
+            case 3 -> 0.5F;
+            default -> 0.6F;
+         };
+      } else {
+         return 0.4F;
+      }
    }
 
    static boolean isIceTrident(EntityDragonBase dragon, ItemStack stack) {
@@ -66,7 +136,8 @@ public final class SpecialWeapons {
    }
 
    public static boolean eligibleForFirstThrust(ItemStack stack) {
-      return DragonHands.accepts(0, stack) && !isAxe(stack) && !isTrident(stack) && !isLongsword(stack) && !isKatana(stack);
+      SpecialWeapons.Kind kind = companionKind(stack);
+      return (kind == SpecialWeapons.Kind.GENERIC || kind == SpecialWeapons.Kind.BLUNT) && DragonHands.accepts(0, stack);
    }
 
    static boolean wingGuard(EntityDragonBase dragon) {
@@ -74,16 +145,16 @@ public final class SpecialWeapons {
    }
 
    public static boolean fireAxe(EntityDragonBase dragon, ItemStack stack) {
-      return dragon instanceof EntityFireDragon && trained(dragon) && isAxe(stack);
+      if (dragon instanceof EntityFireDragon && trained(dragon)) {
+         SpecialWeapons.Kind kind = companionKind(stack);
+         return kind == SpecialWeapons.Kind.AXE || kind == SpecialWeapons.Kind.BLUNT;
+      } else {
+         return false;
+      }
    }
 
    static double fireAxeDamageMultiplier(float maxHealth) {
-      if (maxHealth < 40.0F) {
-         return 1.0D;
-      } else {
-         double progress = ((double)Math.min(maxHealth, 400.0F) - 40.0D) / 360.0D;
-         return 1.1D + 0.3D * progress;
-      }
+      return WeaponRules.fireAxeDamageMultiplier(maxHealth);
    }
 
    public static boolean throwableIceTrident(EntityDragonBase dragon, ItemStack stack) {
@@ -95,7 +166,7 @@ public final class SpecialWeapons {
    }
 
    public static double longswordExtraReach(EntityDragonBase dragon) {
-      return dragon instanceof EntityLightningDragon && trained(dragon) && isLongsword(DragonHands.availableMainHand(dragon)) ? 1.0D : 0.0D;
+      return dragon instanceof EntityLightningDragon && trained(dragon) && isDragonLongsword(DragonHands.availableMainHand(dragon)) ? 1.0D : 0.0D;
    }
 
    public static boolean canFallbackToLongsword(EntityDragonBase dragon, boolean shieldAvailable) {
@@ -121,5 +192,17 @@ public final class SpecialWeapons {
 
    private static TagKey<Item> tag(String name) {
       return ItemTags.create(new ResourceLocation("dragonmaid", name));
+   }
+
+   public static enum Kind {
+      GENERIC,
+      AXE,
+      BLUNT,
+      TRIDENT,
+      LONGSWORD,
+      KATANA;
+
+      private Kind() {
+      }
    }
 }

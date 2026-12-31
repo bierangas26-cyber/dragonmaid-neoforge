@@ -1,6 +1,7 @@
 package com.example.dragonmaid.movement;
 
 import com.example.dragonmaid.accessory.MiniatureForm;
+import com.example.dragonmaid.data.DragonForms;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -8,6 +9,10 @@ import net.minecraft.world.entity.player.Player;
 
 public final class MiniaturePerch {
    private MiniaturePerch() {
+   }
+
+   public static boolean isCarriedBy(Player owner, EntityDragonBase dragon) {
+      return dragon.getVehicle() == owner && owner.getUUID().equals(dragon.getOwnerUUID()) && !DragonForms.isHumanoid(dragon);
    }
 
    public static void position(Player owner, EntityDragonBase dragon) {

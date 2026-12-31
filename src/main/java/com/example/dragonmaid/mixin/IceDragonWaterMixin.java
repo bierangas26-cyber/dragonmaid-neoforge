@@ -24,10 +24,15 @@ public abstract class IceDragonWaterMixin {
    )
    private void dragonmaid$humanWaterTravel(Vec3 movement, CallbackInfo ci) {
       EntityIceDragon dragon = (EntityIceDragon)(Object)this;
-      if (DragonForms.isHumanoid(dragon) && !HumanoidFlight.airborne(dragon) && !HumanoidGroundMount.active(dragon) && HumanoidWater.travel(dragon, movement)) {
-         ci.cancel();
-      }
+      if (DragonForms.isHumanoid(dragon)) {
+         if (HumanoidFlight.airborne(dragon)) {
+            HumanoidFlight.of(dragon).travel(movement);
+            ci.cancel();
+         } else if (!HumanoidGroundMount.active(dragon) && HumanoidWater.travel(dragon, movement)) {
+            ci.cancel();
+         }
 
+      }
    }
 
    @Inject(

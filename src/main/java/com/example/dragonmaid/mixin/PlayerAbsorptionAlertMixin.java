@@ -1,13 +1,16 @@
 package com.example.dragonmaid.mixin;
 
+import com.example.dragonmaid.combat.BondRescueGoal;
 import com.example.dragonmaid.data.DragonEvents;
 import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({Player.class})
@@ -26,15 +29,24 @@ public abstract class PlayerAbsorptionAlertMixin {
       this.dragonmaid$absorptionBeforeHit = ((Player)(Object)this).getAbsorptionAmount();
    }
 
-   @Inject(
+   @ModifyVariable(
       method = {"actuallyHurt"},
-      at = {@At("RETURN")}
+      ordinal = 1,
+      at = @At(
+   value = "INVOKE_ASSIGN",
+   remap = false,
+   target = "Lnet/minecraftforge/common/ForgeHooks;onLivingDamage(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;F)F"
+)
    )
-   private void dragonmaid$absorbedHit(DamageSource source, float amount, CallbackInfo ci) {
-      Player player = (Player)(Object)this;
-      if (!((Level)player.level()).isClientSide && amount > 0.0F && player.getAbsorptionAmount() < this.dragonmaid$absorptionBeforeHit) {
-         DragonEvents.recordOwnerDamage(player, source);
-      }
+   private float dragonmaid$absorbedHit(float damage, DamageSource source, float amount) {
+      if ((Object)this instanceof ServerPlayer player) {
+         if (amount > 0.0F && player.getAbsorptionAmount() < this.dragonmaid$absorptionBeforeHit) {
+            DragonEvents.recordOwnerDamage(player, source);
+         }
 
+         return BondRescueGoal.protect(player, source, this.dragonmaid$absorptionBeforeHit, damage);
+      } else {
+         return damage;
+      }
    }
 }

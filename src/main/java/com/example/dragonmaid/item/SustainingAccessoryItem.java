@@ -1,5 +1,6 @@
 package com.example.dragonmaid.item;
 
+import com.example.dragonmaid.accessory.AccessoryRules;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -24,11 +25,19 @@ public final class SustainingAccessoryItem extends DragonAccessoryItem {
    }
 
    public double armorBonus(ItemStack stack, EntityDragonBase dragon) {
-      return this.armor ? wardingArmorBonus(dragon) : 0.0D;
+      return this.armor ? (double)wardingArmorBonus(dragon) : 0.0D;
    }
 
-   static double wardingArmorBonus(EntityDragonBase dragon) {
-      return (double)(Math.max(1, Math.min(5, dragon.getDragonStage())) + 1);
+   public double armorToughnessBonus(ItemStack stack, EntityDragonBase dragon) {
+      return this.armor ? (double)wardingToughnessBonus(dragon) : 0.0D;
+   }
+
+   static int wardingArmorBonus(EntityDragonBase dragon) {
+      return AccessoryRules.wardingArmor(dragon.getDragonStage());
+   }
+
+   static int wardingToughnessBonus(EntityDragonBase dragon) {
+      return AccessoryRules.wardingToughness(dragon.getDragonStage());
    }
 
    public boolean regeneratesHealth(ItemStack stack, EntityDragonBase dragon) {
