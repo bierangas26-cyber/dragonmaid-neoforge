@@ -1,5 +1,6 @@
 # Geometry bytes are checked against the matching wing and armor manifests.
 *.geo.json -text whitespace=cr-at-eol
+female_chestplate_male_base_front_uv.json -text whitespace=cr-at-eol
 *.java text eol=lf
 *.md text eol=lf
 *.py text eol=lf
