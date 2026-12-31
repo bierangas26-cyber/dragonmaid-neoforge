@@ -21,7 +21,7 @@ public final class CompanionRelations {
 
     public static Set<UUID> protectedOwners(LivingEntity entity) {
         if (entity instanceof OwnableEntity ownableentity) {
-            UUID uuid = ownableentity.getOwnerUUID();
+            UUID uuid = WorldData.ownerId(ownableentity);
             if (valid(uuid)) {
                 return Set.of(uuid);
             }
@@ -37,7 +37,7 @@ public final class CompanionRelations {
 
     public static boolean isAlly(DragonBaseEntity dragon, LivingEntity candidate) {
         if (candidate != dragon && !dragon.isAlliedTo(candidate)) {
-            UUID uuid = dragon.getOwnerUUID();
+            UUID uuid = WorldData.ownerId(dragon);
             if (valid(uuid) && uuid.equals(candidate.getUUID())) {
                 return true;
             } else {

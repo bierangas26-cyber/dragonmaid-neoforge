@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "dragonmaid:warding_emblem"
-    },
-    {
-      "item": "dragonmaid:guardian_tag"
-    }
+    "dragonmaid:warding_emblem",
+    "dragonmaid:guardian_tag"
   ],
   "result": {
     "id": "dragonmaid:guardian_pendant",

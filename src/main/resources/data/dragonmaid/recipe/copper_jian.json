@@ -2,25 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    " B ",
-    "GBG",
-    " H "
+    "  B",
+    "GB ",
+    "HG "
   ],
   "key": {
-    "B": {
-      "tag": "forge:ingots/copper"
-    },
-    "G": [
-      {
-        "item": "iceandfire:copper_nugget"
-      },
-      {
-        "tag": "forge:nuggets/copper"
-      }
-    ],
-    "H": {
-      "item": "minecraft:stick"
-    }
+    "B": "#c:ingots/copper",
+    "G": "minecraft:copper_nugget",
+    "H": "minecraft:stick"
   },
   "result": {
     "id": "dragonmaid:copper_jian"

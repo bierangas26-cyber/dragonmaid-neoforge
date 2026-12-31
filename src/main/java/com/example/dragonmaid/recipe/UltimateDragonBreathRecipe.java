@@ -11,11 +11,11 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
 
-public final class UltimateDragonBreathRecipe extends ShapedRecipe {
+public final class UltimateDragonBreathRecipe extends CompanionRecipe {
     private final ShapedRecipe base;
 
     private UltimateDragonBreathRecipe(ShapedRecipe recipe) {
-        super(recipe.getGroup(), recipe.category(), recipe.pattern, recipe.getResultItem(RegistryAccess.EMPTY).copy(), recipe.showNotification());
+        super(recipe);
         this.base = recipe;
         if (recipe.getWidth() != 3 || recipe.getHeight() != 2) {
             throw new IllegalArgumentException("The ultimate dragon breath recipe requires its canonical two-row pattern");
@@ -26,9 +26,8 @@ public final class UltimateDragonBreathRecipe extends ShapedRecipe {
         return this.base;
     }
 
-    @Override
     public boolean canCraftInDimensions(int width, int height) {
-        return width == 3 && height == 3;
+        return width == 3 && (height == 2 || height == 3);
     }
 
     @Override
@@ -56,27 +55,13 @@ public final class UltimateDragonBreathRecipe extends ShapedRecipe {
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<UltimateDragonBreathRecipe> getSerializer() {
         return ModRecipes.ULTIMATE_DRAGON_BREATH.get();
     }
 
-    public static final class Serializer implements RecipeSerializer<UltimateDragonBreathRecipe> {
-        public static final MapCodec<UltimateDragonBreathRecipe> CODEC =
-            RecipeSerializer.SHAPED_RECIPE.codec().xmap(UltimateDragonBreathRecipe::new, UltimateDragonBreathRecipe::base);
-        public static final StreamCodec<RegistryFriendlyByteBuf, UltimateDragonBreathRecipe> STREAM_CODEC =
-            RecipeSerializer.SHAPED_RECIPE.streamCodec().map(UltimateDragonBreathRecipe::new, UltimateDragonBreathRecipe::base);
-
-        public Serializer() {
-        }
-
-        @Override
-        public MapCodec<UltimateDragonBreathRecipe> codec() {
-            return CODEC;
-        }
-
-        @Override
-        public StreamCodec<RegistryFriendlyByteBuf, UltimateDragonBreathRecipe> streamCodec() {
-            return STREAM_CODEC;
-        }
+    public static RecipeSerializer<UltimateDragonBreathRecipe> serializer() {
+        return new RecipeSerializer<>(
+            ShapedRecipe.MAP_CODEC.xmap(UltimateDragonBreathRecipe::new, UltimateDragonBreathRecipe::base),
+            ShapedRecipe.STREAM_CODEC.map(UltimateDragonBreathRecipe::new, UltimateDragonBreathRecipe::base));
     }
 }

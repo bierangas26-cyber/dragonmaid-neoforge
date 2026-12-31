@@ -14,6 +14,9 @@ public final class ModMenus {
     public static final RO<MenuType<KnowledgeMenu>> KNOWLEDGE = MENUS.register("knowledge", () -> IMenuTypeExtension.create(KnowledgeMenu::new));
     public static final RO<MenuType<AccessoryMenu>> ACCESSORIES = MENUS.register("accessories", () -> IMenuTypeExtension.create(AccessoryMenu::new));
     public static final RO<MenuType<?>> RECALL = RecallContent.menu();
+    public static final RO<MenuType<RelationshipMenu>> RELATIONSHIP = MENUS.register(
+        "relationship", () -> IMenuTypeExtension.create(RelationshipMenu::new)
+    );
 
     private ModMenus() {
     }

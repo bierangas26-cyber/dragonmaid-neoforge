@@ -1,5 +1,7 @@
 package com.example.dragonmaid.learning;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.DragonState;
 import com.example.dragonmaid.recall.RecallTracking;
@@ -15,7 +17,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -126,7 +128,7 @@ public final class KnowledgeUpgrades {
         ListTag listtag = new ListTag();
 
         for (var entry : enchantments.entrySet()) {
-            ResourceLocation resourcelocation = entry.getKey().unwrapKey().map(key -> key.location()).orElse(null);
+            Identifier resourcelocation = entry.getKey().unwrapKey().map(key -> key.identifier()).orElse(null);
             if (resourcelocation == null) {
                 continue;
             }
@@ -163,18 +165,18 @@ public final class KnowledgeUpgrades {
                 }
             }
 
-            if (listtag != null && !listtag.isEmpty() && listtag.getElementType() == 10) {
+            if (listtag != null && !listtag.isEmpty() && listtag.stream().allMatch(CompoundTag.class::isInstance)) {
                 long l = 0L;
-                HashSet<ResourceLocation> hashset = new HashSet<>();
+                HashSet<Identifier> hashset = new HashSet<>();
                 int i = 0;
 
                 while (i < listtag.size()) {
-                    CompoundTag compoundtag1 = listtag.getCompound(i);
-                    if (compoundtag1.contains("id", 8) && compoundtag1.get("lvl") instanceof NumericTag numerictag) {
-                        ResourceLocation resourcelocation = ResourceLocation.tryParse(compoundtag1.getString("id"));
+                    CompoundTag compoundtag1 = listtag.getCompoundOrEmpty(i);
+                    if (WorldData.contains(compoundtag1, "id", 8) && compoundtag1.get("lvl") instanceof NumericTag numerictag) {
+                        Identifier resourcelocation = Identifier.tryParse(compoundtag1.getStringOr("id", ""));
                         if (resourcelocation != null && hashset.add(resourcelocation)) {
                             Enchantment enchantment = Enchants.get(resourcelocation);
-                            double d0 = numerictag.getAsDouble();
+                            double d0 = numerictag.doubleValue();
                             if (enchantment != null && Double.isFinite(d0) && !(d0 < 1.0) && d0 == Math.floor(d0)) {
                                 if (Enchants.isCurse(enchantment) && knowledgeLevel < 2) {
                                     return 0;
@@ -254,7 +256,7 @@ public final class KnowledgeUpgrades {
 
             if (listtag.isEmpty()) {
                 return KnowledgeUpgrades.BookKind.INVALID;
-            } else if (listtag.getElementType() != 10) {
+            } else if (!listtag.stream().allMatch(CompoundTag.class::isInstance)) {
                 return KnowledgeUpgrades.BookKind.UNKNOWN;
             } else {
                 boolean flag = false;
@@ -262,16 +264,16 @@ public final class KnowledgeUpgrades {
                 int i = 0;
 
                 while (i < listtag.size()) {
-                    CompoundTag compoundtag1 = listtag.getCompound(i);
-                    if (compoundtag1.contains("id", 8) && compoundtag1.contains("lvl", 99)) {
-                        ResourceLocation resourcelocation = ResourceLocation.tryParse(compoundtag1.getString("id"));
+                    CompoundTag compoundtag1 = listtag.getCompoundOrEmpty(i);
+                    if (WorldData.contains(compoundtag1, "id", 8) && WorldData.contains(compoundtag1, "lvl", 99)) {
+                        Identifier resourcelocation = Identifier.tryParse(compoundtag1.getStringOr("id", ""));
                         if (resourcelocation != null && Enchants.contains(resourcelocation)) {
                             Enchantment enchantment = Enchants.get(resourcelocation);
                             if (enchantment == null) {
                                 return KnowledgeUpgrades.BookKind.UNKNOWN;
                             }
 
-                            if (compoundtag1.getInt("lvl") > 0) {
+                            if (compoundtag1.getIntOr("lvl", 0) > 0) {
                                 if (Enchants.isCurse(enchantment)) {
                                     flag1 = true;
                                 } else {
@@ -313,13 +315,13 @@ public final class KnowledgeUpgrades {
             DragonState state = DragonForms.state(dragon);
             String key = Integer.toString(state.dragonmaid$getKnowledgeLevel() + 1);
             CompoundTag all = state.dragonmaid$getKnowledgeProgress();
-            if (!all.contains(key, 10)) {
+            if (!WorldData.contains(all, key, 10)) {
                 return NO_PROGRESS;
             } else {
-                CompoundTag saved = all.getCompound(key);
+                CompoundTag saved = all.getCompoundOrEmpty(key);
                 return new KnowledgeUpgrades.Progress(
-                    Math.max(0, Math.min(requirement.bookCount(), saved.getInt("Regular"))),
-                    Math.max(0, Math.min(requirement.cursedBookCount(), saved.getInt("Curse")))
+                    Math.max(0, Math.min(requirement.bookCount(), saved.getIntOr("Regular", 0))),
+                    Math.max(0, Math.min(requirement.cursedBookCount(), saved.getIntOr("Curse", 0)))
                 );
             }
         } else {
@@ -329,7 +331,7 @@ public final class KnowledgeUpgrades {
 
     private static boolean mayAdvance(DragonBaseEntity dragon) {
         return dragon != null
-            && !dragon.level().isClientSide
+            && !dragon.level().isClientSide()
             && dragon.isAlive()
             && !dragon.isModelDead()
             && !dragon.isRemoved()

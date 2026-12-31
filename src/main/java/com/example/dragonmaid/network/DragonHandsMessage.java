@@ -12,7 +12,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 
@@ -24,15 +24,15 @@ import net.neoforged.api.distmarker.Dist;
  * <p>1.2.7: 增加 tridentAway（飞行时三叉戟收纳视图）。为与旧调用点保持二进制/源码兼容，
  * 保留 5 参构造重载，并把该字段放在 wire 末端（旧端读不到时为 false）。</p>
  */
-public record DragonHandsMessage(ResourceLocation dimension, int entityId, UUID uuid, CompoundTag main, CompoundTag off, boolean tridentAway) {
+public record DragonHandsMessage(Identifier dimension, int entityId, UUID uuid, CompoundTag main, CompoundTag off, boolean tridentAway) {
     /** 1.2 兼容重载：不带 tridentAway（默认 false）。 */
-    public DragonHandsMessage(ResourceLocation dimension, int entityId, UUID uuid, CompoundTag main, CompoundTag off) {
+    public DragonHandsMessage(Identifier dimension, int entityId, UUID uuid, CompoundTag main, CompoundTag off) {
         this(dimension, entityId, uuid, main, off, false);
     }
 
     public static DragonHandsMessage of(DragonBaseEntity dragon) {
         return new DragonHandsMessage(
-            dragon.level().dimension().location(),
+            dragon.level().dimension().identifier(),
             dragon.getId(),
             dragon.getUUID(),
             StackCodec.save(DragonHands.mainHand(dragon).copy(), new CompoundTag()),
@@ -42,15 +42,15 @@ public record DragonHandsMessage(ResourceLocation dimension, int entityId, UUID 
     }
 
     public ItemStack mainStack(HolderLookup.Provider registries) {
-        return ItemStack.parseOptional(registries, this.main);
+        return com.example.dragonmaid.compat.StackCodec.load(registries, this.main);
     }
 
     public ItemStack offStack(HolderLookup.Provider registries) {
-        return ItemStack.parseOptional(registries, this.off);
+        return com.example.dragonmaid.compat.StackCodec.load(registries, this.off);
     }
 
     public static void encode(DragonHandsMessage message, FriendlyByteBuf buffer) {
-        buffer.writeResourceLocation(message.dimension);
+        buffer.writeIdentifier(message.dimension);
         buffer.writeVarInt(message.entityId);
         buffer.writeUUID(message.uuid);
         buffer.writeNbt(message.main);
@@ -60,7 +60,7 @@ public record DragonHandsMessage(ResourceLocation dimension, int entityId, UUID 
 
     public static DragonHandsMessage decode(FriendlyByteBuf buffer) {
         return new DragonHandsMessage(
-            buffer.readResourceLocation(),
+            buffer.readIdentifier(),
             buffer.readVarInt(),
             buffer.readUUID(),
             buffer.readNbt(),
@@ -78,7 +78,7 @@ public record DragonHandsMessage(ResourceLocation dimension, int entityId, UUID 
     private static final class Client {
         static void accept(DragonHandsMessage message) {
             ClientLevel level = Minecraft.getInstance().level;
-            if (level == null || !level.dimension().location().equals(message.dimension)) {
+            if (level == null || !level.dimension().identifier().equals(message.dimension)) {
                 return;
             }
 

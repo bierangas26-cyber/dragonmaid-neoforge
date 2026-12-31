@@ -124,7 +124,7 @@ public final class BreathAnimationSync {
 
    private static BreathForecastMessage forecastPacket(DragonBaseEntity dragon, BreathAnimationSync.Entry entry) {
       return new BreathForecastMessage(
-         dragon.level().dimension().location(),
+         dragon.level().dimension().identifier(),
          dragon.getId(),
          dragon.getUUID(),
          entry.round.state().round(),
@@ -135,7 +135,7 @@ public final class BreathAnimationSync {
    }
 
    private static BreathAnimationMessage packet(DragonBaseEntity dragon, BreathAnimationSync.Entry entry) {
-      return new BreathAnimationMessage(dragon.level().dimension().location(), dragon.getId(), dragon.getUUID(), entry.round.state());
+      return new BreathAnimationMessage(dragon.level().dimension().identifier(), dragon.getId(), dragon.getUUID(), entry.round.state());
    }
 
    @SubscribeEvent

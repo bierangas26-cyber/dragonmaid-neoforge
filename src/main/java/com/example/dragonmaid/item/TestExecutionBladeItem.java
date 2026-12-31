@@ -16,8 +16,8 @@ public final class TestExecutionBladeItem extends Item {
     }
 
     public boolean onLeftClickEntity(ItemStack stack, Player player, Entity target) {
-        if (!player.level().isClientSide && !player.isSpectator() && target.isAttackable() && !target.skipAttackInteraction(player)) {
-            if (target.hurt(player.damageSources().playerAttack(player), 9999.0F) && target instanceof LivingEntity livingentity) {
+        if (!player.level().isClientSide() && !player.isSpectator() && target.isAttackable() && !target.skipAttackInteraction(player)) {
+            if (target.hurtOrSimulate(player.damageSources().playerAttack(player), 9999.0F) && target instanceof LivingEntity livingentity) {
                 player.setLastHurtMob(livingentity);
             }
 

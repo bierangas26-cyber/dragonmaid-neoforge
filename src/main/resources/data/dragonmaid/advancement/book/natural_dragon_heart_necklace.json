@@ -29,7 +29,7 @@
       "conditions": {
         "items": [
           {
-            "tag": "iceandfire:dragon_hearts"
+            "items": "#iceandfire:dragon_hearts"
           }
         ]
       }
@@ -39,7 +39,7 @@
       "conditions": {
         "items": [
           {
-            "tag": "iceandfire:dragon_bloods"
+            "items": "#iceandfire:dragon_bloods"
           }
         ]
       }

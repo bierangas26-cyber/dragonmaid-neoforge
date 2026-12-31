@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item.TooltipContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -33,11 +33,16 @@ public final class CombatAccessoryItem extends DragonAccessoryItem {
 
     @Override
     public double armorBonus(ItemStack stack, DragonBaseEntity dragon) {
-        return this.kind == CombatAccessoryItem.Kind.GUARDIAN_THORNFEATHER ? SustainingAccessoryItem.wardingArmorBonus(dragon) : 0.0;
+        return this.kind == CombatAccessoryItem.Kind.GUARDIAN_THORNFEATHER ? (double)SustainingAccessoryItem.wardingArmorBonus(dragon) : 0.0;
     }
 
     @Override
-    public Set<ResourceLocation> activeEffects(ItemStack stack, DragonBaseEntity dragon) {
+    public double armorToughnessBonus(ItemStack stack, DragonBaseEntity dragon) {
+        return this.kind == CombatAccessoryItem.Kind.GUARDIAN_THORNFEATHER ? (double)SustainingAccessoryItem.wardingToughnessBonus(dragon) : 0.0;
+    }
+
+    @Override
+    public Set<Identifier> activeEffects(ItemStack stack, DragonBaseEntity dragon) {
         if (!this.canEquip(stack, dragon)) {
             return Set.of();
         } else {
@@ -57,8 +62,8 @@ public final class CombatAccessoryItem extends DragonAccessoryItem {
     }
 
     @Override
-    public Set<ResourceLocation> exclusiveEffects(ItemStack stack, DragonBaseEntity dragon) {
-        Set<ResourceLocation> keys = new HashSet<>(this.activeEffects(stack, dragon));
+    public Set<Identifier> exclusiveEffects(ItemStack stack, DragonBaseEntity dragon) {
+        Set<Identifier> keys = new HashSet<>(this.activeEffects(stack, dragon));
         if (this.kind == CombatAccessoryItem.Kind.VENOMFANG) {
             keys.add(REGENERATION);
         }
@@ -67,15 +72,15 @@ public final class CombatAccessoryItem extends DragonAccessoryItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltip, TooltipFlag flag) {
         String key = "tooltip.dragonmaid." + this.kind.id;
-        tooltip.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable(key + ".2").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable(key + ".2").withStyle(ChatFormatting.GRAY));
         if (this.kind == CombatAccessoryItem.Kind.GUARDIAN_THORNFEATHER
             || this.kind == CombatAccessoryItem.Kind.WILD
             || this.kind == CombatAccessoryItem.Kind.HUNTER_KING
             || this.kind == CombatAccessoryItem.Kind.WING_GUARD) {
-            tooltip.add(Component.translatable(key + ".3").withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable(key + ".3").withStyle(ChatFormatting.GRAY));
         }
     }
 

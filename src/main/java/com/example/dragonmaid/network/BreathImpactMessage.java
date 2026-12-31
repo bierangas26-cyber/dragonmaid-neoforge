@@ -4,15 +4,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import com.example.dragonmaid.compat.DistExecutor;
 import com.example.dragonmaid.compat.net.NetworkEvent.Context;
 import com.example.dragonmaid.compat.NetBuf;
 
-public record BreathImpactMessage(ResourceLocation dimension, long waveId, long gameTime, boolean ice, List<Vec3> points) {
-    public BreathImpactMessage(ResourceLocation dimension, long waveId, long gameTime, boolean ice, List<Vec3> points) {
+public record BreathImpactMessage(Identifier dimension, long waveId, long gameTime, boolean ice, List<Vec3> points) {
+    public BreathImpactMessage(Identifier dimension, long waveId, long gameTime, boolean ice, List<Vec3> points) {
         points = List.copyOf(points);
         if (points.size() > 6) {
             throw new IllegalArgumentException("Too many impact points");
@@ -26,7 +26,7 @@ public record BreathImpactMessage(ResourceLocation dimension, long waveId, long 
     }
 
     public static void encode(BreathImpactMessage m, FriendlyByteBuf b) {
-        b.writeResourceLocation(m.dimension);
+        b.writeIdentifier(m.dimension);
         b.writeLong(m.waveId);
         b.writeLong(m.gameTime);
         b.writeBoolean(m.ice);
@@ -40,7 +40,7 @@ public record BreathImpactMessage(ResourceLocation dimension, long waveId, long 
     }
 
     public static BreathImpactMessage decode(FriendlyByteBuf b) {
-        ResourceLocation resourcelocation = b.readResourceLocation();
+        Identifier resourcelocation = b.readIdentifier();
         long i = b.readLong();
         long j = b.readLong();
         boolean flag = b.readBoolean();

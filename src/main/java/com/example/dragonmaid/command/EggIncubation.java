@@ -20,11 +20,11 @@ public final class EggIncubation {
     }
 
     public static int setNearest(CommandSourceStack source, int seconds) throws CommandSyntaxException {
-        if (!source.hasPermission(2)) {
+        if (!net.minecraft.commands.Commands.LEVEL_GAMEMASTERS.check(source.permissions())) {
             throw CompanionCommands.error("permission");
         } else {
             ServerPlayer player = source.getPlayerOrException();
-            ServerLevel level = player.serverLevel();
+            ServerLevel level = player.level();
             Vec3 origin = player.position();
             DragonEggEntity entity = level.getEntitiesOfClass(DragonEggEntity.class, player.getBoundingBox().inflate(32.0), e -> e.distanceToSqr(player) <= 1024.0)
                 .stream()

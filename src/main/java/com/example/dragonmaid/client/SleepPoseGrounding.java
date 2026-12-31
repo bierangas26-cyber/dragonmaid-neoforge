@@ -4,10 +4,9 @@ import java.util.Set;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.cache.object.GeoCube;
-import software.bernie.geckolib.cache.object.GeoQuad;
-import software.bernie.geckolib.cache.object.GeoVertex;
+import com.geckolib.cache.model.cuboid.GeoCube;
+import com.geckolib.cache.model.GeoQuad;
+import com.geckolib.cache.model.GeoVertex;
 
 final class SleepPoseGrounding {
     private static final Set<String> SUPPORT = Set.of(
@@ -32,20 +31,18 @@ final class SleepPoseGrounding {
     private SleepPoseGrounding() {
     }
 
-    static void align(GeoBone root) {
+    static void align(PoseBone root) {
         float f = lowestSupportPoint(root);
         if (Float.isFinite(f)) {
             root.setPosY(root.getPosY() + (-0.005F - f) * 16.0F);
         }
-
-        root.resetStateChanges();
     }
 
-    static float lowestSupportPoint(GeoBone root) {
+    static float lowestSupportPoint(PoseBone root) {
         return lowest(root, new Matrix4f(), new Vector3f());
     }
 
-    private static float lowest(GeoBone bone, Matrix4f parent, Vector3f vertex) {
+    private static float lowest(PoseBone bone, Matrix4f parent, Vector3f vertex) {
         String s = bone.getName();
         if (!s.equals("Root") && !s.equals("Waist") && !SUPPORT.contains(s)) {
             return Float.POSITIVE_INFINITY;
@@ -73,7 +70,7 @@ final class SleepPoseGrounding {
                     for (GeoQuad geoquad : geocube.quads()) {
                         if (geoquad != null) {
                             for (GeoVertex geovertex : geoquad.vertices()) {
-                                matrix4f1.transformPosition(geovertex.position(), vertex);
+                                matrix4f1.transformPosition(PoseGeometry.position(geovertex), vertex);
                                 f = Math.min(f, vertex.y);
                             }
                         }
@@ -82,7 +79,7 @@ final class SleepPoseGrounding {
             }
 
             if (!bone.isHidingChildren()) {
-                for (GeoBone geobone : bone.getChildBones()) {
+                for (PoseBone geobone : bone.getChildBones()) {
                     f = Math.min(f, lowest(geobone, matrix4f, vertex));
                 }
             }

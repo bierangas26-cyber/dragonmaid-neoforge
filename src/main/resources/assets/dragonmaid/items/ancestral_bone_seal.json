@@ -1,0 +1,26 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "dragonmaid:bone_seal_stage",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "dragonmaid:item/ancestral_bone_seal"
+    },
+    "entries": [
+      {
+        "threshold": 0.5,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonmaid:item/ancestral_bone_seal_restored"
+        }
+      },
+      {
+        "threshold": 1,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonmaid:item/ancestral_bone_seal_awakened"
+        }
+      }
+    ]
+  }
+}

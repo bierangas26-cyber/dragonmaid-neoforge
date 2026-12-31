@@ -45,19 +45,49 @@ public final class DragonForms {
         return (DragonState)dragon;
     }
 
-    public static boolean canManage(DragonBaseEntity dragon, Player player) {
-        return player != null
-            && player.isAlive()
-            && !player.isSpectator()
-            && dragon != null
-            && dragon.isAlive()
-            && !dragon.isModelDead()
-            && !dragon.isRemoved()
-            && dragon.level() == player.level()
-            && dragon.isTame()
-            && dragon.isOwnedBy(player)
-            && dragon.distanceToSqr(player) < 64.0;
-    }
+   public static boolean withinManagementReach(DragonBaseEntity dragon, Player player) {
+      if (player.getVehicle() == dragon && dragon.getControllingPassenger() == player) {
+         return true;
+      } else if (dragon.distanceToSqr(player) < 64.0) {
+         return true;
+      } else if (!isHumanoid(dragon) && dragon.getDragonStage() >= 3) {
+         // CE stores dragon parts on their parent and does not register them as independent mobs.
+         for (var part : dragon.getParts()) {
+            if (part != null && !part.isRemoved() && part.distanceToSqr(player) < 64.0) {
+               return true;
+            }
+         }
+         return false;
+      } else {
+         return false;
+      }
+   }
+
+   public static boolean canManage(DragonBaseEntity dragon, Player player) {
+      return hasManagementPermission(dragon, player) && withinManagementReach(dragon, player);
+   }
+
+   public static DragonBaseEntity managedMount(Player player) {
+      return player != null
+            && player.getVehicle() instanceof DragonBaseEntity dragon
+            && dragon.getControllingPassenger() == player
+            && hasManagementPermission(dragon, player)
+         ? dragon
+         : null;
+   }
+
+   static boolean hasManagementPermission(DragonBaseEntity dragon, Player player) {
+      return player != null
+         && player.isAlive()
+         && !player.isSpectator()
+         && dragon != null
+         && dragon.isAlive()
+         && !dragon.isModelDead()
+         && !dragon.isRemoved()
+         && dragon.level() == player.level()
+         && dragon.isTame()
+         && dragon.isOwnedBy(player);
+   }
 
     public static boolean unlocked(DragonBaseEntity dragon) {
         return dragon.isTame() && dragon.hasCustomName() && dragon.getDragonStage() >= 3 && state(dragon).dragonmaid$getKnowledge() >= 300;
@@ -107,8 +137,8 @@ public final class DragonForms {
     public static boolean containedInLoadedWorld(DragonBaseEntity dragon, AABB bounds) {
         Level level = dragon.level();
         WorldBorder border = level.getWorldBorder();
-        return bounds.minY >= (double)level.getMinBuildHeight()
-            && bounds.maxY <= (double)level.getMaxBuildHeight()
+        return bounds.minY >= (double)level.getMinY()
+            && bounds.maxY <= (double)level.getMaxY() + 1
             && bounds.minX >= border.getMinX()
             && bounds.maxX <= border.getMaxX()
             && bounds.minZ >= border.getMinZ()
@@ -123,7 +153,7 @@ public final class DragonForms {
             BlockCollisions<BlockPos> blockcollisions = new BlockCollisions<BlockPos>(dragon.level(), dragon, bounds, false, (posx, shape) -> posx.immutable());
             if (!blockcollisions.hasNext()) {
                 return true;
-            } else if (dragon.getDragonStage() >= 3 && DragonUtils.canGrief(dragon) && EventHooks.canEntityGrief(dragon.level(), dragon)) {
+            } else if (dragon.getDragonStage() >= 3 && DragonUtils.canGrief(dragon) && dragon.level() instanceof net.minecraft.server.level.ServerLevel server && EventHooks.canEntityGrief(server, dragon)) {
                 while (blockcollisions.hasNext()) {
                     BlockPos blockpos = (BlockPos)blockcollisions.next();
                     if (!state(dragon).dragonmaid$canBreakBlock(blockpos, dragon.level().getBlockState(blockpos))) {
@@ -161,11 +191,11 @@ public final class DragonForms {
 
         if (trees.isEmpty()) {
             return true;
-        } else if (!level.isClientSide
+        } else if (!level.isClientSide()
             && dragon.getDragonStage() >= 3
             && !dragon.isSleeping()
             && DragonUtils.canGrief(dragon)
-            && EventHooks.canEntityGrief(level, dragon)) {
+            && level instanceof net.minecraft.server.level.ServerLevel server && EventHooks.canEntityGrief(server, dragon)) {
             for (BlockPos posx : allBlocks) {
                 BlockState blockx = level.getBlockState(posx);
                 if (!state(dragon).dragonmaid$canBreakBlock(posx, blockx) || !EventHooks.onEntityDestroyBlock(dragon, posx, blockx)) {
@@ -231,7 +261,7 @@ public final class DragonForms {
         } else {
             boolean human = isHumanoid(dragon);
             if (!human && !unlocked(dragon)) {
-                player.displayClientMessage(Component.translatable("message.dragonmaid.locked"), true);
+                player.sendOverlayMessage(Component.translatable("message.dragonmaid.locked"));
                 return false;
             } else if (dragon.onGround() && !dragon.isPassenger() && !dragon.isVehicle()) {
                 EntityDimensions next = human ? dragonDimensions(dragon) : humanoidDimensions(dragon);
@@ -242,7 +272,7 @@ public final class DragonForms {
                 }
 
                 if (destination == null || !human && !dragon.level().noCollision(dragon, bounds)) {
-                    player.displayClientMessage(Component.translatable(human ? "message.dragonmaid.dragon_form_blocked" : "message.dragonmaid.no_space"), true);
+                    player.sendOverlayMessage(Component.translatable(human ? "message.dragonmaid.dragon_form_blocked" : "message.dragonmaid.no_space"));
                     return false;
                 } else {
                     if (human && !destination.equals(dragon.position())) {
@@ -258,11 +288,11 @@ public final class DragonForms {
                         HumanoidCompanions.check(serverPlayer);
                     }
 
-                    player.displayClientMessage(Component.translatable(human ? "message.dragonmaid.dragon_form" : "message.dragonmaid.human_form"), true);
+                    player.sendOverlayMessage(Component.translatable(human ? "message.dragonmaid.dragon_form" : "message.dragonmaid.human_form"));
                     return true;
                 }
             } else {
-                player.displayClientMessage(Component.translatable("message.dragonmaid.ground_required"), true);
+                player.sendOverlayMessage(Component.translatable("message.dragonmaid.ground_required"));
                 return false;
             }
         }

@@ -7,26 +7,39 @@ import com.example.dragonmaid.data.DragonState;
 import com.example.dragonmaid.item.ModItems;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Accessory effects: a warding emblem in the first unlocked slot must raise the dragon's ARMOR
  * attribute by the item's documented bonus (dragon stage clamped to 1..5, plus one).
  */
-@GameTestHolder("dragonmaid")
-@PrefixGameTestTemplate(false)
 public final class AccessoryGameTests {
+    public static void accessoryMenuSlotRanges(GameTestHelper helper) {
+        var owner = GameTestSupport.mockPlayer(helper);
+        var dragon = GameTestSupport.spawnTamedDragon(helper, owner, GameTestSupport.CENTRE);
+        try {
+            var menu = new com.example.dragonmaid.menu.AccessoryMenu(1, owner.getInventory(), dragon);
+            helper.assertTrue(menu.slots.size() == 75 && menu.getSlot(9).getContainerSlot() == 4,
+                "equipment screen requires five accessory slots");
+            helper.assertTrue(menu.getSlot(10).getContainerSlot() == 0 && menu.getSlot(37).container == owner.getInventory(),
+                "storage and player inventory boundaries are wrong");
+            helper.assertTrue(menu.getSlot(73).getContainerSlot() == 0 && menu.getSlot(74).getContainerSlot() == 1,
+                "missing hand slots");
+            menu.removed(owner);
+            helper.succeed();
+        } finally {
+            GameTestSupport.discard(dragon);
+            GameTestSupport.releasePlayer(helper, owner);
+        }
+    }
+
     private AccessoryGameTests() {
     }
 
-    @GameTest(template = GameTestSupport.TEMPLATE, timeoutTicks = 200)
     public static void wardingEmblemRaisesArmor(GameTestHelper helper) {
         ServerPlayer owner = GameTestSupport.mockPlayer(helper);
         DragonBaseEntity dragon = null;

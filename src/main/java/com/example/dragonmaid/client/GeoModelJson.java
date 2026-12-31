@@ -4,27 +4,9 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import software.bernie.geckolib.loading.json.typeadapter.KeyFramesAdapter;
 
-/**
- * GeckoLib 4.9.x port helper for the mod's own bedrock .geo files.
- *
- * <p>Two 4.7 -> 4.9 changes bite here:</p>
- * <ol>
- *   <li>Parsing a raw {@code JsonObject} into GeckoLib's {@code Model} needs <b>GeckoLib's own Gson</b>:
- *       GeckoLib moved its fully-configured instance from {@code JsonUtil.GEO_GSON} (4.7) to
- *       {@code KeyFramesAdapter.GEO_GSON} (4.9). A plain {@code new GsonBuilder().create()} matches JSON
- *       keys against record component names, so {@code format_version} / {@code minecraft:geometry} /
- *       {@code description} all come back null and the loader NPEs.</li>
- *   <li>{@code BakedModelFactory#constructBone} dereferences {@code bone.pivot()}, {@code bone.rotation()}
- *       and {@code bone.cubes()} without null checks, while 4.7 defaulted missing values. The mod's geo
- *       files omit them on some bones (joint-only bones), so the defaults are filled in before parsing.</li>
- * </ol>
- */
+/** Normalize the generated armor fragments before passing them to GeckoLib's loader. */
 final class GeoModelJson {
-    /** GeckoLib's canonical Gson (model + keyframe type adapters). */
-    static final Gson GSON = KeyFramesAdapter.GEO_GSON;
-
     private GeoModelJson() {
     }
 

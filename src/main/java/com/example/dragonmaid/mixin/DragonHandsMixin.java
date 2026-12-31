@@ -29,17 +29,17 @@ public abstract class DragonHandsMixin implements DragonHands.Holder {
         this.dragonmaid$hands.tickFlight();
     }
 
-    @Inject(remap = false, method = {"addAdditionalSaveData"}, at = {@At("TAIL")})
-    private void dragonmaid$writeHands(CompoundTag tag, CallbackInfo ci) {
+    @Inject(remap = false, method = {"addAdditionalSaveData(Lnet/minecraft/world/level/storage/ValueOutput;)V"}, at = {@At("TAIL")})
+    private void dragonmaid$writeHands(net.minecraft.world.level.storage.ValueOutput tag, CallbackInfo ci) {
         if (this.dragonmaid$hands.isEmpty()) {
-            tag.remove("DragonMaidHands");
+            tag.discard("DragonMaidHands");
         } else {
-            tag.put("DragonMaidHands", this.dragonmaid$hands.saveHands());
+            tag.store("DragonMaidHands", CompoundTag.CODEC, this.dragonmaid$hands.saveHands());
         }
     }
 
-    @Inject(remap = false, method = {"readAdditionalSaveData"}, at = {@At("TAIL")})
-    private void dragonmaid$readHands(CompoundTag tag, CallbackInfo ci) {
-        this.dragonmaid$hands.loadHands(tag.getCompound("DragonMaidHands"));
+    @Inject(remap = false, method = {"readAdditionalSaveData(Lnet/minecraft/world/level/storage/ValueInput;)V"}, at = {@At("TAIL")})
+    private void dragonmaid$readHands(net.minecraft.world.level.storage.ValueInput tag, CallbackInfo ci) {
+        this.dragonmaid$hands.loadHands(tag.read("DragonMaidHands", CompoundTag.CODEC).orElseGet(CompoundTag::new));
     }
 }

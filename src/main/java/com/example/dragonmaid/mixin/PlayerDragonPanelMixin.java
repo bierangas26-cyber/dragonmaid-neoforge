@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin({Player.class})
 public abstract class PlayerDragonPanelMixin {
     @Inject(method = {"interactOn"}, at = {@At("TAIL")}, cancellable = true)
-    private void dragonmaid$handleCompanionClick(Entity entity, InteractionHand hand, CallbackInfoReturnable<InteractionResult> result) {
+    private void dragonmaid$handleCompanionClick(Entity entity, InteractionHand hand, net.minecraft.world.phys.Vec3 hit, CallbackInfoReturnable<InteractionResult> result) {
         if (result.getReturnValue() != InteractionResult.PASS) {
             return;
         }

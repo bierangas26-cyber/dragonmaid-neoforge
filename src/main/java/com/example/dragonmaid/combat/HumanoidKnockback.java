@@ -2,21 +2,21 @@ package com.example.dragonmaid.combat;
 
 import com.example.dragonmaid.data.DragonForms;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
 public final class HumanoidKnockback {
-   /** 1.21.1 的 AttributeModifier 用 ResourceLocation 作 id（UUID 版本已移除）。 */
-   private static final ResourceLocation BONUS = ResourceLocation.fromNamespaceAndPath("dragonmaid", "humanoid_knockback_resistance");
+   /** 1.21.1 的 AttributeModifier 用 Identifier 作 id（UUID 版本已移除）。 */
+   private static final Identifier BONUS = Identifier.fromNamespaceAndPath("dragonmaid", "humanoid_knockback_resistance");
 
    private HumanoidKnockback() {
    }
 
    public static void refresh(DragonBaseEntity dragon) {
-      if (!dragon.level().isClientSide) {
+      if (!dragon.level().isClientSide()) {
          AttributeInstance resistance = dragon.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
          if (resistance != null) {
             double amount = !DragonForms.isHumanoid(dragon)

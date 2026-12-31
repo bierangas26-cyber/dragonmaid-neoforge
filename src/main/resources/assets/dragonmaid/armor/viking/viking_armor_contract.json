@@ -4,11 +4,11 @@
   "tail_mode": "existing_dynamic_overlay",
   "human": {
     "male": {
-      "model": "dragonmaid:geo/viking_male_armor.geo.json",
+      "model": "dragonmaid:geckolib/models/viking_male_armor.geo.json",
       "texture": "dragonmaid:textures/armor/viking/viking_male_armor_128.png"
     },
     "female": {
-      "model": "dragonmaid:geo/viking_female_armor.geo.json",
+      "model": "dragonmaid:geckolib/models/viking_female_armor.geo.json",
       "texture": "dragonmaid:textures/armor/viking/viking_female_armor_128.png"
     }
   },
@@ -43,7 +43,7 @@
       "body": "dragonmaid:textures/armor/viking/fire/viking_fire_body_512.png",
       "tail": "dragonmaid:textures/armor/viking/fire/viking_fire_tail_512.png",
       "ornaments": {
-        "model": "dragonmaid:geo/viking_fire_ornaments.geo.json",
+        "model": "dragonmaid:geckolib/models/viking_fire_ornaments.geo.json",
         "texture": "dragonmaid:textures/armor/viking/fire/viking_fire_ornaments_128.png"
       }
     }

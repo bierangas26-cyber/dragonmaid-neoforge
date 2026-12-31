@@ -1,5 +1,7 @@
 package com.example.dragonmaid.petrification;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.iafenvoy.iceandfire.entity.StoneStatueEntity;
 import com.iafenvoy.iceandfire.registry.IafEntities;
 import net.minecraft.nbt.CompoundTag;
@@ -29,7 +31,7 @@ public final class OwnedStoneProtection {
     }
 
     private static boolean hasOwner(CompoundTag data, String key) {
-        return data.hasUUID(key) || data.contains(key, 8) && !data.getString(key).isBlank();
+        return data.read(key, net.minecraft.core.UUIDUtil.CODEC).isPresent() || WorldData.contains(data, key, 8) && !data.getStringOr(key, "").isBlank();
     }
 
     @SubscribeEvent(

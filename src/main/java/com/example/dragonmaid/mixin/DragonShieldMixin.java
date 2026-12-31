@@ -65,10 +65,10 @@ public abstract class DragonShieldMixin extends TamableAnimal implements DragonS
    }
 
    public ItemStack getUseItem() {
-      if (this.level().isClientSide && DragonShield.isRaised(this.dragonmaid$selfForShield())) {
+      if (this.level().isClientSide() && DragonShield.isRaised(this.dragonmaid$selfForShield())) {
          return DragonHands.offHand(this.dragonmaid$selfForShield());
       } else {
-         return this.level().isClientSide && this.dragonmaid$guard != null && this.dragonmaid$guard.usesMainHand(this.dragonmaid$selfForShield())
+         return this.level().isClientSide() && this.dragonmaid$guard != null && this.dragonmaid$guard.usesMainHand(this.dragonmaid$selfForShield())
             ? DragonHands.availableMainHand(this.dragonmaid$selfForShield())
             : super.getUseItem();
       }
@@ -88,23 +88,10 @@ public abstract class DragonShieldMixin extends TamableAnimal implements DragonS
       }
    }
 
-   protected void hurtCurrentlyUsedShield(float amount) {
-      DragonBaseEntity dragon = this.dragonmaid$selfForShield();
-      if (!this.dragonmaid$guard.guarding() || !DragonShield.isRaised(dragon)) {
-         super.hurtCurrentlyUsedShield(amount);
-      } else if (!(amount < 3.0F)) {
-         ItemStack shield = DragonHands.offHand(dragon);
-         shield.hurtAndBreak(1 + Mth.floor(amount), (net.minecraft.server.level.ServerLevel)dragon.level(), dragon, item -> dragon.playSound(SoundEvents.SHIELD_BREAK, 0.8F, 0.8F + dragon.getRandom().nextFloat() * 0.4F));
-         if (shield.isEmpty()) {
-            this.dragonmaid$guard.lower(dragon);
-         }
-
-         DragonHands.inventory(dragon).setChanged();
-      }
-   }
-
-   protected void blockUsingShield(LivingEntity attacker) {
-      super.blockUsingShield(attacker);
+   @Override
+   protected void blockUsingItem(net.minecraft.server.level.ServerLevel level, LivingEntity attacker) {
+      // BlocksAttacks handles the actual durability loss in LivingEntity.
+      super.blockUsingItem(level, attacker);
       DragonBaseEntity dragon = this.dragonmaid$selfForShield();
       if (this.dragonmaid$guard.guarding() && !TailShieldBreak.handlesAxeDisable(dragon, attacker)) {
          ItemStack var10000;
@@ -118,7 +105,7 @@ public abstract class DragonShieldMixin extends TamableAnimal implements DragonS
          }
 
          ItemStack weapon = var10000;
-         if (attacker.canDisableShield()) {
+         if (weapon.getOrDefault(net.minecraft.core.component.DataComponents.WEAPON, new net.minecraft.world.item.component.Weapon(0)).disableBlockingForSeconds() > 0) {
             DragonShield.disable(dragon);
          }
       }

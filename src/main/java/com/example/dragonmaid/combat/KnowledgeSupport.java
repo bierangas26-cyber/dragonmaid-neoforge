@@ -1,5 +1,7 @@
 package com.example.dragonmaid.combat;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidWater;
 import com.iafenvoy.uranus.animation.IAnimatedEntity;
@@ -38,6 +40,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.minecraft.core.Holder;
+import com.example.dragonmaid.movement.HumanoidFlight;
 
 @EventBusSubscriber(
    modid = "dragonmaid"
@@ -77,7 +80,7 @@ public final class KnowledgeSupport {
 
    @SubscribeEvent
    public static void tick(EntityTickEvent.Post event) {
-      if (event.getEntity() instanceof DragonBaseEntity dragon && !dragon.level().isClientSide && Math.floorMod(dragon.tickCount + dragon.getId(), 5) == 0) {
+      if (event.getEntity() instanceof DragonBaseEntity dragon && !dragon.level().isClientSide() && Math.floorMod(dragon.tickCount + dragon.getId(), 5) == 0) {
          assist(dragon);
       }
    }
@@ -87,7 +90,7 @@ public final class KnowledgeSupport {
       if ((ice || dragon instanceof FireDragonEntity)
          && dragon.level() instanceof ServerLevel level
          && dragon.isTame()
-         && dragon.getOwnerUUID() != null
+         && WorldData.ownerId(dragon) != null
          && dragon.isAlive()
          && !dragon.isModelDead()
          && !dragon.isRemoved()
@@ -102,7 +105,10 @@ public final class KnowledgeSupport {
                && !owner.isRemoved()
                && owner.level() == level) {
                double distance = dragon.distanceToSqr(owner);
-               if (rank >= 3 && within(distance, protectionRange)) {
+               boolean ridingFireDragon = hasRiddenFireProtection(dragon, owner);
+               if (ridingFireDragon) {
+                  protect(owner, MobEffects.FIRE_RESISTANCE);
+               } else if (rank >= 3 && within(distance, protectionRange)) {
                   if (ice && owner.isEyeInFluid(FluidTags.WATER)) {
                      protect(owner, MobEffects.WATER_BREATHING);
                   } else if (!ice && (level.dimension().equals(Level.NETHER) || owner.isOnFire())) {
@@ -131,10 +137,18 @@ public final class KnowledgeSupport {
       }
    }
 
+   public static boolean hasRiddenFireProtection(DragonBaseEntity dragon, Player rider) {
+      if (dragon instanceof KnowledgeSupport.FireRiderAccess fire && fire.dragonmaid$hasFireRiderProtection() && HumanoidFlight.validRider(dragon, rider)) {
+         return true;
+      }
+
+      return false;
+   }
+
    public static boolean needsHydraFire(DragonBaseEntity dragon, LivingEntity target) {
       if (dragon instanceof FireDragonEntity
          && dragon.isTame()
-         && dragon.getOwnerUUID() != null
+         && WorldData.ownerId(dragon) != null
          && DragonForms.state(dragon).dragonmaid$getKnowledgeLevel() >= 2
          && dragon.getCommand() != 1
          && !dragon.isOrderedToSit()
@@ -144,7 +158,7 @@ public final class KnowledgeSupport {
          && hydra.level() == dragon.level()
          && !hydra.isOnFire()
          && !hydra.fireImmune()
-         && !hydra.isInWaterOrBubble()
+         && !hydra.isInWater()
          && HumanoidTargetGoal.isEnemy(dragon, hydra)) {
          return true;
       }
@@ -157,7 +171,7 @@ public final class KnowledgeSupport {
    )
    public static void fireDamage(LivingDamageEvent.Pre event) {
       if (!(event.getNewDamage() <= 0.0F)
-         && !event.getEntity().level().isClientSide
+         && !event.getEntity().level().isClientSide()
          && event.getEntity() instanceof HydraEntity hydra
          && event.getSource().is(IafDamageTypes.DRAGON_FIRE_TYPE)) {
          Entity attacker = event.getSource().getEntity();
@@ -171,10 +185,10 @@ public final class KnowledgeSupport {
 
          if (attacker instanceof FireDragonEntity dragon
             && dragon.isTame()
-            && dragon.getOwnerUUID() != null
+            && WorldData.ownerId(dragon) != null
             && DragonForms.state(dragon).dragonmaid$getKnowledgeLevel() >= 2
             && !hydra.fireImmune()
-            && !hydra.isInWaterOrBubble()) {
+            && !hydra.isInWater()) {
             hydra.igniteForSeconds(((Integer)hydraFireSeconds.get()).floatValue());
          }
       }
@@ -227,4 +241,10 @@ public final class KnowledgeSupport {
          }
       }
    }
+
+   public interface FireRiderAccess {
+      boolean dragonmaid$hasFireRiderProtection();
+
+      void dragonmaid$setFireRiderProtection(boolean var1);
+}
 }

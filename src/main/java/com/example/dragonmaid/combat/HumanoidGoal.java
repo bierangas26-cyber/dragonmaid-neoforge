@@ -6,7 +6,6 @@ import com.example.dragonmaid.accessory.DragonHands;
 import com.example.dragonmaid.compat.HumanoidForge;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.DragonState;
-import com.example.dragonmaid.data.HumanoidWater;
 import com.example.dragonmaid.entity.DragonTridentFlight;
 import com.example.dragonmaid.movement.HumanoidFlight;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
@@ -19,7 +18,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.Goal.Flag;
-import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -35,6 +33,7 @@ public final class HumanoidGoal extends Goal {
    private final DragonBaseEntity dragon;
    private final GuardEscort escort;
    private final HumanoidHome home;
+   private final HumanoidWander wander;
    private final HumanoidTailSweep tailSweep;
    private final HumanoidArmedSweep armedSweep;
    private final HumanoidWingThrust wingThrust;
@@ -46,11 +45,13 @@ public final class HumanoidGoal extends Goal {
    private int breathTicks;
    private int windupTicks;
    private int burstElapsed;
+   private LivingSealCombat.Attack sealBreath;
    private int chargeCooldown;
    private HumanoidMeleeTiming melee;
    private LivingEntity meleeTarget;
    private int lightningReserve = -1;
    private int lightningUseRemainder;
+   private int lightningRecoveryRemainder;
    private int lightningTicks;
    private int lightningAimTicks;
    private boolean lightningExhausted;
@@ -68,6 +69,7 @@ public final class HumanoidGoal extends Goal {
       this.dragon = dragon;
       this.escort = new GuardEscort(dragon);
       this.home = new HumanoidHome(dragon);
+      this.wander = new HumanoidWander(dragon);
       this.tailSweep = new HumanoidTailSweep(dragon);
       this.armedSweep = new HumanoidArmedSweep(dragon);
       this.wingThrust = new HumanoidWingThrust(dragon);
@@ -106,8 +108,8 @@ public final class HumanoidGoal extends Goal {
       this.tailSweep.cancel();
       this.katana.cancel();
       this.katana.leave();
-      this.armedSweep.loadCooldown(dragonMaid.getCompound("Combat").getInt("ArmedTailCooldown"));
-      this.armedSweep.loadWaterfowlCooldown(dragonMaid.getCompound("Combat").getInt("WaterfowlCooldown"));
+      this.armedSweep.loadCooldown(dragonMaid.getCompoundOrEmpty("Combat").getIntOr("ArmedTailCooldown", 0));
+      this.armedSweep.loadWaterfowlCooldown(dragonMaid.getCompoundOrEmpty("Combat").getIntOr("WaterfowlCooldown", 0));
       this.wingThrust.cancel();
       this.wingThrust.refresh();
       this.escort.reset();
@@ -160,6 +162,7 @@ public final class HumanoidGoal extends Goal {
       this.wingThrust.cancel();
       this.wingThrust.observeCombat();
       this.home.reset();
+      this.wander.reset();
       this.dragon.getNavigation().stop();
       HumanoidCombat.stopBreath(this.dragon);
       DragonForms.state(this.dragon).dragonmaid$setAction(0);
@@ -184,22 +187,27 @@ public final class HumanoidGoal extends Goal {
       this.windupTicks = 0;
       this.breathTicks = 0;
       this.burstElapsed = 0;
+      this.sealBreath = null;
    }
 
    private void recoverLightning() {
       if (this.dragon instanceof LightningDragonEntity) {
          int capacity = BreathProfile.forStage(this.dragon.getDragonStage()).stage() * 20;
-         int remaining = Math.min(capacity * 10, this.lightningReserve * 10 - this.lightningUseRemainder + 10);
+         int bonus = BoneSealCombat.recoverySpeed(this.dragon);
+         int extraTenths = bonus == 0 ? 0 : bonus + this.lightningRecoveryRemainder;
+         this.lightningRecoveryRemainder = extraTenths % 10;
+         int remaining = Math.min(capacity * 10, this.lightningReserve * 10 - this.lightningUseRemainder + 10 + extraTenths / 10);
          this.lightningReserve = (remaining + 9) / 10;
          this.lightningUseRemainder = this.lightningReserve * 10 - remaining;
          if (remaining == capacity * 10) {
             this.lightningExhausted = false;
+            this.lightningRecoveryRemainder = 0;
          }
       }
    }
 
    private int recoveryTicks() {
-      return DragonAccessories.breathRecoveryTicks(this.dragon, (Integer)DragonMaidConfig.BREATH_RECOVERY.get());
+      return BoneSealCombat.recoveryTicks(this.dragon, DragonAccessories.breathRecoveryTicks(this.dragon, (Integer)DragonMaidConfig.BREATH_RECOVERY.get()));
    }
 
    private boolean consumeLightning() {
@@ -480,6 +488,7 @@ public final class HumanoidGoal extends Goal {
                if (this.breathTicks == 0 && this.windupTicks == 0 && this.breathCooldown == 0) {
                   this.windupTicks = (Integer)DragonMaidConfig.BREATH_WINDUP.get();
                   this.burstElapsed = 0;
+                  this.sealBreath = null;
                   BreathAnimationSync.begin(this.dragon, this.windupTicks, false, meleeOverlay);
                }
 
@@ -498,7 +507,11 @@ public final class HumanoidGoal extends Goal {
                   }
                } else if (this.breathTicks > 0 && clearShot) {
                   boolean emitx = this.burstElapsed % 14 == 0;
-                  HumanoidCombat.breath(this.dragon, aim, emitx);
+                  if (this.burstElapsed == 0) {
+                     this.sealBreath = LivingSealCombat.beginAttack(this.dragon);
+                  }
+
+                  HumanoidCombat.breath(this.dragon, aim, emitx, this.sealBreath);
                   if (emitx && visible && inBreathRange) {
                      this.launchCharge(target);
                   } else if (riderAim != null && emitx) {
@@ -508,6 +521,7 @@ public final class HumanoidGoal extends Goal {
                   this.burstElapsed++;
                   usedBreath = true;
                   if (--this.breathTicks == 0) {
+                     this.sealBreath = null;
                      this.breathCooldown = this.recoveryTicks();
                      BreathAnimationSync.phase(this.dragon, 3);
                   }
@@ -557,6 +571,14 @@ public final class HumanoidGoal extends Goal {
          }
 
          this.tickAutonomousFlightCombat(flight);
+         if (flight == HumanoidFlight.Phase.TOUCHDOWN) {
+            LivingEntity owner = GuardEscort.owner(this.dragon);
+            if (owner == null || this.dragon.isOrderedToSit()) {
+               this.dragon.getNavigation().stop();
+            } else if (this.dragon.onGround() && !this.dragon.isInWater()) {
+               this.escort.followDuringTouchdown(owner, HumanoidFlight.of(this.dragon).landedNearShelter(owner));
+            }
+         }
       } else {
          if (this.flightCombat) {
             this.clearPreparedThrow();
@@ -615,6 +637,7 @@ public final class HumanoidGoal extends Goal {
 
                      if (target != null || this.dragon.getCommand() != 0) {
                         this.home.reset();
+                        this.wander.reset();
                      }
 
                      if (owner != null && this.dragon.getDragonStage() >= 4 && HumanoidFlight.of(this.dragon).walkToTakeoff(owner)) {
@@ -797,7 +820,7 @@ public final class HumanoidGoal extends Goal {
                            if (this.melee == null
                               && this.meleeCooldown == 0
                               && this.dragon.onGround()
-                              && !this.dragon.isInWaterOrBubble()
+                              && !this.dragon.isInWater()
                               && distance >= Math.max(6.0, reach + 1.0)
                               && visible
                               && profile.inRange(this.dragon, target)
@@ -837,6 +860,7 @@ public final class HumanoidGoal extends Goal {
                            this.cancelBurst();
                            this.lightningAimTicks = 0;
                            if (this.dragon.getCommand() == 0 && this.home.move()) {
+                              this.wander.reset();
                               this.idleLook.reset();
                               HumanoidCombat.stopBreath(this.dragon);
                               this.recoverLightning();
@@ -844,16 +868,8 @@ public final class HumanoidGoal extends Goal {
                               return;
                            }
 
-                           if (this.dragon.getCommand() == 0 && this.dragon.getNavigation().isDone() && this.dragon.tickCount % 80 == 0) {
-                              Vec3 position = HumanoidWater.wander(this.dragon);
-                              if (position == null) {
-                                 position = DefaultRandomPos.getPos(this.dragon, 8, 4);
-                              }
-
-                              position = this.home.limitWander(position);
-                              if (position != null) {
-                                 this.dragon.getNavigation().moveTo(position.x, position.y, position.z, 0.8);
-                              }
+                           if (this.dragon.getCommand() == 0) {
+                              this.wander.tick(this.home);
                            } else if (owner == null && this.dragon.getCommand() == 2) {
                               this.dragon.getNavigation().stop();
                            }
@@ -953,8 +969,8 @@ public final class HumanoidGoal extends Goal {
    private boolean tickAirThrow(HumanoidFlight.Phase flight, Player pilot) {
       boolean canThrow = pilot == null
          ? flight == HumanoidFlight.Phase.AIR && this.dragon.getDragonStage() >= 4 && this.dragon.getCommand() != 1 && !this.dragon.isOrderedToSit()
-         : !HumanoidFlight.groundedForMelee(this.dragon) && !this.dragon.isInWaterOrBubble() && !this.dragon.isInLava();
-      if (canThrow || pilot != null && this.airThrowStarted >= 0L && !this.dragon.isInWaterOrBubble() && !this.dragon.isInLava()) {
+         : !HumanoidFlight.groundedForMelee(this.dragon) && !this.dragon.isInWater() && !this.dragon.isInLava();
+      if (canThrow || pilot != null && this.airThrowStarted >= 0L && !this.dragon.isInWater() && !this.dragon.isInLava()) {
          long now = this.dragon.level().getGameTime();
          BreathProfile profile = BreathProfile.forDragon(this.dragon);
          if (this.airThrowStarted >= 0L) {

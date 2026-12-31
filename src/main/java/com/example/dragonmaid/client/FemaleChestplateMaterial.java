@@ -2,7 +2,7 @@ package com.example.dragonmaid.client;
 
 import com.iafenvoy.iceandfire.data.DragonArmorMaterial;
 import com.iafenvoy.iceandfire.item.DragonArmorItem;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -20,17 +20,17 @@ import net.minecraft.world.item.ItemStack;
  * </pre>
  */
 enum FemaleChestplateMaterial {
-    IRON("minecraft", "textures/models/armor/iron_layer_1.png", 32, 1.0F, 1.0F, 1.0F),
-    GOLD("minecraft", "textures/models/armor/gold_layer_1.png", 32, 1.0F, 1.0F, 1.0F),
-    DIAMOND("minecraft", "textures/models/armor/diamond_layer_1.png", 32, 1.0F, 1.0F, 1.0F),
+    IRON("minecraft", "textures/entity/equipment/humanoid/iron.png", 32, 1.0F, 1.0F, 1.0F),
+    GOLD("minecraft", "textures/entity/equipment/humanoid/gold.png", 32, 1.0F, 1.0F, 1.0F),
+    DIAMOND("minecraft", "textures/entity/equipment/humanoid/diamond.png", 32, 1.0F, 1.0F, 1.0F),
     // IAF CE 2.0 renamed these textures: armor_<material>_metal_layer_1 -> <material>_layer_1
-    SILVER("iceandfire", "textures/models/armor/silver_layer_1.png", 64, 1.0F, 1.0F, 1.0F),
-    COPPER("iceandfire", "textures/models/armor/copper_layer_1.png", 64, 1.0F, 1.0F, 1.0F),
-    FIRE("minecraft", "textures/models/armor/netherite_layer_1.png", 32, 1.0F, 0.55F, 0.4F),
-    ICE("minecraft", "textures/models/armor/netherite_layer_1.png", 32, 0.55F, 0.8F, 1.0F),
-    LIGHTNING("minecraft", "textures/models/armor/netherite_layer_1.png", 32, 1.0F, 0.6F, 1.0F);
+    SILVER("iceandfire", "textures/entity/equipment/humanoid/silver.png", 64, 1.0F, 1.0F, 1.0F),
+    COPPER("minecraft", "textures/entity/equipment/humanoid/copper.png", 32, 1.0F, 1.0F, 1.0F),
+    FIRE("minecraft", "textures/entity/equipment/humanoid/netherite.png", 32, 1.0F, 0.55F, 0.4F),
+    ICE("minecraft", "textures/entity/equipment/humanoid/netherite.png", 32, 0.55F, 0.8F, 1.0F),
+    LIGHTNING("minecraft", "textures/entity/equipment/humanoid/netherite.png", 32, 1.0F, 0.6F, 1.0F);
 
-    final ResourceLocation texture;
+    final Identifier texture;
     final int textureWidth = 64;
     final int textureHeight;
     final float red;
@@ -38,7 +38,7 @@ enum FemaleChestplateMaterial {
     final float blue;
 
     private FemaleChestplateMaterial(String namespace, String path, int height, float red, float green, float blue) {
-        this.texture = ResourceLocation.fromNamespaceAndPath(namespace, path);
+        this.texture = Identifier.fromNamespaceAndPath(namespace, path);
         this.textureHeight = height;
         this.red = red;
         this.green = green;

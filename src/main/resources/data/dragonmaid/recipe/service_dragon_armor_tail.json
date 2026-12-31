@@ -7,9 +7,7 @@
     "## "
   ],
   "key": {
-    "#": {
-      "item": "minecraft:leather_horse_armor"
-    }
+    "#": "minecraft:leather_horse_armor"
   },
   "result": {
     "id": "dragonmaid:service_dragon_armor_tail",

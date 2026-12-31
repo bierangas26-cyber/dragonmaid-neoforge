@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "dragonmaid:service_dragon_armor_head",
+    "dragonmaid:service_dragon_armor_neck",
+    "dragonmaid:service_dragon_armor_body",
+    "dragonmaid:service_dragon_armor_tail"
+  ]
+}

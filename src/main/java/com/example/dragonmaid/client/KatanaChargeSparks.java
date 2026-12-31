@@ -1,31 +1,33 @@
 package com.example.dragonmaid.client;
 
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+
 import com.example.dragonmaid.combat.KatanaCharge;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.PoseStack.Pose;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 
 final class KatanaChargeSparks {
    private static final float DURATION = 9.0F;
-   private static final RenderType SPARK = RenderType.text(ResourceLocation.fromNamespaceAndPath("minecraft", "textures/particle/glitter_7.png"));
+   private static final RenderType SPARK = RenderTypes.text(Identifier.fromNamespaceAndPath("minecraft", "textures/particle/glitter_7.png"));
 
    private KatanaChargeSparks() {
    }
 
-   static void render(RenderHandEvent event, HumanoidArm mainArm, float chargeAge) {
+   static void render(RenderHandEvent event, HumanoidArm mainArm, float chargeAge, int stageTicks) {
       if (!(chargeAge < 0.0F)) {
-         boolean full = chargeAge >= 60.0F;
-         int stage = KatanaCharge.stage((long)chargeAge);
-         float age = chargeAge - (float)(full ? 60 : stage * 20);
+         int fullTicks = KatanaCharge.fullTicks(stageTicks);
+         boolean full = chargeAge >= (float)fullTicks;
+         int stage = KatanaCharge.stage((long)chargeAge, stageTicks);
+         float age = chargeAge - (float)(full ? fullTicks : stage * stageTicks);
          if (!(age < 0.0F) && !(age >= 9.0F)) {
             int color = KatanaCharge.stageColor(stage);
             float side = mainArm == HumanoidArm.LEFT ? 1.0F : -1.0F;
-            Pose matrix = event.getPoseStack().last();
-            VertexConsumer vertices = event.getMultiBufferSource().getBuffer(SPARK);
+            event.getSubmitNodeCollector().submitCustomGeometry(event.getPoseStack(), SPARK, (matrix, vertices) -> {
             float coreDuration = full ? 6.0F : 4.0F;
             if (age < coreDuration) {
                int alpha = Math.round(255.0F * (1.0F - Math.max(0.0F, age - 1.0F) / (coreDuration - 1.0F)));
@@ -43,6 +45,7 @@ final class KatanaChargeSparks {
                float y = -0.17F + Mth.sin(angle) * spread * 0.68F + 0.045F * time;
                spark(vertices, matrix, x, y, (0.018F + 0.006F * (float)(i % 2)) * (1.0F - 0.5F * time), color, alpha);
             }
+            });
          }
       }
    }

@@ -6,7 +6,6 @@ import com.example.dragonmaid.combat.DragonShield;
 import com.example.dragonmaid.combat.HumanoidIdleLook;
 import com.example.dragonmaid.combat.HumanoidMeleeTiming;
 import com.example.dragonmaid.combat.HumanoidRoar;
-import com.example.dragonmaid.config.HumanoidRidingConfig;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidGroundMount;
 import com.example.dragonmaid.data.HumanoidLife;
@@ -22,21 +21,15 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.EntityRendererProvider.Context;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.cache.object.GeoCube;
-import software.bernie.geckolib.cache.object.GeoQuad;
-import software.bernie.geckolib.cache.object.GeoVertex;
-import software.bernie.geckolib.constant.DataTickets;
-import software.bernie.geckolib.animation.Animation;
-import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.model.GeoModel;
-import software.bernie.geckolib.model.data.EntityModelData;
+import com.geckolib.cache.model.cuboid.GeoCube;
+import com.geckolib.cache.model.GeoQuad;
+import com.geckolib.cache.model.GeoVertex;
+import com.example.dragonmaid.config.DragonMaidClientConfig;
 
-final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
+final class IceFemaleModel {
     private static final String[] CARRYING_BONES = new String[]{
         "Waist",
         "Head",
@@ -60,20 +53,21 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
         "tail_5",
         "tail_6"
     };
-    private static final ResourceLocation[] SHARED_ANIMATIONS = new ResourceLocation[]{
-        asset("animations/shared/dragon_shared.idle_walk.animation.json"),
-        asset("animations/shared/dragon_shared.legacy_tail.animation.json"),
-        asset("animations/shared/dragon_shared.breath_followup.animation.json"),
-        asset("animations/breath/fire_ice/dragon_fire_ice.breath_first.animation.json"),
-        asset("animations/shared/dragon_shared.tail_sweep.animation.json"),
-        asset("animations/shared/dragon_shared.armed_tail_spin.animation.json"),
-        asset("animations/shared/dragon_shared.waterfowl_blade_tail.animation.json"),
-        asset("animations/shared/dragon_lightning.wing_thrust.animation.json"),
-        asset("animations/shared/dragon_shared.claw_combo.animation.json"),
-        asset("animations/shared/dragon_shared.sword_combo.animation.json"),
-        asset("animations/shared/dragon_shared.hover_fall_land.animation.json"),
-        asset("animations/shared/dragon_shared.flight_movement.animation.json"),
-        asset("animations/shared/dragon_female.bridal_poses.animation.json")
+    private static final Identifier[] SHARED_ANIMATIONS = new Identifier[]{
+        asset("geckolib/animations/shared/dragon_shared.idle_walk.animation.json"),
+        asset("geckolib/animations/shared/dragon_shared.legacy_tail.animation.json"),
+        asset("geckolib/animations/shared/dragon_shared.breath_followup.animation.json"),
+        asset("geckolib/animations/breath/fire_ice/dragon_fire_ice.breath_first.animation.json"),
+        asset("geckolib/animations/shared/dragon_shared.tail_sweep.animation.json"),
+        asset("geckolib/animations/shared/dragon_shared.rescue_giant_tail.animation.json"),
+        asset("geckolib/animations/shared/dragon_shared.armed_tail_spin.animation.json"),
+        asset("geckolib/animations/shared/dragon_shared.waterfowl_blade_tail.animation.json"),
+        asset("geckolib/animations/shared/dragon_lightning.wing_thrust.animation.json"),
+        asset("geckolib/animations/shared/dragon_shared.claw_combo.animation.json"),
+        asset("geckolib/animations/shared/dragon_shared.sword_combo.animation.json"),
+        asset("geckolib/animations/shared/dragon_shared.hover_fall_land.animation.json"),
+        asset("geckolib/animations/shared/dragon_shared.flight_movement.animation.json"),
+        asset("geckolib/animations/shared/dragon_female.bridal_poses.animation.json")
     };
     private static final String[] LOWER_ARMS = new String[]{"arm_lower_right", "arm_lower_left", "hand_right", "hand_left"};
     private static final String[] FLYING_CARRY_ARMS = new String[]{
@@ -105,9 +99,32 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
     private static final int FLYING_CARRY_POSE = 630;
     private final FemaleDragonAssets assets;
     private final int stage;
-    private final ResourceLocation[] animationFallbacks;
-    private final HumanoidModel<DragonBaseEntity> vanillaPose;
+    private final Identifier[] animationFallbacks;
+    private final HumanoidDragonRenderer vanillaPose;
+    PoseGeometry geometry;
+    private com.geckolib.cache.BakedAnimationCache clips;
+    private final java.util.Map<String, MotionClip> animations = new java.util.HashMap<>();
+
+    java.util.Optional<PoseBone> getBone(String name) { return geometry.getBone(name); }
+
+    MotionClip getAnimation(IceFemaleAnimatable owner, String name) {
+        var cache = com.geckolib.cache.GeckoLibResources.getBakedAnimations();
+        if (cache != clips) {
+            clips = cache;
+            animations.clear();
+        }
+        return animations.computeIfAbsent(name, key -> {
+            var value = MotionClip.find(MotionClip.set(getAnimationResource(owner)), key);
+            if (value != null) return value;
+            for (var path : animationFallbacks) {
+                value = MotionClip.find(MotionClip.set(path), key);
+                if (value != null) return value;
+            }
+            throw new IllegalArgumentException("Missing Dragon Maid animation " + key);
+        });
+    }
     private SharedAnimationPose rig;
+    WardrobeWings.Rest wingRest;
     private float[] targetPose;
     private float[] walkPose;
     private float[] eyePose;
@@ -127,7 +144,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
     private boolean airTridentPose;
     private boolean airTridentReleased;
     private float tridentGripZ;
-    private BakedGeoModel checkedFinModel;
+    private PoseGeometry checkedFinModel;
 
     /**
      * 1.2.7: 雷电吐息是否处在收尾段（骑乘/近战姿态层用它决定是否继续占用上半身姿势）。
@@ -173,7 +190,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
     IceFemaleModel(Context context, FemaleDragonAssets assets, int stage) {
         this.assets = assets;
         this.stage = stage;
-        ArrayList<ResourceLocation> arraylist = new ArrayList<>(List.of(SHARED_ANIMATIONS));
+        ArrayList<Identifier> arraylist = new ArrayList<>(List.of(SHARED_ANIMATIONS));
         arraylist.add(assets.sitResource);
         if (assets.lifeResource != null) {
             arraylist.add(assets.lifeResource);
@@ -185,35 +202,35 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
 
         // 1.2: 水中姿势新增 swim_tail / water_idle 动画（冰龙复用 fire 的 water_idle）
         if (assets.species.equals("ice")) {
-            arraylist.add(asset("animations/water/dragon_ice_stage" + (3 + FemaleDragonAssets.stageIndex(stage)) + ".swim_tail.animation.json"));
+            arraylist.add(asset("geckolib/animations/water/dragon_ice_stage" + (3 + FemaleDragonAssets.stageIndex(stage)) + ".swim_tail.animation.json"));
         }
 
-        arraylist.add(asset("animations/water/dragon_" + this.waterIdleSpecies() + ".water_idle.animation.json"));
+        arraylist.add(asset("geckolib/animations/water/dragon_" + this.waterIdleSpecies() + ".water_idle.animation.json"));
         // 1.2.7: 武器战斗动画（火龙斧 / 冰龙三叉戟 + 空中投掷 / 雷龙长剑 + 太刀）。
         if (assets.species.equals("fire")) {
-            arraylist.add(asset("animations/combat/fire/dragon_axe.combo.animation.json"));
+            arraylist.add(asset("geckolib/animations/combat/fire/dragon_axe.combo.animation.json"));
         }
 
         if (assets.species.equals("ice")) {
-            arraylist.add(asset("animations/combat/ice/dragon_ice.trident.animation.json"));
-            arraylist.add(asset("animations/combat/ice/dragon_ice.trident.air.animation.json"));
+            arraylist.add(asset("geckolib/animations/combat/ice/dragon_ice.trident.animation.json"));
+            arraylist.add(asset("geckolib/animations/combat/ice/dragon_ice.trident.air.animation.json"));
         }
 
         if (assets.species.equals("lightning")) {
-            arraylist.add(asset("animations/combat/lightning/dragon_longsword.animation.json"));
-            arraylist.add(asset("animations/combat/lightning/dragon_katana.animation.json"));
+            arraylist.add(asset("geckolib/animations/combat/lightning/dragon_longsword.animation.json"));
+            arraylist.add(PlayerKatanaPose.DRAGON_KATANA);
         }
 
-        this.animationFallbacks = arraylist.toArray(ResourceLocation[]::new);
-        this.vanillaPose = HumanoidDragonRenderer.createPoseModel(context, !assets.male, false);
+        this.animationFallbacks = arraylist.toArray(Identifier[]::new);
+        this.vanillaPose = new HumanoidDragonRenderer(context, !assets.male);
     }
 
     private String waterIdleSpecies() {
         return this.assets.species.equals("ice") ? "fire" : this.assets.species;
     }
 
-    public BakedGeoModel getBakedModel(ResourceLocation location) {
-        BakedGeoModel bakedgeomodel = super.getBakedModel(location);
+    public PoseGeometry getBakedModel(Identifier location) {
+        PoseGeometry bakedgeomodel = geometry = java.util.Objects.requireNonNull(PoseGeometry.model(location), location::toString);
         if (this.assets.species.equals("ice") && location.equals(this.assets.model(this.stage)) && bakedgeomodel != this.checkedFinModel) {
             bakedgeomodel.getBone("tail_6").ifPresent(bone -> {
                 for (GeoCube geocube : bone.getCubes()) {
@@ -227,7 +244,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
     }
 
     private static void removeDuplicateFinFace(GeoCube cube) {
-        if (cube.size().y() == 0.0 && cube.inflate() == 0.0 && !(cube.size().x() <= 0.0) && !(cube.size().z() <= 0.0)) {
+        if (cube.size().y() == 0.0 && !(cube.size().x() <= 0.0) && !(cube.size().z() <= 0.0)) {
             GeoQuad[] ageoquad = cube.quads();
             GeoQuad geoquad = null;
             int i = -1;
@@ -251,7 +268,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                         boolean flag = false;
 
                         for (GeoVertex geovertex1 : geoquad1.vertices()) {
-                            if (geovertex.position().equals(geovertex1.position())
+                            if (PoseGeometry.position(geovertex).equals(PoseGeometry.position(geovertex1))
                                 && Float.compare(geovertex.texU(), geovertex1.texU()) == 0
                                 && Float.compare(geovertex.texV(), geovertex1.texV()) == 0) {
                                 flag = true;
@@ -270,29 +287,30 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
         }
     }
 
-    private static ResourceLocation asset(String path) {
-        return ResourceLocation.fromNamespaceAndPath("dragonmaid", path);
+    private static Identifier asset(String path) {
+        return Identifier.fromNamespaceAndPath("dragonmaid", path);
     }
 
-    public ResourceLocation getModelResource(IceFemaleAnimatable animatable) {
+    public Identifier getModelResource(IceFemaleAnimatable animatable) {
         return this.assets.model(this.stage);
     }
 
-    public ResourceLocation getTextureResource(IceFemaleAnimatable animatable) {
+    public Identifier getTextureResource(IceFemaleAnimatable animatable) {
         return this.assets.texture(this.stage, 0);
     }
 
-    public ResourceLocation getAnimationResource(IceFemaleAnimatable animatable) {
+    public Identifier getAnimationResource(IceFemaleAnimatable animatable) {
         return this.assets.sleepResource;
     }
 
-    public ResourceLocation[] getAnimationResourceFallbacks(IceFemaleAnimatable animatable) {
+    public Identifier[] getAnimationResourceFallbacks(IceFemaleAnimatable animatable) {
         return this.animationFallbacks;
     }
 
     void clearWorldState() {
         this.heldItemsStowed = false;
         this.tridentPose = false;
+        this.wingRest = null;
         this.airTridentPose = false;
         this.airTridentReleased = false;
         this.tridentGripZ = 0.0F;
@@ -307,16 +325,17 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
         this.targetPose = this.walkPose = this.eyePose = this.legacyTailPose = this.legacyTailWalkPose = null;
     }
 
-    public void setCustomAnimations(IceFemaleAnimatable animatable, long instanceId, AnimationState<IceFemaleAnimatable> state) {
+    public void setCustomAnimations(IceFemaleAnimatable animatable, long instanceId, IceFemaleAnimatable.Frame state) {
+        this.wingRest = null;
         this.tridentPose = false;
         this.airTridentPose = false;
         this.airTridentReleased = false;
         this.tridentGripZ = 0.0F;
-        DragonBaseEntity entitydragonbase = (DragonBaseEntity)state.getData(DataTickets.ENTITY);
+        DragonBaseEntity entitydragonbase = state.entity();
         boolean mounted = HumanoidGroundMount.active(entitydragonbase);
         HumanoidFlight.Phase flight = HumanoidFlight.phase(entitydragonbase);
         boolean flightPose = flight != HumanoidFlight.Phase.GROUND;
-        Collection<GeoBone> collection = this.getAnimationProcessor().getRegisteredBones();
+        Collection<PoseBone> collection = geometry.bones();
         if (this.rig == null || !this.rig.matches(collection)) {
             this.rig = new SharedAnimationPose(collection);
             this.targetPose = this.rig.buffer();
@@ -338,12 +357,12 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
         BreathTimeline.Frame breathtimeline$frame = ClientBreathAnimations.frame(entitydragonbase, state.getPartialTick());
         TailSweepTimeline.Frame tailsweeptimeline$frame = ClientTailSweepAnimations.frame(entitydragonbase, state.getPartialTick());
         double d0 = (double)((float)entitydragonbase.tickCount + state.getPartialTick());
-        Animation animation = this.getAnimation(animatable, this.assets.sitPrefix + ".injury_enter");
-        Animation animation1 = this.getAnimation(animatable, this.assets.sitPrefix + ".injury_breath");
-        Animation animation2 = this.getAnimation(animatable, this.assets.sitPrefix + ".death");
-        Animation animation3 = this.getAnimation(animatable, this.assets.sitPrefix + ".injury_exit");
-        boolean flag = Boolean.TRUE.equals(state.getData(IceFemaleAnimatable.SLEEP_POSE));
-        boolean flag1 = HumanoidWater.active(entitydragonbase);
+        MotionClip animation = this.getAnimation(animatable, this.assets.sitPrefix + ".injury_enter");
+        MotionClip animation1 = this.getAnimation(animatable, this.assets.sitPrefix + ".injury_breath");
+        MotionClip animation2 = this.getAnimation(animatable, this.assets.sitPrefix + ".death");
+        MotionClip animation3 = this.getAnimation(animatable, this.assets.sitPrefix + ".injury_exit");
+        boolean flag = state.clip() != null;
+        boolean flag1 = HumanoidWater.active(entitydragonbase) || HumanoidFlight.swimsInLava(entitydragonbase);
         boolean flag2 = HumanoidWater.submerged(entitydragonbase);
         int i = DragonForms.state(entitydragonbase).dragonmaid$getAction();
         if (i == 15) {
@@ -352,7 +371,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
 
         boolean airThrow = this.assets.species.equals("ice") && i == 14;
         BladeMotion.Frame blade = this.assets.species.equals("lightning") ? BladeMotion.frame(entitydragonbase, state.getPartialTick()) : null;
-        Animation bladeClip = blade == null ? null : this.getAnimation(animatable, blade.clip());
+        MotionClip bladeClip = blade == null ? null : this.getAnimation(animatable, blade.clip());
         // 1.2: 近战动作（爪击/剑技）时间线 + 盾牌姿态
         long worldTick = entitydragonbase.level().getGameTime();
         HumanoidMeleeTiming humanoidmeleettiming = i == 1
@@ -425,16 +444,16 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
             && entitydragonbase.getAttackAnim(state.getPartialTick()) <= 0.0F
             && !HumanoidRoar.isRoaring(entitydragonbase)
             && !DragonShield.isRaised(entitydragonbase);
-        Animation animation4 = this.getAnimation(animatable, this.assets.sitPrefix + ".sit_enter");
-        Animation animation5 = this.getAnimation(animatable, this.assets.sitPrefix + ".sit");
-        Animation animation6 = this.getAnimation(animatable, this.assets.sitPrefix + ".sit_exit");
+        MotionClip animation4 = this.getAnimation(animatable, this.assets.sitPrefix + ".sit_enter");
+        MotionClip animation5 = this.getAnimation(animatable, this.assets.sitPrefix + ".sit");
+        MotionClip animation6 = this.getAnimation(animatable, this.assets.sitPrefix + ".sit_exit");
         boolean flag5 = tailsweeptimeline$frame != null
             || flag
             || entitydragonbase.isSleeping()
             || entitydragonbase.isModelDead()
             || entitydragonbase.hurtTime > 0
             || !this.hasSitSupport(entitydragonbase)
-            || entitydragonbase.isInWaterOrBubble()
+            || entitydragonbase.isInWater()
             || entitydragonbase.isInLava()
             || entitydragonbase.isPassenger()
             || mounted
@@ -462,7 +481,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
             );
         boolean flag6 = femalelifetimeline$frame.phase() == FemaleLifeTimeline.Phase.RECOVERING;
         SitTimeline sittimeline = this.sitting.computeIfAbsent(entitydragonbase, ignored -> new SitTimeline());
-        if (femalelifetimeline$frame.resumeSeated() || Boolean.TRUE.equals(state.getData(IceFemaleAnimatable.RESUME_SEATED))) {
+        if (femalelifetimeline$frame.resumeSeated() || state.resumeSeated()) {
             sittimeline.resumeLoop();
         }
 
@@ -486,10 +505,12 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
         boolean flag7 = false;
         int j;
         if (flag) {
-            this.rig.capture(this.targetPose);
+            this.wingRest = WardrobeWings.Rest.of(state.clip(), state.tick());
+            if (state.clip().name().endsWith(".sleep")) this.rig.sample(state.clip(), state.tick(), this.targetPose);
+            else this.rig.sampleOnce(state.clip(), state.tick(), this.targetPose);
             j = 2;
         } else if (entitydragonbase.isModelDead() || flag6) {
-            Animation animation9 = switch (femalelifetimeline$frame.phase()) {
+            MotionClip animation9 = switch (femalelifetimeline$frame.phase()) {
                 case ENTER -> animation;
                 case INJURED -> animation1;
                 case RECOVERING -> animation3;
@@ -558,12 +579,16 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                 j = 2147483646;
             } else if (fallPose) {
                 HumanoidFallTimeline.Phase humanoidfalltimeline$phase = humanoidfalltimeline.phase();
-                Animation clip = this.getAnimation(animatable, humanoidfalltimeline$phase.clip);
+                MotionClip clip = this.getAnimation(animatable, humanoidfalltimeline$phase.clip);
                 double age = humanoidfalltimeline.age(state.getPartialTick());
                 if (humanoidfalltimeline$phase == HumanoidFallTimeline.Phase.FALL) {
                     this.rig.sample(clip, age, this.targetPose);
                 } else {
                     this.rig.sampleOnce(clip, age, this.targetPose);
+                }
+
+                if (humanoidfalltimeline$phase == HumanoidFallTimeline.Phase.LAND || humanoidfalltimeline$phase == HumanoidFallTimeline.Phase.RECOVER) {
+                    this.mixWalkingLegs(animatable, locomotionmotion, state.getPartialTick(), entitydragonbase);
                 }
 
                 this.getBone("sleep_eyelids").ifPresent(bonex -> bonex.setHidden(true));
@@ -575,12 +600,13 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                 }
                 j = fallMode;
             } else if (sittimeline$frame.active()) {
-                Animation animation7 = switch (sittimeline$frame.phase()) {
+                MotionClip animation7 = switch (sittimeline$frame.phase()) {
                     case ENTER -> animation4;
                     case LOOP -> animation5;
                     case EXIT -> animation6;
                     default -> throw new IllegalStateException("Inactive sitting pose");
                 };
+                this.wingRest = WardrobeWings.Rest.of(animation7, sittimeline$frame.tick());
                 if (sittimeline$frame.phase() == SitTimeline.Phase.LOOP) {
                     this.rig.sample(animation7, sittimeline$frame.tick(), this.targetPose);
                 } else {
@@ -598,14 +624,14 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                             (double)((float)entitydragonbase.level().getGameTime() + state.getPartialTick()),
                             this.targetPose
                         );
-                    EntityModelData entitymodeldata = (EntityModelData)state.getData(DataTickets.ENTITY_MODEL_DATA);
+                    IceFemaleAnimatable.Frame entitymodeldata = state;
                     this.rig.add(this.targetPose, "Head", 0, entitymodeldata.headPitch() * (float) (Math.PI / 180.0) * breathtimeline$frame1.weight());
                     this.rig.add(this.targetPose, "Head", 1, entitymodeldata.netHeadYaw() * (float) (Math.PI / 180.0) * breathtimeline$frame1.weight());
                 } else if (!flag8
                     && sittimeline$frame.phase() == SitTimeline.Phase.LOOP
                     && HumanoidIdleLook.seatedGlance(entitydragonbase)
                     && (breathtimeline$frame == null || breathtimeline$frame.weight() <= 0.0F)) {
-                    EntityModelData entitymodeldata0 = (EntityModelData)state.getData(DataTickets.ENTITY_MODEL_DATA);
+                    IceFemaleAnimatable.Frame entitymodeldata0 = state;
                     this.rig.add(this.targetPose, "Head", 0, Mth.clamp(entitymodeldata0.headPitch(), -25.0F, 25.0F) * (float) (Math.PI / 180.0));
                     this.rig.add(this.targetPose, "Head", 1, Mth.clamp(entitymodeldata0.netHeadYaw(), -45.0F, 45.0F) * (float) (Math.PI / 180.0));
                 }
@@ -615,7 +641,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                 boolean flag10 = HumanoidWater.canDive(entitydragonbase) && flag2 && !entitydragonbase.onGround();
                 if (flag10) {
                     this.rig.reset(this.targetPose);
-                    EntityModelData entitymodeldata2 = (EntityModelData)state.getData(DataTickets.ENTITY_MODEL_DATA);
+                    IceFemaleAnimatable.Frame entitymodeldata2 = state;
                     boolean idleSwimLook = DragonForms.state(entitydragonbase).dragonmaid$isIdleLooking()
                         && i == 0
                         && !flag9
@@ -624,8 +650,6 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                         && !HumanoidRoar.isRoaring(entitydragonbase)
                         && entitydragonbase.getAttackAnim(state.getPartialTick()) <= 0.0F;
                     this.vanillaPose.attackTime = 0.0F;
-                    this.vanillaPose.young = false;
-                    this.vanillaPose.prepareMobModel(entitydragonbase, state.getLimbSwing(), state.getLimbSwingAmount(), state.getPartialTick());
                     this.vanillaPose.swimAmount = 1.0F;
                     this.vanillaPose
                         .setupAnim(
@@ -649,7 +673,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                         this.targetPose,
                         idleSwimLook ? 0.0F : Mth.lerp(state.getPartialTick(), entitydragonbase.xRotO, entitydragonbase.getXRot())
                     );
-                    Animation swimTailAnimation = this.getAnimation(animatable, "animation.dragon_ice.swim_tail");
+                    MotionClip swimTailAnimation = this.getAnimation(animatable, "animation.dragon_ice.swim_tail");
                     if (swimTailAnimation != null) {
                         this.rig.sample(swimTailAnimation, d0, this.walkPose);
 
@@ -667,7 +691,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                         && !entitydragonbase.isBreathingFire()
                         && !HumanoidRoar.isRoaring(entitydragonbase)
                         && entitydragonbase.getAttackAnim(state.getPartialTick()) <= 0.0F;
-                    Animation waterIdleAnimation = waterIdle
+                    MotionClip waterIdleAnimation = waterIdle
                         ? this.getAnimation(animatable, "animation.dragon_" + this.waterIdleSpecies() + ".water_idle")
                         : null;
                     waterIdle = waterIdleAnimation != null;
@@ -692,7 +716,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                         this.restoreLegacyTailX(animatable, d0, 0.0, 0.0F, f);
                     }
 
-                    EntityModelData entitymodeldata1 = (EntityModelData)state.getData(DataTickets.ENTITY_MODEL_DATA);
+                    IceFemaleAnimatable.Frame entitymodeldata1 = state;
                     this.rig.add(this.targetPose, "Head", 0, entitymodeldata1.headPitch() * (float) (Math.PI / 180.0));
                     this.rig.add(this.targetPose, "Head", 1, entitymodeldata1.netHeadYaw() * (float) (Math.PI / 180.0));
                     j = waterIdle ? 33 : 31;
@@ -702,9 +726,9 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                     this.rig.add(this.targetPose, TAIL[k], 1, locomotionmotion.tailRadians(k, state.getPartialTick()));
                 }
 
-                EntityModelData entitymodeldata3 = (EntityModelData)state.getData(DataTickets.ENTITY_MODEL_DATA);
+                IceFemaleAnimatable.Frame entitymodeldata3 = state;
                 if (flag9) {
-                    Animation animation10 = this.getAnimation(animatable, this.assets.breathPrefix + switch (lightningbreathtimeline$frame.phase()) {
+                    MotionClip animation10 = this.getAnimation(animatable, this.assets.breathPrefix + switch (lightningbreathtimeline$frame.phase()) {
                         case START -> ".breath_start";
                         case LOOP -> ".breath_loop";
                         case END -> ".breath_end";
@@ -750,22 +774,20 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                     this.rig.add(this.targetPose, "Head", 1, entitymodeldata3.netHeadYaw() * (float) (Math.PI / 180.0) * breathtimeline$frame.weight());
                 }
             } else if (flag9) {
-                Animation animation8 = this.getAnimation(animatable, this.assets.breathPrefix + switch (lightningbreathtimeline$frame.phase()) {
+                MotionClip animation8 = this.getAnimation(animatable, this.assets.breathPrefix + switch (lightningbreathtimeline$frame.phase()) {
                     case START -> ".breath_start";
                     case LOOP -> ".breath_loop";
                     case END -> ".breath_end";
                     default -> throw new IllegalStateException("Inactive lightning pose");
                 });
                 this.rig.sampleOnce(animation8, lightningbreathtimeline$frame.tick(), this.targetPose);
-                EntityModelData entitymodeldata4 = (EntityModelData)state.getData(DataTickets.ENTITY_MODEL_DATA);
+                IceFemaleAnimatable.Frame entitymodeldata4 = state;
                 this.rig.add(this.targetPose, "Head", 0, entitymodeldata4.headPitch() * (float) (Math.PI / 180.0));
                 this.rig.add(this.targetPose, "Head", 1, entitymodeldata4.netHeadYaw() * (float) (Math.PI / 180.0));
                 if (!HumanoidMotion.groundMotion(entitydragonbase)
-                    && (!DragonForms.isSeated(entitydragonbase) || !entitydragonbase.onGround() || entitydragonbase.isInWaterOrBubble() || entitydragonbase.isInLava())) {
+                    && (!DragonForms.isSeated(entitydragonbase) || !entitydragonbase.onGround() || entitydragonbase.isInWater() || entitydragonbase.isInLava())) {
                     this.vanillaPose.attackTime = 0.0F;
-                    this.vanillaPose.young = false;
                     this.vanillaPose.swimAmount = entitydragonbase.getSwimAmount(state.getPartialTick());
-                    this.vanillaPose.prepareMobModel(entitydragonbase, state.getLimbSwing(), state.getLimbSwingAmount(), state.getPartialTick());
                     this.vanillaPose
                         .setupAnim(
                             entitydragonbase,
@@ -798,7 +820,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                 boolean flag12 = this.assets.breathResource == null && !compactBreath && breathtimeline$frame != null && (i == 0 || i == 2 || i == 3 || i == 4);
                 boolean flag13 = i != 0 && !flag12 || entitydragonbase.getAttackAnim(state.getPartialTick()) > 0.0F || HumanoidRoar.isRoaring(entitydragonbase);
                 flag7 = !flag11 && !flag13;
-                EntityModelData entitymodeldata5 = (EntityModelData)state.getData(DataTickets.ENTITY_MODEL_DATA);
+                IceFemaleAnimatable.Frame entitymodeldata5 = state;
                 if (flag11) {
                     this.rig.reset(this.targetPose);
                     j = 1;
@@ -834,11 +856,9 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                     this.vanillaPose.attackTime = i == 1 && DragonForms.state(entitydragonbase).dragonmaid$isFastClaw()
                         ? Math.min(1.0F, f7 * 1.2F)
                         : f7;
-                    this.vanillaPose.young = false;
                     this.vanillaPose.swimAmount = entitydragonbase.getSwimAmount(state.getPartialTick());
                     float f4 = flag11 ? state.getLimbSwing() : 0.0F;
                     float f6 = flag11 ? state.getLimbSwingAmount() : 0.0F;
-                    this.vanillaPose.prepareMobModel(entitydragonbase, f4, f6, state.getPartialTick());
                     this.vanillaPose.setupAnim(entitydragonbase, f4, f6, (float)d0, -entitymodeldata5.netHeadYaw(), -entitymodeldata5.headPitch());
                     this.copyPose("Head", this.vanillaPose.head, 0.0F, 0.0F, 0.0F);
                     this.copyPose("Body", this.vanillaPose.body, 0.0F, 0.0F, 0.0F);
@@ -905,7 +925,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
             } else if (flight == HumanoidFlight.Phase.AIR) {
                 float weight = breathtimeline$frame == null ? 0.0F : breathtimeline$frame.weight();
                 if (flag9) {
-                    Animation clip = this.getAnimation(animatable, this.assets.breathPrefix + switch (lightningbreathtimeline$frame.phase()) {
+                    MotionClip clip = this.getAnimation(animatable, this.assets.breathPrefix + switch (lightningbreathtimeline$frame.phase()) {
                         case START -> ".breath_start";
                         case LOOP -> ".breath_loop";
                         case END -> ".breath_end";
@@ -935,7 +955,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                 }
 
                 if (weight > 0.0F) {
-                    EntityModelData head = (EntityModelData)state.getData(DataTickets.ENTITY_MODEL_DATA);
+                    IceFemaleAnimatable.Frame head = state;
                     if (head != null) {
                         this.rig.add(this.targetPose, "Head", 0, head.headPitch() * (float) (Math.PI / 180.0) * weight);
                         this.rig.add(this.targetPose, "Head", 1, head.netHeadYaw() * (float) (Math.PI / 180.0) * weight);
@@ -985,14 +1005,14 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
             j = 2147483645;
         }
 
-        HumanoidRidingConfig.Appearance riding = mounted
+        DragonMaidClientConfig.Appearance riding = mounted
             ? HumanoidRidingPose.appearance(entitydragonbase, state.getPartialTick())
             : null;
-        if (riding == HumanoidRidingConfig.Appearance.PLAYER_CARRIES_DRAGON) {
+        if (riding == DragonMaidClientConfig.Appearance.PLAYER_CARRIES_DRAGON) {
             this.rig.sampleOnce(this.getAnimation(animatable, "animation.dragon_female.bridal.being_carried"), 0.0, this.targetPose);
             this.heldItemsStowed = true;
             j = PLAYER_CARRY_POSE;
-        } else if (riding == HumanoidRidingConfig.Appearance.DRAGON_CARRIES_PLAYER) {
+        } else if (riding == DragonMaidClientConfig.Appearance.DRAGON_CARRIES_PLAYER) {
             this.rig.sampleOnce(
                 this.getAnimation(animatable, "animation.dragon_female.bridal.carry_player"),
                 0.0,
@@ -1101,7 +1121,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
     ) {
         double age = (double)((float)HumanoidFlight.phaseAge(dragon) + partial);
         if (phase != HumanoidFlight.Phase.TAKEOFF && phase != HumanoidFlight.Phase.TOUCHDOWN) {
-            Animation hover = this.getAnimation(animatable, "animation.dragon_shared.hover");
+            MotionClip hover = this.getAnimation(animatable, "animation.dragon_shared.hover");
             this.rig.sample(hover, time, this.targetPose);
             float x = motion.flightX(partial);
             float z = motion.flightZ(partial);
@@ -1144,12 +1164,15 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                 clip.equals("land_recover") ? age - 9.0 : age,
                 this.targetPose
             );
+            if (phase == HumanoidFlight.Phase.TOUCHDOWN) {
+                this.mixWalkingLegs(animatable, motion, partial, dragon);
+            }
         }
     }
 
     private void restoreLegacyTailX(IceFemaleAnimatable animatable, double idleTime, double walkTime, float walkWeight, float weight) {
-        Animation animation = this.getAnimation(animatable, "animation.dragon_shared.idle_legacy_tail");
-        Animation animation1 = this.getAnimation(animatable, "animation.dragon_shared.walk_legacy_tail");
+        MotionClip animation = this.getAnimation(animatable, "animation.dragon_shared.idle_legacy_tail");
+        MotionClip animation1 = this.getAnimation(animatable, "animation.dragon_shared.walk_legacy_tail");
         if (animation != null && animation1 != null) {
             if (walkWeight >= 1.0F) {
                 this.rig.sample(animation1, walkTime, this.legacyTailPose);

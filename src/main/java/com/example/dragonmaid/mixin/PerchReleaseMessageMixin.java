@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 )
 abstract class PerchReleaseMessageMixin {
    @Redirect(
-      method = {"lambda$handleStartRidingMob$1"},
+      method = {"lambda$handleStartRidingMob$0"},
       at = @At(
          value = "INVOKE",
          remap = true,

@@ -7,53 +7,52 @@ issueTrackerURL="https://github.com/bierangas26-cyber/dragonmaid-neoforge/issues
 modId="dragonmaid"
 version="${version}"
 displayName="Dragon Maid"
-logoFile="dragonmaid.png"
-logoBlur=false
-authors="EvenFlowInShipGirl"
+iconFile="dragonmaid.png"
+authors="别思丶 / EvenFlowInShipGirl"
 description='''An Ice and Fire expansion mod focused on humanoid dragons.
-Unofficial community port of Dragon Maid Companion (NeoForge 1.21.1).
+Unofficial community port of Dragon Maid Companion (NeoForge 26.1.2).
 Original mod (c) 别思丶 / EvenFlowInShipGirl, All Rights Reserved. Free, non-commercial distribution only.
 Port repository: https://github.com/bierangas26-cyber/dragonmaid-neoforge'''
 
 [[dependencies.dragonmaid]]
     modId="neoforge"
     type="required"
-    versionRange="[21.1.248,)"
+    versionRange="[26.1.2.130,26.2)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.dragonmaid]]
     modId="minecraft"
     type="required"
-    versionRange="[1.21.1]"
+    versionRange="[26.1.2]"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.dragonmaid]]
     modId="iceandfire"
     type="required"
-    versionRange="[2.2,)"
+    versionRange="[2.2.4,2.3)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.dragonmaid]]
     modId="geckolib"
     type="required"
-    versionRange="[4.7.4,5)"
+    versionRange="[5.5.3,6)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.dragonmaid]]
     modId="jade"
     type="optional"
-    versionRange="[15.10,)"
+    versionRange="[26.1,)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.dragonmaid]]
     modId="patchouli"
     type="required"
-    versionRange="[1.21,)"
+    versionRange="[26.1,)"
     ordering="AFTER"
     side="BOTH"
 

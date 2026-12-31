@@ -25,15 +25,15 @@ public final class HumanoidGroundMount {
     private HumanoidGroundMount() {
     }
 
-    public static boolean restoreRider(ServerPlayer player, Entity vehicle, boolean force) {
+    public static boolean restoreRider(ServerPlayer player, Entity vehicle, boolean force, boolean sendEventAndTriggers) {
         if (!(vehicle instanceof DragonBaseEntity dragon) || !DragonForms.isHumanoid(dragon)) {
-            return player.startRiding(vehicle, force);
+            return player.startRiding(vehicle, force, sendEventAndTriggers);
         }
 
         RestoringRider previous = RESTORING.get();
         RESTORING.set(new RestoringRider(player, dragon));
         try {
-            return player.startRiding(dragon, force);
+            return player.startRiding(dragon, force, sendEventAndTriggers);
         } finally {
             if (previous == null) {
                 RESTORING.remove();

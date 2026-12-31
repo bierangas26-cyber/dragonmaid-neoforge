@@ -7,18 +7,10 @@
     "IBI"
   ],
   "key": {
-    "F": {
-      "item": "iceandfire:hippocampus_fin"
-    },
-    "B": {
-      "item": "iceandfire:ice_dragon_blood"
-    },
-    "S": {
-      "item": "iceandfire:shiny_scales"
-    },
-    "I": {
-      "item": "iceandfire:dragon_ice_spikes"
-    }
+    "F": "iceandfire:hippocampus_fin",
+    "B": "iceandfire:ice_dragon_blood",
+    "S": "iceandfire:shiny_scales",
+    "I": "iceandfire:dragon_ice_spikes"
   },
   "result": {
     "id": "dragonmaid:frosty_tail_fin",

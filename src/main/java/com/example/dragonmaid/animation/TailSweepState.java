@@ -13,6 +13,9 @@ public record TailSweepState(long round, int revision, long startedAt, float yaw
    public static final int MIN_WATERFOWL_FLIGHT = 14;
    public static final int MAX_WATERFOWL_FLIGHT = 24;
    private static final int IMPULSE_WATERFOWL_BASE = 15;
+   public static final int RESCUE = 37;
+   public static final int RESCUE_HIT = 23;
+   public static final int RESCUE_DURATION = 42;
    public static final int WATERFOWL_APPROACH = 18;
    public static final int WATERFOWL_DIVE = 34;
    public static final int QUICK_WATERFOWL_APPROACH = 12;
@@ -61,12 +64,16 @@ public record TailSweepState(long round, int revision, long startedAt, float yaw
       return this.motion() == 9;
    }
 
+   public boolean rescue() {
+      return this.motion() == 37;
+   }
+
    public boolean fast() {
       return this.revision == 3 || this.revision == 4;
    }
 
    public double speed() {
-      return !this.armed() && !this.thrust() ? (this.fast() ? 1.5 : 1.25) : 1.0;
+      return !this.armed() && !this.thrust() && !this.rescue() ? (this.fast() ? 1.5 : 1.25) : 1.0;
    }
 
    public double duration() {
@@ -75,9 +82,10 @@ public record TailSweepState(long round, int revision, long startedAt, float yaw
       } else {
          return switch (this.motion()) {
             case 5 -> 54.0;
-            default -> 30.0 / this.speed();
             case 7 -> 82.0;
             case 9 -> 45.0;
+            case 37 -> 42.0;
+            default -> 30.0 / this.speed();
          };
       }
    }
@@ -154,7 +162,9 @@ public record TailSweepState(long round, int revision, long startedAt, float yaw
    }
 
    public String animation(double segmentStart) {
-      if (this.waterfowl()) {
+      if (this.rescue()) {
+         return "animation.dragon_shared.rescue_giant_tail_study";
+      } else if (this.waterfowl()) {
          return "animation.dragon_shared.waterfowl_blade_tail." + switch ((int)segmentStart) {
             case 18 -> "approach";
             case 34 -> "dive";

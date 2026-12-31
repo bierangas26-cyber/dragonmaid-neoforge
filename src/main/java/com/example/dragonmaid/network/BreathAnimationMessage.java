@@ -4,15 +4,15 @@ import com.example.dragonmaid.animation.BreathState;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import com.example.dragonmaid.compat.DistExecutor;
 import com.example.dragonmaid.compat.net.NetworkEvent.Context;
 import com.example.dragonmaid.compat.NetBuf;
 
-public record BreathAnimationMessage(ResourceLocation dimension, int entityId, UUID uuid, BreathState state) {
+public record BreathAnimationMessage(Identifier dimension, int entityId, UUID uuid, BreathState state) {
     public static void encode(BreathAnimationMessage m, FriendlyByteBuf b) {
-        b.writeResourceLocation(m.dimension);
+        b.writeIdentifier(m.dimension);
         b.writeVarInt(m.entityId);
         b.writeUUID(m.uuid);
         BreathState breathstate = m.state;
@@ -31,7 +31,7 @@ public record BreathAnimationMessage(ResourceLocation dimension, int entityId, U
 
     public static BreathAnimationMessage decode(FriendlyByteBuf b) {
         return new BreathAnimationMessage(
-            b.readResourceLocation(),
+            b.readIdentifier(),
             b.readVarInt(),
             b.readUUID(),
             new BreathState(

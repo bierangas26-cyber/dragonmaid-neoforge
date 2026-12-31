@@ -57,8 +57,16 @@ public final class StrengthPotionIngredient implements ICustomIngredient {
     }
 
     @Override
-    public Stream<ItemStack> getItems() {
-        return CARRIERS.stream().flatMap(item -> POTIONS.stream().map(potion -> PotionContents.createItemStack(item, potion)));
+    public Stream<Holder<Item>> items() {
+        return CARRIERS.stream().map(Item::builtInRegistryHolder);
+    }
+
+    @Override
+    public net.minecraft.world.item.crafting.display.SlotDisplay display() {
+        return new net.minecraft.world.item.crafting.display.SlotDisplay.Composite(
+            CARRIERS.stream().flatMap(item -> POTIONS.stream().map(potion ->
+                (net.minecraft.world.item.crafting.display.SlotDisplay) new net.minecraft.world.item.crafting.display.SlotDisplay.ItemStackSlotDisplay(
+                    net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(PotionContents.createItemStack(item, potion))))).toList());
     }
 
     @Override

@@ -6,8 +6,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import com.example.dragonmaid.appearance.Appearance;
 
 public interface DragonState {
+    Appearance dragonmaid$getAppearance();
+
+    void dragonmaid$setAppearance(Appearance var1);
+
     DragonAccessoryInventory dragonmaid$getAccessories();
 
     DragonStorageInventory dragonmaid$getStorage();
@@ -31,6 +36,10 @@ public interface DragonState {
     boolean dragonmaid$hasFrostyTail();
 
     void dragonmaid$setFrostyTail(boolean var1);
+
+    boolean dragonmaid$hasSealSwiftness();
+
+    void dragonmaid$setSealSwiftness(boolean equipped);
 
     /** 1.2: Rending Claw 的快速爪击/近战动作编号（战斗动画同步用）。 */
     boolean dragonmaid$isFastClaw();
@@ -58,7 +67,7 @@ public interface DragonState {
 
     void dragonmaid$setLifeTracked(boolean var1);
 
-    boolean dragonmaid$isRecoveryRest();
+    LivingEntity dragonmaid$getRetaliationAttacker();
 
     boolean dragonmaid$isCombatInterruptedRest();
 
@@ -83,6 +92,8 @@ public interface DragonState {
     void dragonmaid$setRecoveryTicks(int var1);
 
     void dragonmaid$wakeForOwnerDamage(long var1, LivingEntity var3);
+
+    boolean dragonmaid$ignoreOwnerHurtMemory(LivingEntity var1);
 
     void dragonmaid$wakeForCompanionDamage(LivingEntity var1);
 

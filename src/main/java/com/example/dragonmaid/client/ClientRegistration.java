@@ -1,48 +1,29 @@
 package com.example.dragonmaid.client;
 
-import com.example.dragonmaid.item.ModItems;
 import com.example.dragonmaid.item.ServiceDragonArmorItem;
 import com.example.dragonmaid.menu.ModMenus;
 import com.example.dragonmaid.particle.ModParticles;
-import com.example.dragonmaid.recall.RecallClientContent;
-import com.iafenvoy.iceandfire.item.DragonHornItem;
-import com.iafenvoy.iceandfire.item.SummoningCrystalItem;
 import java.util.EnumMap;
 import java.util.Map;
-import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.LavaParticle.Provider;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.particle.LavaParticle.Provider;
-import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider.Context;
-import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.client.resources.PlayerSkin;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.client.renderer.item.ItemProperties;
-import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
-import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.EventBusSubscriber.Bus;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import software.bernie.geckolib.loading.math.MolangQueries;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 
 @EventBusSubscriber(
     modid = "dragonmaid",
-    value = {Dist.CLIENT},
-    bus = Bus.MOD
+    value = {Dist.CLIENT}
 )
 public final class ClientRegistration {
     static final Map<FemaleDragonAssets, IceFemaleRenderer[]> dragonRenderers = new EnumMap<>(FemaleDragonAssets.class);
@@ -55,16 +36,18 @@ public final class ClientRegistration {
      * 这里按 Style 逐套注册 reload listener（旧写法只注册 service 单例，其余四套会退化成 service 外观）。
      * 另加两条 1.2.7 新增资源：连续翼膜网格、第一人称刀动作 JSON。
      */
+
     @SubscribeEvent
-    public static void chestplateResources(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener(FemaleChestplateResources.INSTANCE);
+    public static void chestplateResources(AddClientReloadListenersEvent event) {
+        event.addListener(Identifier.fromNamespaceAndPath("dragonmaid", "femalechestplateresources"), FemaleChestplateResources.INSTANCE);
 
         for (ServiceDragonArmorItem.Style style : ServiceDragonArmorItem.Style.values()) {
-            event.registerReloadListener(ServiceArmorResources.of(style));
+            event.addListener(Identifier.fromNamespaceAndPath("dragonmaid", "armor_" + style.name().toLowerCase(java.util.Locale.ROOT)), ServiceArmorResources.of(style));
         }
 
-        event.registerReloadListener(ContinuousWingResources.INSTANCE);
-        event.registerReloadListener(PlayerBladeMotion.INSTANCE);
+        event.addListener(Identifier.fromNamespaceAndPath("dragonmaid", "continuouswingresources"), ContinuousWingResources.INSTANCE);
+        event.addListener(Identifier.fromNamespaceAndPath("dragonmaid", "wardrobetextures"), WardrobeTextures.INSTANCE);
+        event.addListener(Identifier.fromNamespaceAndPath("dragonmaid", "playerblademotion"), PlayerBladeMotion.INSTANCE);
     }
 
     static void clearWorldState() {
@@ -77,71 +60,70 @@ public final class ClientRegistration {
             }
         }
 
-        if (flag) {
-            // 4.9.2 port: core.molang.MolangParser was removed (queries are now resolved per
-            // AnimationState tick instead of being globally cached). The closest public API is
-            // MolangQueries.clearActor(), which drops the cached actor so the next world starts
-            // from the default query values instead of the last rendered entity's.
-            MolangQueries.clearActor();
-        }
+
+    }
+
+    @SubscribeEvent
+    public static void groups(net.neoforged.neoforge.client.event.RegisterParticleGroupsEvent event) {
+        event.register(BladeSweepParticle.GROUP, BladeSweepParticle.Group::new);
     }
 
     @SubscribeEvent
     public static void particles(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(
-            (ParticleType)ModParticles.FIRE_WISP.get(),
-            s -> (t, l, x, y, z, dx, dy, dz) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.WISP)
+            ModParticles.FIRE_WISP.get(),
+            s -> (t, l, x, y, z, dx, dy, dz, random) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.WISP)
         );
         event.registerSpriteSet(
-            (ParticleType)ModParticles.FIRE_IMPACT.get(),
-            s -> (t, l, x, y, z, dx, dy, dz) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.FIRE_IMPACT)
+            ModParticles.FIRE_IMPACT.get(),
+            s -> (t, l, x, y, z, dx, dy, dz, random) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.FIRE_IMPACT)
         );
         event.registerSpriteSet(
-            (ParticleType)ModParticles.ICE_IMPACT.get(),
-            s -> (t, l, x, y, z, dx, dy, dz) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.ICE_IMPACT)
+            ModParticles.ICE_IMPACT.get(),
+            s -> (t, l, x, y, z, dx, dy, dz, random) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.ICE_IMPACT)
         );
-        event.registerSpriteSet((ParticleType)ModParticles.FIRE_EMBER.get(), s -> nativeFire(s, false));
-        event.registerSpriteSet((ParticleType)ModParticles.FIRE_CORE.get(), s -> nativeFire(s, true));
+        event.registerSpriteSet(ModParticles.FIRE_EMBER.get(), s -> nativeFire(s, false));
+        event.registerSpriteSet(ModParticles.FIRE_CORE.get(), s -> nativeFire(s, true));
         event.registerSpriteSet(
-            (ParticleType)ModParticles.FIRE_SPARK.get(),
-            s -> (t, l, x, y, z, dx, dy, dz) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.SPARK)
-        );
-        event.registerSpriteSet(
-            (ParticleType)ModParticles.FIRE_SMOKE.get(),
-            s -> (t, l, x, y, z, dx, dy, dz) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.SMOKE)
+            ModParticles.FIRE_SPARK.get(),
+            s -> (t, l, x, y, z, dx, dy, dz, random) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.SPARK)
         );
         event.registerSpriteSet(
-            (ParticleType)ModParticles.ICE_MIST.get(),
-            s -> (t, l, x, y, z, dx, dy, dz) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.MIST)
+            ModParticles.FIRE_SMOKE.get(),
+            s -> (t, l, x, y, z, dx, dy, dz, random) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.SMOKE)
         );
         event.registerSpriteSet(
-            (ParticleType)ModParticles.ICE_SHARD.get(),
-            s -> (t, l, x, y, z, dx, dy, dz) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.SHARD)
+            ModParticles.ICE_MIST.get(),
+            s -> (t, l, x, y, z, dx, dy, dz, random) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.MIST)
         );
         event.registerSpriteSet(
-            (ParticleType)ModParticles.FIRE_BREATH.get(),
-            sprites -> (type, level, x, y, z, dx, dy, dz) -> new FadingBreathParticle(level, x, y, z, dx, dy, dz, sprites, BreathParticleStyle.FIRE)
+            ModParticles.ICE_SHARD.get(),
+            s -> (t, l, x, y, z, dx, dy, dz, random) -> new FadingBreathParticle(l, x, y, z, dx, dy, dz, s, BreathParticleStyle.SHARD)
         );
         event.registerSpriteSet(
-            (ParticleType)ModParticles.ICE_BREATH.get(),
-            sprites -> (type, level, x, y, z, dx, dy, dz) -> new FadingBreathParticle(level, x, y, z, dx, dy, dz, sprites, BreathParticleStyle.ICE)
+            ModParticles.FIRE_BREATH.get(),
+            sprites -> (type, level, x, y, z, dx, dy, dz, random) -> new FadingBreathParticle(level, x, y, z, dx, dy, dz, sprites, BreathParticleStyle.FIRE)
+        );
+        event.registerSpriteSet(
+            ModParticles.ICE_BREATH.get(),
+            sprites -> (type, level, x, y, z, dx, dy, dz, random) -> new FadingBreathParticle(level, x, y, z, dx, dy, dz, sprites, BreathParticleStyle.ICE)
         );
         // 1.2.7: 太刀/长剑的弧形刀光。网络速度分量被复用成参数：
         //   dx = yaw（弧度）、dy = ±reach（负值表示太刀前倾弧）、dz = 半弧角/俯仰。
         event.registerSpriteSet(
-            (ParticleType)ModParticles.BLADE_SWEEP.get(),
-            sprites -> (type, level, x, y, z, yaw, radius, angleOrPitch) ->
+            ModParticles.BLADE_SWEEP.get(),
+            sprites -> (type, level, x, y, z, yaw, radius, angleOrPitch, random) ->
                 new BladeSweepParticle((ClientLevel)level, x, y, z, yaw, radius, angleOrPitch, sprites)
         );
     }
 
     private static ParticleProvider<SimpleParticleType> nativeFire(SpriteSet sprites, boolean stream) {
         Provider provider = new Provider(sprites);
-        return (type, level, x, y, z, dx, dy, dz) -> {
-            Particle particle = provider.createParticle(type, level, x, y, z, dx, dy, dz);
+        return (type, level, x, y, z, dx, dy, dz, random) -> {
+            Particle particle = provider.createParticle(type, level, x, y, z, dx, dy, dz, random);
             if (particle != null && stream) {
                 particle.setParticleSpeed(dx, dy + 0.04, dz);
-                particle.setLifetime(BreathFxTuning.fireCoreLifetime() + level.random.nextInt(3));
+                particle.setLifetime(BreathFxTuning.fireCoreLifetime() + level.getRandom().nextInt(3));
             }
 
             return particle;
@@ -152,26 +134,9 @@ public final class ClientRegistration {
     public static void screens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.KNOWLEDGE.get(), KnowledgeScreen::new);
         event.register(ModMenus.ACCESSORIES.get(), AccessoryScreen::new);
+        event.register(ModMenus.RELATIONSHIP.get(), RelationshipScreen::new);
     }
 
-    @SubscribeEvent
-    public static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(
-            () -> {
-                // 1.21.1: menus are registered in screens(RegisterMenuScreensEvent); RecallClientContent self-registers too
-                ItemProperties.register(
-                    (Item)ModItems.REINFORCED_DRAGON_HORN.get(),
-                    ResourceLocation.parse("iceorfire"),
-                    (stack, level, entity, seed) -> (float)DragonHornItem.getDragonType(stack) / 4.0F
-                );
-                ItemProperties.register(
-                    (Item)ModItems.TRINITY_DRAGON_GEM.get(),
-                    ResourceLocation.parse("has_dragon"),
-                    (stack, level, entity, seed) -> SummoningCrystalItem.hasDragon(stack) ? 1.0F : 0.0F
-                );
-            }
-        );
-    }
 
     @SubscribeEvent
     public static void renderers(AddLayers event) {
@@ -182,14 +147,34 @@ public final class ClientRegistration {
             dragonRenderers.put(femaledragonassets, femaleStages(event.getContext(), femaledragonassets));
         }
 
-        // 1.2.7: 玩家腰间的太刀刀鞘层（KatanaSheathLayer）。1.21.1 的 AddLayers 用 PlayerSkin.Model 枚举
-        // （WIDE/SLIM）而不是 1.20.1 的 String skin，因此遍历 getSkins() 并逐个挂层。
-        for (PlayerSkin.Model model : event.getSkins()) {
-            EntityRenderer<? extends Player> renderer = event.getSkin(model);
-            if (renderer instanceof PlayerRenderer playerRenderer) {
-                playerRenderer.addLayer(new KatanaSheathLayer(playerRenderer));
-            }
+        for (var skin : event.getSkins()) {
+            var renderer = event.getPlayerRenderer(skin);
+            if (renderer != null) renderer.addLayer(new KatanaSheathLayer(renderer));
         }
+    }
+
+    private record Preview(com.example.dragonmaid.appearance.Appearance look, float yaw, float partial) { }
+    private static final java.util.Map<net.minecraft.client.renderer.entity.state.EntityRenderState, Preview> PREVIEWS = new java.util.WeakHashMap<>();
+
+    public static void preview(net.minecraft.client.renderer.entity.state.EntityRenderState state,
+                               com.example.dragonmaid.appearance.Appearance look, float yaw, float partial) {
+        PREVIEWS.put(state, new Preview(look, yaw, partial));
+    }
+
+    public static boolean submit(com.iafenvoy.iceandfire.render.entity.LegacyEntityRenderState<?> state,
+                                 com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector) {
+        if (!(state.entity instanceof com.iafenvoy.iceandfire.entity.DragonBaseEntity dragon)) return false;
+        Preview preview = PREVIEWS.get(state);
+        if (preview == null && !com.example.dragonmaid.data.DragonForms.isHumanoid(dragon)) return false;
+        if (state.isInvisibleToPlayer) return true;
+        var stages = dragonRenderers.get(FemaleDragonAssets.of(dragon));
+        if (stages == null) return false;
+        var renderer = stages[FemaleDragonAssets.stageIndex(com.example.dragonmaid.accessory.MiniatureForm.humanoidModelStage(dragon))];
+        try (DragonGeometry geometry = new DragonGeometry(collector)) {
+            if (preview == null) renderer.render(dragon, state.bodyRot, state.partialTick, pose, geometry, state.lightCoords);
+            else renderer.renderFitting(dragon, preview.look(), preview.yaw(), pose, geometry, state.lightCoords, preview.partial());
+        }
+        return true;
     }
 
     private static IceFemaleRenderer[] femaleStages(Context context, FemaleDragonAssets assets) {

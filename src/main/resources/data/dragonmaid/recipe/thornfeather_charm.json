@@ -7,18 +7,10 @@
     "FNF"
   ],
   "key": {
-    "F": {
-      "item": "iceandfire:stymphalian_bird_feather"
-    },
-    "C": {
-      "item": "minecraft:chain"
-    },
-    "I": {
-      "item": "minecraft:copper_ingot"
-    },
-    "N": {
-      "item": "minecraft:name_tag"
-    }
+    "F": "iceandfire:stymphalian_bird_feather",
+    "C": "minecraft:iron_chain",
+    "I": "minecraft:copper_ingot",
+    "N": "minecraft:name_tag"
   },
   "result": {
     "id": "dragonmaid:thornfeather_charm",

@@ -1,5 +1,7 @@
 package com.example.dragonmaid.advancement;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.DragonMaidConfig;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.item.ModItems;
@@ -7,7 +9,7 @@ import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -27,26 +29,26 @@ import net.minecraft.advancements.AdvancementHolder;
     modid = "dragonmaid"
 )
 public final class DragonAdvancements {
-    public static final ResourceLocation WELCOME = id("root");
-    public static final ResourceLocation CLOSER_COMPANION = id("closer_companion");
-    public static final ResourceLocation MAID_FOR_HUNTING = id("maid_for_hunting");
-    public static final ResourceLocation TRINITY_OF_DRAGONS = id("trinity_of_dragons");
+    public static final Identifier WELCOME = id("root");
+    public static final Identifier CLOSER_COMPANION = id("closer_companion");
+    public static final Identifier MAID_FOR_HUNTING = id("maid_for_hunting");
+    public static final Identifier TRINITY_OF_DRAGONS = id("trinity_of_dragons");
     private static final String CRITERION = "completed";
     private static final Map<LivingEntity, DragonAdvancements.Hit> RECENT_HITS = new WeakHashMap<>();
 
     private DragonAdvancements() {
     }
 
-    private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath("dragonmaid", path);
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath("dragonmaid", path);
     }
 
-    public static void award(ServerPlayer player, ResourceLocation id) {
+    public static void award(ServerPlayer player, Identifier id) {
         awardIfNew(player, id);
     }
 
-    private static boolean awardIfNew(ServerPlayer player, ResourceLocation id) {
-        AdvancementHolder advancement = player.server.getAdvancements().get(id);
+    private static boolean awardIfNew(ServerPlayer player, Identifier id) {
+        AdvancementHolder advancement = player.level().getServer().getAdvancements().get(id);
         return advancement != null && !player.getAdvancements().getOrStartProgress(advancement).isDone()
             && player.getAdvancements().award(advancement, CRITERION);
     }
@@ -66,7 +68,7 @@ public final class DragonAdvancements {
     }
 
     private static boolean eligible(DragonBaseEntity dragon) {
-        return dragon.isTame() && dragon.getOwnerUUID() != null && DragonForms.isHumanoid(dragon);
+        return dragon.isTame() && WorldData.ownerId(dragon) != null && DragonForms.isHumanoid(dragon);
     }
 
     @SubscribeEvent(
@@ -79,7 +81,7 @@ public final class DragonAdvancements {
             && livingentity.getType().getCategory() == MobCategory.MONSTER) {
             Entity entity = event.getSource().getEntity();
             if (entity instanceof DragonBaseEntity entitydragonbase && eligible(entitydragonbase)) {
-                RECENT_HITS.put(livingentity, new DragonAdvancements.Hit(entitydragonbase.getUUID(), entitydragonbase.getOwnerUUID(), serverlevel.getGameTime()));
+                RECENT_HITS.put(livingentity, new DragonAdvancements.Hit(entitydragonbase.getUUID(), WorldData.ownerId(entitydragonbase), serverlevel.getGameTime()));
                 return;
             }
 
@@ -104,7 +106,7 @@ public final class DragonAdvancements {
                     uuid = null;
                     Entity entity = event.getSource().getEntity();
                     if (entity instanceof DragonBaseEntity entitydragonbase && eligible(entitydragonbase)) {
-                        uuid = entitydragonbase.getOwnerUUID();
+                        uuid = WorldData.ownerId(entitydragonbase);
                         break label38;
                     }
 

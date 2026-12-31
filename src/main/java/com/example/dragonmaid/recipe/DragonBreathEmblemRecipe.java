@@ -6,19 +6,19 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
 
-public final class DragonBreathEmblemRecipe extends ShapedRecipe {
+public final class DragonBreathEmblemRecipe extends CompanionRecipe {
     private final ShapedRecipe base;
-    private final NonNullList<Ingredient> placementIngredients = NonNullList.create();
+    private final NonNullList<java.util.Optional<Ingredient>> placementIngredients = NonNullList.create();
 
     private DragonBreathEmblemRecipe(ShapedRecipe recipe) {
-        super(recipe.getGroup(), recipe.category(), recipe.pattern, recipe.getResultItem(RegistryAccess.EMPTY).copy(), recipe.showNotification());
+        super(recipe);
         this.base = recipe;
         this.placementIngredients.addAll(recipe.getIngredients());
         String[] astring = new String[]{"fire_dragon_blood", "ice_dragon_blood", "lightning_dragon_blood"};
@@ -27,7 +27,7 @@ public final class DragonBreathEmblemRecipe extends ShapedRecipe {
             this.placementIngredients
                 .set(
                     new int[]{3, 5, 7}[i],
-                    Ingredient.of(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("iceandfire", astring[i])))
+                    java.util.Optional.of(Ingredient.of(BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("iceandfire", astring[i]))))
                 );
         }
     }
@@ -37,8 +37,8 @@ public final class DragonBreathEmblemRecipe extends ShapedRecipe {
     }
 
     @Override
-    public NonNullList<Ingredient> getIngredients() {
-        return this.placementIngredients;
+    protected net.minecraft.world.item.crafting.PlacementInfo createPlacementInfo() {
+        return net.minecraft.world.item.crafting.PlacementInfo.createFromOptionals(this.placementIngredients);
     }
 
     @Override
@@ -49,7 +49,7 @@ public final class DragonBreathEmblemRecipe extends ShapedRecipe {
             int i = 0;
 
             for (int j = 0; j < grid.size(); j++) {
-                ResourceLocation resourcelocation = BuiltInRegistries.ITEM.getKey(grid.getItem(j).getItem());
+                Identifier resourcelocation = BuiltInRegistries.ITEM.getKey(grid.getItem(j).getItem());
                 if (resourcelocation != null && resourcelocation.getNamespace().equals("iceandfire")) {
                     String s = resourcelocation.getPath();
 
@@ -72,27 +72,13 @@ public final class DragonBreathEmblemRecipe extends ShapedRecipe {
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<DragonBreathEmblemRecipe> getSerializer() {
         return ModRecipes.DRAGON_BREATH_EMBLEM.get();
     }
 
-    public static final class Serializer implements RecipeSerializer<DragonBreathEmblemRecipe> {
-        public static final MapCodec<DragonBreathEmblemRecipe> CODEC =
-            RecipeSerializer.SHAPED_RECIPE.codec().xmap(DragonBreathEmblemRecipe::new, DragonBreathEmblemRecipe::base);
-        public static final StreamCodec<RegistryFriendlyByteBuf, DragonBreathEmblemRecipe> STREAM_CODEC =
-            RecipeSerializer.SHAPED_RECIPE.streamCodec().map(DragonBreathEmblemRecipe::new, DragonBreathEmblemRecipe::base);
-
-        public Serializer() {
-        }
-
-        @Override
-        public MapCodec<DragonBreathEmblemRecipe> codec() {
-            return CODEC;
-        }
-
-        @Override
-        public StreamCodec<RegistryFriendlyByteBuf, DragonBreathEmblemRecipe> streamCodec() {
-            return STREAM_CODEC;
-        }
+    public static RecipeSerializer<DragonBreathEmblemRecipe> serializer() {
+        return new RecipeSerializer<>(
+            ShapedRecipe.MAP_CODEC.xmap(DragonBreathEmblemRecipe::new, DragonBreathEmblemRecipe::base),
+            ShapedRecipe.STREAM_CODEC.map(DragonBreathEmblemRecipe::new, DragonBreathEmblemRecipe::base));
     }
 }

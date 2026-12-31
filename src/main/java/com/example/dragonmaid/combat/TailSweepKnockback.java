@@ -29,7 +29,7 @@ public final class TailSweepKnockback {
 
       boolean var5;
       try {
-         var5 = victim.hurt(source, damage);
+         var5 = victim.hurtOrSimulate(source, damage);
       } finally {
          if (previous == null) {
             ATTEMPT.remove();

@@ -1,5 +1,6 @@
 package com.example.dragonmaid.mixin;
 
+import net.minecraft.server.level.ServerLevel;
 import com.example.dragonmaid.accessory.MiniatureForm;
 import com.example.dragonmaid.combat.MiniatureMelee;
 import com.example.dragonmaid.combat.MiniaturePounce;
@@ -31,7 +32,7 @@ abstract class MiniaturePounceVariantMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void dragonmaid$doNotBiteDuringTackle(Entity target, CallbackInfoReturnable<Boolean> cir) {
+   private void dragonmaid$doNotBiteDuringTackle(ServerLevel level, Entity target, CallbackInfoReturnable<Boolean> cir) {
       DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
       if (MiniaturePounce.isPouncing(dragon) || MiniatureForm.hasDragonEffect(dragon) && !MiniatureMelee.inReach(dragon, target)) {
          cir.setReturnValue(false);

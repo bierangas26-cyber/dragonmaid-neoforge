@@ -14,17 +14,18 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureManager;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import com.google.common.hash.Hasher;
 
 public final class ServiceDragonArmorTextures {
     private static final EquipmentSlot[] SLOTS = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     private static final int CACHE_CAPACITY = 96;
     private static final long IDLE_NANOS = TimeUnit.SECONDS.toNanos(120L);
     private static final long MAINTENANCE_NANOS = TimeUnit.SECONDS.toNanos(1L);
-    private static final Set<ResourceLocation> RETIRED = new LinkedHashSet<>();
-    private static final IdleResourceCache<List<String>, ResourceLocation> CACHE = new IdleResourceCache<>(96, IDLE_NANOS, RETIRED::add);
+    private static final Set<Identifier> RETIRED = new LinkedHashSet<>();
+    private static final IdleResourceCache<List<ManagedLayeredTexture.Layer>, Identifier> CACHE = new IdleResourceCache<>(96, IDLE_NANOS, RETIRED::add);
     private static long nextMaintenance;
     private static long generation;
     private static boolean renderingFrame;
@@ -51,9 +52,9 @@ public final class ServiceDragonArmorTextures {
         }
     }
 
-    public static ResourceLocation texture(DragonBaseEntity dragon) {
+    public static Identifier texture(DragonBaseEntity dragon) {
         RenderSystem.assertOnRenderThread();
-        ArrayList<String> arraylist = new ArrayList<>(4);
+        ArrayList<ManagedLayeredTexture.Layer> arraylist = new ArrayList<>(SLOTS.length);
 
         for (int i = 0; i < SLOTS.length; i++) {
             ItemStack itemstack = dragon.getItemBySlot(SLOTS[i]);
@@ -63,11 +64,11 @@ public final class ServiceDragonArmorTextures {
             // skipping those layers is CE's own semantics (see
             // DragonArmorFeatureRenderer#render), not a downgrade.
             ServiceDragonArmorItem.Style style = ServiceDragonArmorItem.styleOf(itemstack, dragon);
-            ResourceLocation resourcelocation = style != null
+            Identifier resourcelocation = style != null
                 ? ServiceArmorResources.of(style).dragonTexture(dragon, i + 1)
                 : DragonArmorFeatureRenderer.getArmorTexture(itemstack, SLOTS[i]);
             if (resourcelocation != null) {
-                arraylist.add(resourcelocation.toString());
+                arraylist.add(new ManagedLayeredTexture.Layer(resourcelocation, ServiceDragonArmorItem.dyeColor(itemstack)));
             }
         }
 
@@ -76,18 +77,31 @@ public final class ServiceDragonArmorTextures {
             return null;
         }
 
-        List<String> list = List.copyOf(arraylist);
+        return composite(List.copyOf(arraylist));
+    }
+
+    static Identifier dyedTexture(Identifier texture, ItemStack stack) {
+        int color = ServiceDragonArmorItem.dyeColor(stack);
+        return color == 0xFFFFFF || texture == null ? texture : composite(List.of(new ManagedLayeredTexture.Layer(texture, color)));
+    }
+
+    private static Identifier composite(List<ManagedLayeredTexture.Layer> list) {
+        RenderSystem.assertOnRenderThread();
         return CACHE.get(
             list,
             System.nanoTime(),
             () -> {
-                HashCode hashcode = Hashing.sha256().hashString(String.join("\n", list), StandardCharsets.UTF_8);
-                // 1.21.1: the ResourceLocation constructor is private now
-                ResourceLocation resourcelocation1 = ResourceLocation.fromNamespaceAndPath(
+                var hasher = Hashing.sha256().newHasher();
+                for (var layer : list) {
+                    hasher.putString(layer.texture().toString(), StandardCharsets.UTF_8).putByte((byte)0).putInt(layer.color());
+                }
+                HashCode hashcode = hasher.hash();
+                // 1.21.1: the Identifier constructor is private now
+                Identifier resourcelocation1 = Identifier.fromNamespaceAndPath(
                     "dragonmaid", "service_armor/composite/" + Long.toUnsignedString(generation, 16) + "/" + hashcode
                 );
                 if (!RETIRED.remove(resourcelocation1)) {
-                    Minecraft.getInstance().getTextureManager().register(resourcelocation1, new ManagedLayeredTexture(list));
+                    Minecraft.getInstance().getTextureManager().registerAndLoad(resourcelocation1, new ManagedLayeredTexture(resourcelocation1, list));
                 }
 
                 return resourcelocation1;
@@ -127,7 +141,7 @@ public final class ServiceDragonArmorTextures {
         if (RenderSystem.isOnRenderThread()) {
             runnable.run();
         } else {
-            RenderSystem.recordRenderCall(runnable::run);
+            Minecraft.getInstance().execute(runnable);
         }
     }
 

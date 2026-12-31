@@ -2,12 +2,8 @@
   "type": "dragonmaid:dragon_blood_blade",
   "category": "equipment",
   "ingredients": [
-    {
-      "item": "dragonmaid:dragonbone_katana"
-    },
-    {
-      "item": "iceandfire:lightning_dragon_blood"
-    }
+    "dragonmaid:dragonbone_katana",
+    "iceandfire:lightning_dragon_blood"
   ],
   "result": {
     "id": "dragonmaid:dragonbone_katana_lightning"

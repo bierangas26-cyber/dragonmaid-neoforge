@@ -64,8 +64,8 @@ public final class ReinforcedDragonHornItem extends DragonHornItem {
         }
 
         if (HumanoidLife.isInjured(dragon)) {
-            if (!player.level().isClientSide) {
-                player.displayClientMessage(Component.translatable("message.dragonmaid.injury_no_horn"), true);
+            if (!player.level().isClientSide()) {
+                player.sendOverlayMessage(Component.translatable("message.dragonmaid.injury_no_horn"));
             }
 
             return InteractionResult.FAIL;
@@ -80,12 +80,12 @@ public final class ReinforcedDragonHornItem extends DragonHornItem {
             return InteractionResult.FAIL;
         }
 
-        if (player.level().isClientSide) {
+        if (player.level().isClientSide()) {
             return InteractionResult.SUCCESS;
         }
 
         CompoundTag entityData = new CompoundTag();
-        dragon.save(entityData);
+        if (!com.example.dragonmaid.compat.WorldData.save(dragon, entityData)) return InteractionResult.FAIL;
         stack.set(
             IafDataComponents.DRAGON_HORN.get(),
             new DragonHornComponent(BuiltInRegistries.ENTITY_TYPE.getKey(dragon.getType()), dragon.getUUID(), entityData)
@@ -112,7 +112,7 @@ public final class ReinforcedDragonHornItem extends DragonHornItem {
         }
 
         Level level = context.getLevel();
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
 
@@ -126,18 +126,18 @@ public final class ReinforcedDragonHornItem extends DragonHornItem {
             return InteractionResult.FAIL;
         }
 
-        Entity entity = type.create(level);
+        Entity entity = type.create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
         if (!(entity instanceof DragonBaseEntity dragon)) {
             return InteractionResult.FAIL;
         }
 
-        dragon.load(component.entityData());
+        com.example.dragonmaid.compat.WorldData.load(dragon, component.entityData());
         if (component.entityUuid() != null) {
             entity.setUUID(component.entityUuid());
         }
 
         BlockPos pos = context.getClickedPos();
-        entity.absMoveTo(
+        entity.absSnapTo(
             pos.getX() + 0.5D,
             pos.getY() + 1.0D,
             pos.getZ() + 0.5D,
@@ -152,9 +152,9 @@ public final class ReinforcedDragonHornItem extends DragonHornItem {
         return InteractionResult.SUCCESS;
     }
 
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        super.appendHoverText(stack, context, tooltip, flag);
-        tooltip.add(Component.translatable("tooltip.dragonmaid.reinforced_dragon_horn").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("tooltip.dragonmaid.reinforced_dragon_horn.retrieval").withStyle(ChatFormatting.GRAY));
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, display, tooltip, flag);
+        tooltip.accept(Component.translatable("tooltip.dragonmaid.reinforced_dragon_horn").withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.dragonmaid.reinforced_dragon_horn.retrieval").withStyle(ChatFormatting.GRAY));
     }
 }

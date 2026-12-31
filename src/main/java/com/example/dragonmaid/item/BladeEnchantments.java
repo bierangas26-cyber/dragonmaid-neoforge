@@ -7,8 +7,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
+import net.minecraft.resources.Identifier;
+import com.example.dragonmaid.combat.WeaponRules;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -25,14 +25,20 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
  */
 @EventBusSubscriber(modid = "dragonmaid")
 public final class BladeEnchantments {
-    public static final ResourceLocation WINDSTEP_ID = ResourceLocation.fromNamespaceAndPath("dragonmaid", "windstep");
-    public static final ResourceLocation SECOND_CHANCE_ID = ResourceLocation.fromNamespaceAndPath("dragonmaid", "second_chance");
-    public static final ResourceLocation STEADY_GUARD_ID = ResourceLocation.fromNamespaceAndPath("dragonmaid", "steady_guard");
-    public static final ResourceLocation DEFLECTION_ID = ResourceLocation.fromNamespaceAndPath("dragonmaid", "deflection");
+    public static final Identifier WINDSTEP_ID = Identifier.fromNamespaceAndPath("dragonmaid", "windstep");
+    public static final Identifier SECOND_CHANCE_ID = Identifier.fromNamespaceAndPath("dragonmaid", "second_chance");
+    public static final Identifier STEADY_GUARD_ID = Identifier.fromNamespaceAndPath("dragonmaid", "steady_guard");
+    public static final Identifier DEFLECTION_ID = Identifier.fromNamespaceAndPath("dragonmaid", "deflection");
 
-    private static final float[] WINDSTEP_SPEED = new float[]{0.4F, 0.6F, 0.9F, 1.2F};
-    private static final float[] SECOND_CHANCE_PROBABILITY = new float[]{0.0F, 0.125F, 0.25F, 0.35F};
-    private static final float[] DEFLECTION_PROBABILITY = new float[]{0.0F, 0.15F, 0.3F, 0.5F};
+    public static final Identifier QUICK_DRAW_ID = Identifier.fromNamespaceAndPath("dragonmaid", "quick_draw");
+
+    public static ResourceKey<Enchantment> quickDraw() {
+        return ResourceKey.create(Registries.ENCHANTMENT, QUICK_DRAW_ID);
+    }
+
+    public static int chargeStageTicks(ItemStack katana) {
+        return WeaponRules.chargeStageTicks(BladeCompat.enchantLevel(katana, quickDraw()));
+    }
 
     private BladeEnchantments() {
     }
@@ -55,7 +61,7 @@ public final class BladeEnchantments {
 
     public static float chargeMovement(ItemStack katana) {
         int level = BladeCompat.enchantLevel(katana, windstep());
-        return WINDSTEP_SPEED[Mth.clamp(level, 0, WINDSTEP_SPEED.length - 1)];
+        return WeaponRules.chargeMovement(level);
     }
 
     public static boolean hasWindstep(ItemStack katana) {
@@ -64,16 +70,16 @@ public final class BladeEnchantments {
 
     public static float counterChance(ItemStack longsword) {
         int level = BladeCompat.enchantLevel(longsword, secondChance());
-        return SECOND_CHANCE_PROBABILITY[Mth.clamp(level, 0, SECOND_CHANCE_PROBABILITY.length - 1)];
+        return WeaponRules.counterChance(level);
     }
 
     public static int parryBonusTicks(ItemStack longsword) {
-        return 5 * Mth.clamp(BladeCompat.enchantLevel(longsword, steadyGuard()), 0, 3);
+        return WeaponRules.parryBonusTicks(BladeCompat.enchantLevel(longsword, steadyGuard()));
     }
 
     public static float deflectionChance(ItemStack longsword) {
         int level = BladeCompat.enchantLevel(longsword, deflection());
-        return DEFLECTION_PROBABILITY[Mth.clamp(level, 0, DEFLECTION_PROBABILITY.length - 1)];
+        return WeaponRules.deflectionChance(level);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -84,7 +90,7 @@ public final class BladeEnchantments {
         }
         ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
         for (Holder<Enchantment> enchantment : enchantments.keySet()) {
-            ResourceLocation id = enchantment.unwrapKey().map(ResourceKey::location).orElse(null);
+            Identifier id = enchantment.unwrapKey().map(ResourceKey::identifier).orElse(null);
             if (id == null || !"dragonmaid".equals(id.getNamespace())) {
                 continue;
             }

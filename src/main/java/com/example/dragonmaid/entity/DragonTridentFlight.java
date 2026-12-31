@@ -24,8 +24,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ThrownTrident;
-import net.minecraft.world.entity.projectile.AbstractArrow.Pickup;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow.Pickup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.ClipContext;
@@ -37,6 +37,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.HitResult.Type;
+import com.example.dragonmaid.combat.LivingSealCombat;
 
 public final class DragonTridentFlight extends ThrownTrident {
    private static final int FLIGHT_TIMEOUT_TICKS = 80;
@@ -234,6 +235,7 @@ public final class DragonTridentFlight extends ThrownTrident {
             flight.setPos(origin);
             flight.shoot(direction.x, direction.y, direction.z, speed, 0.0F);
             if (level.addFreshEntity(flight) && BladeCompat.trackFlight(dragon, flight)) {
+            LivingSealCombat.rememberShot(dragon, flight);
                dragon.playSound(SoundEvents.TRIDENT_THROW.value(), 1.0F, 1.0F);
                return flight;
             }
@@ -304,7 +306,7 @@ public final class DragonTridentFlight extends ThrownTrident {
    public void tick() {
       Entity owner = this.getOwner();
       int strength = (Integer)this.entityData.get(RETURN_STRENGTH);
-      if (!this.level().isClientSide) {
+      if (!this.level().isClientSide()) {
          if (!(owner instanceof DragonBaseEntity dragon) || !this.validFor(dragon) || !BladeCompat.ownsFlight(dragon, this)) {
             this.discard();
             return;
@@ -314,7 +316,7 @@ public final class DragonTridentFlight extends ThrownTrident {
             strength = this.loyalty + 1;
             this.entityData.set(RETURN_STRENGTH, strength);
             this.setNoPhysics(true);
-            this.hasImpulse = true;
+            this.needsSync = true;
             this.playSound(SoundEvents.TRIDENT_RETURN, 1.0F, 1.0F);
          }
       }
@@ -340,7 +342,7 @@ public final class DragonTridentFlight extends ThrownTrident {
       this.setPos(start.add(0.0, toHand.y * 0.015 * (double)strength, 0.0));
       this.setDeltaMovement(this.getDeltaMovement().scale(0.95).add(toHand.normalize().scale(0.05 * (double)strength)));
       super.tick();
-      if (!this.level().isClientSide) {
+      if (!this.level().isClientSide()) {
          Vec3 step = this.position().subtract(start);
          double along = Mth.clamp(toHand.dot(step) / Math.max(step.lengthSqr(), 1.0E-8), 0.0, 1.0);
          if (toHand.subtract(step.scale(along)).lengthSqr() <= 0.12249999999999998) {
@@ -355,19 +357,19 @@ public final class DragonTridentFlight extends ThrownTrident {
       this.entityData.set(RETURN_STRENGTH, -1);
       this.setDeltaMovement(Vec3.ZERO);
       this.setNoGravity(true);
-      this.hasImpulse = true;
+      this.needsSync = true;
    }
 
    protected void onHitBlock(BlockHitResult hit) {
       super.onHitBlock(hit);
-      if (!this.level().isClientSide) {
+      if (!this.level().isClientSide()) {
          this.setPos(hit.getLocation().subtract(this.getDeltaMovement().normalize().scale(0.05)));
          this.waitAfterImpact();
       }
    }
 
    protected boolean canHitEntity(Entity entity) {
-      return !this.level().isClientSide
+      return !this.level().isClientSide()
          && (Integer)this.entityData.get(RETURN_STRENGTH) == 0
          && this.getOwner() instanceof DragonBaseEntity dragon
          && entity instanceof LivingEntity living

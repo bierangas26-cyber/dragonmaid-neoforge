@@ -1,12 +1,14 @@
 package com.example.dragonmaid.mixin;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.data.HumanoidLife;
 import com.example.dragonmaid.recall.RecallHorn;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import com.iafenvoy.iceandfire.item.DragonHornItem;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -34,9 +36,9 @@ public abstract class DragonHornMixin extends Item {
         super(properties);
     }
 
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
+    public void inventoryTick(ItemStack stack, net.minecraft.server.level.ServerLevel level, Entity entity, net.minecraft.world.entity.EquipmentSlot slot) {
         RecallHorn.inventoryTick(stack, entity);
-        super.inventoryTick(stack, level, entity, slot, selected);
+        super.inventoryTick(stack, level, entity, slot);
     }
 
     @Inject(remap = false, method = {"useOn"},
@@ -60,8 +62,8 @@ public abstract class DragonHornMixin extends Item {
             && !player.isSpectator()
             && hand == InteractionHand.MAIN_HAND
             && (entitydragonbase.isPassenger() || entitydragonbase.isVehicle())) {
-            if (!player.level().isClientSide) {
-                player.displayClientMessage(Component.translatable("message.dragonmaid.horn_dismount"), true);
+            if (!player.level().isClientSide()) {
+                player.sendOverlayMessage(Component.translatable("message.dragonmaid.horn_dismount"));
             }
 
             cir.setReturnValue(InteractionResult.FAIL);
@@ -73,8 +75,8 @@ public abstract class DragonHornMixin extends Item {
             cir.setReturnValue(interactionresult);
         } else {
             if (target instanceof DragonBaseEntity entitydragonbase1 && HumanoidLife.isInjured(entitydragonbase1)) {
-                if (!player.level().isClientSide) {
-                    player.displayClientMessage(Component.translatable("message.dragonmaid.injury_no_horn"), true);
+                if (!player.level().isClientSide()) {
+                    player.sendOverlayMessage(Component.translatable("message.dragonmaid.injury_no_horn"));
                 }
 
                 cir.setReturnValue(InteractionResult.FAIL);
@@ -96,18 +98,18 @@ public abstract class DragonHornMixin extends Item {
             ItemStack itemstack = player.getItemInHand(hand);
             if (itemstack.getItem() instanceof DragonHornItem && itemstack.getCount() == 1 && ItemStack.isSameItemSameComponents(callbackStack, itemstack)) {
                 CompoundTag compoundtag = StackNbt.getTag(itemstack) == null ? null : StackNbt.getTag(itemstack).copy();
-                if (compoundtag == null || compoundtag.getCompound("EntityTag").isEmpty() && compoundtag.getString("DragonHornEntityID").isEmpty()) {
-                    if (player.level().isClientSide) {
+                if (compoundtag == null || compoundtag.getCompoundOrEmpty("EntityTag").isEmpty() && compoundtag.getStringOr("DragonHornEntityID", "").isEmpty()) {
+                    if (player.level().isClientSide()) {
                         return InteractionResult.SUCCESS;
                     } else {
                         CompoundTag compoundtag1 = new CompoundTag();
 
                         try {
-                            ResourceLocation resourcelocation = BuiltInRegistries.ENTITY_TYPE.getKey(dragon.getType());
+                            Identifier resourcelocation = BuiltInRegistries.ENTITY_TYPE.getKey(dragon.getType());
                             if (resourcelocation == null
-                                || !dragon.save(compoundtag1)
-                                || !compoundtag1.hasUUID("UUID")
-                                || !dragon.getUUID().equals(compoundtag1.getUUID("UUID"))
+                                || !WorldData.save(dragon, compoundtag1)
+                                || !compoundtag1.read("UUID", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+                                || !dragon.getUUID().equals(compoundtag1.read("UUID", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())
                                 || player.getItemInHand(hand) != itemstack
                                 || dragon.isRemoved()) {
                                 return InteractionResult.FAIL;

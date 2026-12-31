@@ -9,7 +9,7 @@ import net.minecraft.world.entity.Mob;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * 1.2: 人形龙在"站定/坐着"时不要被原版 {@code Mob#tickHeadTurn} 拽着改身体朝向。
@@ -31,7 +31,7 @@ public abstract class HumanoidIdleLookBodyMixin {
     @Inject(remap = false, method = {"tickHeadTurn"},
         at = {@At("HEAD")},
         cancellable = true)
-    private void dragonmaid$preserveAim(float bodyYaw, float movement, CallbackInfoReturnable<Float> callback) {
+    private void dragonmaid$preserveAim(float bodyYaw, CallbackInfo callback) {
         if (!((Object)this instanceof DragonBaseEntity dragon)) {
             return;
         }
@@ -40,7 +40,7 @@ public abstract class HumanoidIdleLookBodyMixin {
             float facing = dragon.getYRot();
             dragon.setYBodyRot(facing);
             dragon.setYHeadRot(Mth.rotateIfNecessary(dragon.getYHeadRot(), facing, (float)dragon.getMaxHeadYRot()));
-            callback.setReturnValue(movement);
+            callback.cancel();
             return;
         }
 
@@ -58,21 +58,21 @@ public abstract class HumanoidIdleLookBodyMixin {
                 && !dragon.isPassenger()
                 && !dragon.isVehicle()
                 && dragon.onGround()
-                && !dragon.isInWaterOrBubble()
+                && !dragon.isInWater()
                 && !dragon.isInLava()
                 && !dragon.isTackling()
                 && !dragon.isBreathingFire()
                 && DragonForms.state(dragon).dragonmaid$getAction() == 0
                 && !(d0 * d0 + d1 * d1 >= 4.0E-4)
                 && !(dragon.getDeltaMovement().horizontalDistanceSqr() >= 4.0E-4)) {
-                callback.setReturnValue(movement);
+                callback.cancel();
                 return;
             }
         }
 
         if (HumanoidIdleLook.seatedGlance(dragon)) {
             HumanoidIdleLook.limitSeatedHead(dragon);
-            callback.setReturnValue(movement);
+            callback.cancel();
         }
     }
 }

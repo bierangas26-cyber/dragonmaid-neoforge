@@ -142,6 +142,8 @@ final class ArticulatedArmorMesh {
         }
 
         @Override
+        public VertexConsumer setColor(int color) { return this; }
+        public VertexConsumer setLineWidth(float width) { return this; }
         public VertexConsumer addVertex(float x, float y, float z) {
             this.flush();
             this.x = x;

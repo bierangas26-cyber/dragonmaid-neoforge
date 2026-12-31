@@ -7,18 +7,10 @@
     " B "
   ],
   "key": {
-    "N": {
-      "item": "minecraft:name_tag"
-    },
-    "F": {
-      "item": "minecraft:spore_blossom"
-    },
-    "H": {
-      "tag": "iceandfire:dragon_hearts"
-    },
-    "B": {
-      "tag": "iceandfire:dragon_bloods"
-    }
+    "N": "minecraft:name_tag",
+    "F": "minecraft:spore_blossom",
+    "H": "#iceandfire:dragon_hearts",
+    "B": "#iceandfire:dragon_bloods"
   },
   "result": {
     "id": "dragonmaid:natural_dragon_heart_necklace",

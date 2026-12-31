@@ -29,7 +29,7 @@ public final class EntityDataCompat {
         if (!root.contains(ROOT)) {
             root.put(ROOT, new CompoundTag());
         }
-        return root.getCompound(ROOT);
+        return root.getCompoundOrEmpty(ROOT);
     }
 
     public static boolean hasTag(Entity entity) {

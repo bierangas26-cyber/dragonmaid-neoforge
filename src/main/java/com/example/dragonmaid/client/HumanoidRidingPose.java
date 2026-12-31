@@ -4,7 +4,7 @@ import com.example.dragonmaid.accessory.MiniatureForm;
 import com.example.dragonmaid.combat.BladeMotion;
 import com.example.dragonmaid.combat.DragonShield;
 import com.example.dragonmaid.combat.HumanoidRoar;
-import com.example.dragonmaid.config.HumanoidRidingConfig;
+import com.example.dragonmaid.config.DragonMaidClientConfig;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidGroundMount;
 import com.example.dragonmaid.movement.HumanoidFlight;
@@ -13,18 +13,19 @@ import com.iafenvoy.iceandfire.entity.LightningDragonEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 
 @EventBusSubscriber(
    modid = "dragonmaid",
@@ -58,17 +59,17 @@ public final class HumanoidRidingPose {
 
    private static DragonBaseEntity carriedDragon(AbstractClientPlayer player, float partial) {
       DragonBaseEntity dragon = mount(player);
-      return dragon != null && appearance(dragon, partial) == HumanoidRidingConfig.Appearance.PLAYER_CARRIES_DRAGON ? dragon : null;
+      return dragon != null && appearance(dragon, partial) == DragonMaidClientConfig.Appearance.PLAYER_CARRIES_DRAGON ? dragon : null;
    }
 
-   static HumanoidRidingConfig.Appearance appearance(DragonBaseEntity dragon, float partial) {
-      HumanoidRidingConfig.Appearance configured = HumanoidRidingConfig.appearance(dragon);
-      if (configured == HumanoidRidingConfig.Appearance.PIGGYBACK) {
+   static DragonMaidClientConfig.Appearance appearance(DragonBaseEntity dragon, float partial) {
+      DragonMaidClientConfig.Appearance configured = DragonMaidClientConfig.appearance(dragon);
+      if (configured == DragonMaidClientConfig.Appearance.PIGGYBACK) {
          return configured;
-      } else if (configured == HumanoidRidingConfig.Appearance.PLAYER_CARRIES_DRAGON && HumanoidFlight.phase(dragon) != HumanoidFlight.Phase.GROUND) {
-         return HumanoidRidingConfig.Appearance.PIGGYBACK;
+      } else if (configured == DragonMaidClientConfig.Appearance.PLAYER_CARRIES_DRAGON && HumanoidFlight.phase(dragon) != HumanoidFlight.Phase.GROUND) {
+         return DragonMaidClientConfig.Appearance.PIGGYBACK;
       } else {
-         return combatPose(dragon, partial) ? HumanoidRidingConfig.Appearance.PIGGYBACK : configured;
+         return combatPose(dragon, partial) ? DragonMaidClientConfig.Appearance.PIGGYBACK : configured;
       }
    }
 
@@ -124,15 +125,20 @@ public final class HumanoidRidingPose {
       }
    }
 
+   public static AbstractClientPlayer player(AvatarRenderState state) {
+      var level = Minecraft.getInstance().level;
+      return level != null && level.getEntity(state.id) instanceof AbstractClientPlayer player ? player : null;
+   }
+
    public static boolean placePlayer(AbstractClientPlayer player, PoseStack pose, float partial) {
       DragonBaseEntity dragon = mount(player);
       if (dragon == null) {
          return false;
       } else {
-         HumanoidRidingConfig.Appearance appearance = appearance(dragon, partial);
+         DragonMaidClientConfig.Appearance appearance = appearance(dragon, partial);
          float yaw = Mth.rotLerp(partial, dragon.yBodyRotO, dragon.yBodyRot);
          Vec3 offset = dragon.getPosition(partial).subtract(player.getPosition(partial));
-         if (appearance == HumanoidRidingConfig.Appearance.PIGGYBACK) {
+         if (appearance == DragonMaidClientConfig.Appearance.PIGGYBACK) {
             offset = offset.add(Vec3.directionFromRotation(0.0F, yaw).scale(-0.42 * (double)DragonForms.modelScale(dragon)))
                .add(0.0, (double)DragonForms.height(dragon) * 0.62 - 0.7, 0.0);
          }
@@ -143,12 +149,9 @@ public final class HumanoidRidingPose {
       }
    }
 
-   public static HumanoidRidingPose.PlayerParts animatePlayer(PlayerModel<?> model, AbstractClientPlayer player, float partial) {
+   public static void animatePlayer(PlayerModel model, AbstractClientPlayer player, float partial) {
       DragonBaseEntity dragon = mount(player);
-      if (dragon == null) {
-         return null;
-      } else {
-         HumanoidRidingPose.PlayerParts previous = new HumanoidRidingPose.PlayerParts(model);
+      if (dragon != null) {
          switch (appearance(dragon, partial)) {
             case PLAYER_CARRIES_DRAGON:
                CARRIER_HEAD.apply(model.head, 0.0F, 0.0F);
@@ -177,14 +180,6 @@ public final class HumanoidRidingPose {
                model.rightArm.setRotation(-1.18F, -0.15F, 0.15F);
                model.leftArm.setRotation(-1.18F, 0.15F, -0.15F);
          }
-
-         model.hat.copyFrom(model.head);
-         model.jacket.copyFrom(model.body);
-         model.rightSleeve.copyFrom(model.rightArm);
-         model.leftSleeve.copyFrom(model.leftArm);
-         model.rightPants.copyFrom(model.rightLeg);
-         model.leftPants.copyFrom(model.leftLeg);
-         return previous;
       }
    }
 
@@ -192,41 +187,6 @@ public final class HumanoidRidingPose {
       void apply(ModelPart part, float verticalOffset, float forwardOffset) {
          part.setPos(this.x, this.y + verticalOffset, this.z + forwardOffset);
          part.setRotation(this.pitch * (float) (Math.PI / 180.0), this.yaw * (float) (Math.PI / 180.0), this.roll * (float) (Math.PI / 180.0));
-      }
-   }
-
-   public static final class PlayerParts {
-      private final ModelPart[] parts;
-      private final net.minecraft.client.model.geom.PartPose[] poses;
-
-      private PlayerParts(PlayerModel<?> model) {
-         this.parts = new ModelPart[]{
-            model.head,
-            model.body,
-            model.rightArm,
-            model.leftArm,
-            model.rightLeg,
-            model.leftLeg,
-            model.hat,
-            model.jacket,
-            model.rightSleeve,
-            model.leftSleeve,
-            model.rightPants,
-            model.leftPants
-         };
-         this.poses = new net.minecraft.client.model.geom.PartPose[this.parts.length];
-
-         for (int i = 0; i < this.parts.length; i++) {
-            this.poses[i] = this.parts[i].storePose();
-         }
-      }
-
-      public void restore() {
-         for (int i = 0; i < this.parts.length; i++) {
-            net.minecraft.client.model.geom.PartPose saved = this.poses[i];
-            this.parts[i].setPos(saved.x, saved.y, saved.z);
-            this.parts[i].setRotation(saved.xRot, saved.yRot, saved.zRot);
-         }
       }
    }
 }

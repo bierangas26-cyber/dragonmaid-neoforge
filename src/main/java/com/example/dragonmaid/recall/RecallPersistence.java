@@ -7,7 +7,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
@@ -19,7 +19,7 @@ public final class RecallPersistence {
 
     public static void saveEntityChunk(ServerLevel level, ChunkPos chunk) {
         RecallEntityManagerAccessor recallentitymanageraccessor = (RecallEntityManagerAccessor)((RecallServerLevelAccessor)level).dragonmaid$entityManager();
-        if (!recallentitymanageraccessor.dragonmaid$storeChunk(chunk.toLong(), ignored -> {
+        if (!recallentitymanageraccessor.dragonmaid$storeChunk(chunk.pack(), ignored -> {
         })) {
             throw new IllegalStateException("Recall destination entities are not loaded yet");
         } else {
@@ -28,7 +28,7 @@ public final class RecallPersistence {
     }
 
     static void checkpoint(ServerLevel storageLevel, RecallLedger.Entry entry) {
-        ServerLevel serverlevel = storageLevel.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(entry.dimension())));
+        ServerLevel serverlevel = storageLevel.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(entry.dimension())));
         if (serverlevel == null) {
             throw new IllegalStateException("Recall destination dimension is missing");
         } else {
@@ -50,9 +50,9 @@ public final class RecallPersistence {
                     throw new IllegalStateException("Recall destination entity chunk was not saved", throwable);
                 }
 
-                for (Tag tag : compoundtag.getList("Entities", 10)) {
+                for (Tag tag : compoundtag.getListOrEmpty("Entities")) {
                     CompoundTag compoundtag1 = (CompoundTag)tag;
-                    if (compoundtag1.hasUUID("UUID") && compoundtag1.getUUID("UUID").equals(entry.holder()) && RecallTracking.matches(compoundtag1, entry)) {
+                    if (compoundtag1.read("UUID", net.minecraft.core.UUIDUtil.CODEC).isPresent() && compoundtag1.read("UUID", net.minecraft.core.UUIDUtil.CODEC).orElseThrow().equals(entry.holder()) && RecallTracking.matches(compoundtag1, entry)) {
                         return;
                     }
                 }

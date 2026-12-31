@@ -1,5 +1,7 @@
 package com.example.dragonmaid.entity;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
@@ -24,14 +26,14 @@ public final class ReinforcedHornItemEntity extends ItemEntity {
         ReinforcedHornItemEntity reinforcedhornitementity = new ReinforcedHornItemEntity(
             (EntityType<? extends ItemEntity>)ModEntities.REINFORCED_HORN.get(), level
         );
-        reinforcedhornitementity.load(original.saveWithoutId(new CompoundTag()));
+        WorldData.load(reinforcedhornitementity, WorldData.snapshot(original));
         reinforcedhornitementity.setItem(stack.copy());
         return reinforcedhornitementity;
     }
 
     public void tick() {
-        if (!this.level().isClientSide && !this.getItem().isEmpty()) {
-            boolean flag = this.getY() < (double)this.level().getMinBuildHeight() + 1.0;
+        if (!this.level().isClientSide() && !this.getItem().isEmpty()) {
+            boolean flag = this.getY() < (double)this.level().getMinY() + 1.0;
             boolean flag1 = this.isInWater() || this.isInLava();
             if (flag || flag1) {
                 this.rising = true;
@@ -40,7 +42,7 @@ public final class ReinforcedHornItemEntity extends ItemEntity {
                 Vec3 vec3 = this.getDeltaMovement();
                 double d0 = flag ? 0.16 : 0.08;
                 this.setDeltaMovement(vec3.x * 0.85, d0, vec3.z * 0.85);
-                this.hasImpulse = true;
+                this.needsSync = true;
                 this.fallDistance = 0.0F;
             } else if (this.rising || this.hovering) {
                 this.rising = false;
@@ -48,7 +50,7 @@ public final class ReinforcedHornItemEntity extends ItemEntity {
                 this.setNoGravity(true);
                 if (this.getDeltaMovement().lengthSqr() != 0.0) {
                     this.setDeltaMovement(Vec3.ZERO);
-                    this.hasImpulse = true;
+                    this.needsSync = true;
                 }
 
                 this.fallDistance = 0.0F;
@@ -73,16 +75,16 @@ public final class ReinforcedHornItemEntity extends ItemEntity {
     protected void onBelowWorld() {
     }
 
-    public void addAdditionalSaveData(CompoundTag tag) {
+    public void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput tag) {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("DragonMaidHornRising", this.rising);
         tag.putBoolean("DragonMaidHornHovering", this.hovering);
     }
 
-    public void readAdditionalSaveData(CompoundTag tag) {
+    public void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput tag) {
         super.readAdditionalSaveData(tag);
-        this.rising = tag.getBoolean("DragonMaidHornRising");
-        this.hovering = tag.getBoolean("DragonMaidHornHovering");
+        this.rising = tag.getBooleanOr("DragonMaidHornRising", false);
+        this.hovering = tag.getBooleanOr("DragonMaidHornHovering", false);
         this.setUnlimitedLifetime();
         this.lifespan = Integer.MAX_VALUE;
         if (this.rising || this.hovering) {

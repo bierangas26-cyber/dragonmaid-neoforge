@@ -11,7 +11,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -67,7 +67,7 @@ public final class DragonRecallAltarBlock extends Block implements EntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             return (world, pos, blockState, entity) -> {
                 if (entity instanceof RecallAltarBlockEntity altar) {
                     altar.animate(world);
@@ -85,17 +85,17 @@ public final class DragonRecallAltarBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
         // Let block placement win when the player is holding a block; every other held item opens the altar.
         if (stack.getItem() instanceof BlockItem) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
 
         InteractionResult result = openRecallScreen(level, pos, player);
         return result.consumesAction()
-            ? ItemInteractionResult.sidedSuccess(level.isClientSide)
-            : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            ? InteractionResult.SUCCESS
+            : InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
     private InteractionResult openRecallScreen(Level level, BlockPos pos, Player player) {
@@ -113,11 +113,6 @@ public final class DragonRecallAltarBlock extends Block implements EntityBlock {
             );
         }
 
-        return InteractionResult.sidedSuccess(level.isClientSide);
-    }
-
-    @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.dragonmaid.dragon_recall_altar"));
+        return InteractionResult.SUCCESS;
     }
 }

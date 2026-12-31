@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "  B",
+    " B ",
+    "HL "
+  ],
+  "key": {
+    "B": "iceandfire:dragonsteel_lightning_ingot",
+    "H": "iceandfire:witherbone",
+    "L": "minecraft:string"
+  },
+  "result": {
+    "id": "dragonmaid:dragonsteel_lightning_katana"
+  }
+}

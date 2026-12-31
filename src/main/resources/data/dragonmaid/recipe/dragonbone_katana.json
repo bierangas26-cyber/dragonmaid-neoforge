@@ -7,15 +7,9 @@
     "HL "
   ],
   "key": {
-    "B": {
-      "item": "iceandfire:dragonbone"
-    },
-    "H": {
-      "item": "iceandfire:witherbone"
-    },
-    "L": {
-      "item": "minecraft:string"
-    }
+    "B": "iceandfire:dragonbone",
+    "H": "iceandfire:witherbone",
+    "L": "minecraft:string"
   },
   "result": {
     "id": "dragonmaid:dragonbone_katana"

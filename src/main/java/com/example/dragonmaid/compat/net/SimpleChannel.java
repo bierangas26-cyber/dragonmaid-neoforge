@@ -1,5 +1,6 @@
 package com.example.dragonmaid.compat.net;
 
+import com.example.dragonmaid.network.DragonNetwork;
 import io.netty.buffer.Unpooled;
 import java.util.HashMap;
 import java.util.Map;
@@ -8,6 +9,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -21,14 +23,20 @@ public final class SimpleChannel {
     public <T> void registerMessage(int id, Class<T> type, BiConsumer<T, FriendlyByteBuf> encoder,
             Function<FriendlyByteBuf, T> decoder,
             BiConsumer<T, Supplier<NetworkEvent.Context>> handler, Optional<NetworkDirection> direction) {
-        registerMessage(id, type, encoder, decoder, handler);
+        register(id, type, encoder, decoder, handler, direction.orElse(null));
     }
 
-    @SuppressWarnings("unchecked")
     public <T> void registerMessage(int id, Class<T> type, BiConsumer<T, FriendlyByteBuf> encoder,
             Function<FriendlyByteBuf, T> decoder,
             BiConsumer<T, Supplier<NetworkEvent.Context>> handler) {
-        ENTRIES.put(id, new Entry(id, (BiConsumer<Object, FriendlyByteBuf>) encoder,
+        register(id, type, encoder, decoder, handler, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> void register(int id, Class<T> type, BiConsumer<T, FriendlyByteBuf> encoder,
+            Function<FriendlyByteBuf, T> decoder, BiConsumer<T, Supplier<NetworkEvent.Context>> handler,
+            NetworkDirection direction) {
+        ENTRIES.put(id, new Entry(direction, (BiConsumer<Object, FriendlyByteBuf>) encoder,
                 (Function<FriendlyByteBuf, Object>) decoder,
                 (BiConsumer<Object, Supplier<NetworkEvent.Context>>) handler));
         IDS.put(type, id);
@@ -51,47 +59,60 @@ public final class SimpleChannel {
 
     public void sendToServer(Object message) {
         CompatPayload payload = encode(message);
-        if (payload != null) { net.neoforged.neoforge.network.PacketDistributor.sendToServer(payload); }
+        if (payload != null) { net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(payload); }
     }
 
     private CompatPayload encode(Object message) {
         Integer id = IDS.get(message.getClass());
         if (id == null) { return null; }
         // NOTE: id 已由 CompatPayload.CODEC 在 wire 层写出；这里 data 里**只放消息体**。
-        // 旧实现多写了一次 id -> 解码端把 id 当第一个字段读掉，导致 ResourceLocation 等字段整体错位
-        // （客户端日志: ResourceLocationException "Non [a-z0-9/._-] character ... minecraft:\u0013min"，0x13 就是 message id）。
+        // 旧实现多写了一次 id -> 解码端把 id 当第一个字段读掉，导致 Identifier 等字段整体错位
+        // （客户端日志: IdentifierException "Non [a-z0-9/._-] character ... minecraft:\u0013min"，0x13 就是 message id）。
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        ENTRIES.get(id).encoder.accept(message, buf);
-        byte[] data = new byte[buf.readableBytes()];
-        buf.readBytes(data);
-        return new CompatPayload(id, data);
+        try {
+            ENTRIES.get(id).encoder.accept(message, buf);
+            byte[] data = new byte[buf.readableBytes()];
+            buf.readBytes(data);
+            return new CompatPayload(id, data);
+        } finally {
+            buf.release();
+        }
     }
 
     public static void bootstrap(RegisterPayloadHandlersEvent event) {
         if (payloadRegistered) { return; }
         payloadRegistered = true;
-        PayloadRegistrar registrar = event.registrar("1");
-        registrar.playBidirectional(CompatPayload.TYPE, CompatPayload.CODEC, SimpleChannel::handle);
+        PayloadRegistrar registrar = event.registrar(DragonNetwork.protocolVersion());
+        // The 3-argument overload in NeoForge 26 registers only the server handler.
+        registrar.playBidirectional(CompatPayload.TYPE, CompatPayload.CODEC, SimpleChannel::handle, SimpleChannel::handle);
     }
 
     private static void handle(CompatPayload payload, IPayloadContext context) {
         Entry entry = ENTRIES.get(payload.id());
         if (entry == null) { return; }
+        NetworkDirection incoming = context.flow() == PacketFlow.SERVERBOUND
+                ? NetworkDirection.PLAY_TO_SERVER : NetworkDirection.PLAY_TO_CLIENT;
+        if (entry.direction != null && entry.direction != incoming) { return; }
+
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.wrappedBuffer(payload.data()));
-        Object message = entry.decoder.apply(buf);
-        NetworkEvent.Context shim = new NetworkEvent.Context(context);
-        entry.handler.accept(message, () -> shim);
+        try {
+            Object message = entry.decoder.apply(buf);
+            NetworkEvent.Context shim = new NetworkEvent.Context(context);
+            entry.handler.accept(message, () -> shim);
+        } finally {
+            buf.release();
+        }
     }
 
     private static final class Entry {
-        final int id;
+        final NetworkDirection direction;
         final BiConsumer<Object, FriendlyByteBuf> encoder;
         final Function<FriendlyByteBuf, Object> decoder;
         final BiConsumer<Object, Supplier<NetworkEvent.Context>> handler;
 
-        Entry(int id, BiConsumer<Object, FriendlyByteBuf> encoder, Function<FriendlyByteBuf, Object> decoder,
+        Entry(NetworkDirection direction, BiConsumer<Object, FriendlyByteBuf> encoder, Function<FriendlyByteBuf, Object> decoder,
                 BiConsumer<Object, Supplier<NetworkEvent.Context>> handler) {
-            this.id = id;
+            this.direction = direction;
             this.encoder = encoder;
             this.decoder = decoder;
             this.handler = handler;

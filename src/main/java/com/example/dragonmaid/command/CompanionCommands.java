@@ -1,5 +1,7 @@
 package com.example.dragonmaid.command;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.accessory.DragonHands;
 import com.example.dragonmaid.compat.StackCodec;
 import com.example.dragonmaid.data.DragonForms;
@@ -75,7 +77,7 @@ public final class CompanionCommands {
             .executes(c -> help((CommandSourceStack)c.getSource()));
         root.then(Commands.literal("help").executes(c -> help((CommandSourceStack)c.getSource())));
         LiteralArgumentBuilder<CommandSourceStack> teleport = (LiteralArgumentBuilder<CommandSourceStack>)Commands.literal("teleport")
-            .requires(s -> s.hasPermission(2));
+            .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
 
         for (String mode : List.of("on", "off", "status")) {
             teleport.then(
@@ -98,7 +100,7 @@ public final class CompanionCommands {
         root.then(teleport);
 
         for (String kind : List.of("age", "hunger")) {
-            LiteralArgumentBuilder<CommandSourceStack> branch = (LiteralArgumentBuilder<CommandSourceStack>)Commands.literal(kind).requires(s -> s.hasPermission(2));
+            LiteralArgumentBuilder<CommandSourceStack> branch = (LiteralArgumentBuilder<CommandSourceStack>)Commands.literal(kind).requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
 
             for (String action : List.of("set", "add", "remove")) {
                 RequiredArgumentBuilder<CommandSourceStack, Integer> amount = Commands.argument(
@@ -121,7 +123,7 @@ public final class CompanionCommands {
                 )
         );
         root.then(
-            ((LiteralArgumentBuilder)Commands.literal("egg").requires(s -> s.hasPermission(2)))
+            ((LiteralArgumentBuilder)Commands.literal("egg").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)))
                 .then(
                     Commands.literal("remaining")
                         .then(
@@ -191,18 +193,18 @@ public final class CompanionCommands {
             result.put(a.uuid(), new CompanionCommands.View(a.uuid(), a.species(), a.name(), a.dimension(), a.position(), a.fields(), null));
         }
 
-        for (ServerLevel level : player.server.getAllLevels()) {
+        for (ServerLevel level : player.level().getServer().getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
                 if (entity instanceof DragonBaseEntity) {
                     DragonBaseEntity d = (DragonBaseEntity)entity;
-                    if (player.getUUID().equals(d.getOwnerUUID())
+                    if (player.getUUID().equals(WorldData.ownerId(d))
                         && d.isTame()
                         && !DragonForms.state(d).dragonmaid$isExecuted()
                         && (d.isAlive() || HumanoidLife.isInjured(d))) {
                         result.put(
                             d.getUUID(),
                             new CompanionCommands.View(
-                                d.getUUID(), species(d), d.getName().getString(), level.dimension().location().toString(), d.position(), Map.of(), d
+                                d.getUUID(), species(d), d.getName().getString(), level.dimension().identifier().toString(), d.position(), Map.of(), d
                             )
                         );
                     }
@@ -237,7 +239,7 @@ public final class CompanionCommands {
             }
 
             UUID wanted = identity;
-            String dimension = player.level().dimension().location().toString();
+            String dimension = player.level().dimension().identifier().toString();
             return views(player)
                 .stream()
                 .filter(
@@ -257,7 +259,7 @@ public final class CompanionCommands {
     }
 
     public static int modify(CommandSourceStack source, String operation, int amount, String species, String name, String count) throws CommandSyntaxException {
-        if (!source.hasPermission(2)) {
+        if (!net.minecraft.commands.Commands.LEVEL_GAMEMASTERS.check(source.permissions())) {
             throw error("permission");
         } else {
             ServerPlayer player = source.getPlayerOrException();
@@ -322,9 +324,9 @@ public final class CompanionCommands {
                 source.sendSuccess(
                     () -> Component.literal(v.name() + " [" + v.uuid() + "]")
                             .withStyle(
-                                s -> s.withClickEvent(new ClickEvent(Action.SUGGEST_COMMAND, command))
+                                s -> s.withClickEvent(new ClickEvent.SuggestCommand(command))
                                         .withHoverEvent(
-                                            new HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, Component.translatable("debug.dragonmaid.uuid_hint"))
+                                            new HoverEvent.ShowText(Component.translatable("debug.dragonmaid.uuid_hint"))
                                         )
                             ),
                     false
@@ -343,8 +345,8 @@ public final class CompanionCommands {
     public static Component copy(Component label, String value) {
         return label.copy()
             .withStyle(
-                s -> s.withClickEvent(new ClickEvent(Action.COPY_TO_CLIPBOARD, value))
-                        .withHoverEvent(new HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, Component.translatable("debug.dragonmaid.copy")))
+                s -> s.withClickEvent(new ClickEvent.CopyToClipboard(value))
+                        .withHoverEvent(new HoverEvent.ShowText(Component.translatable("debug.dragonmaid.copy")))
             );
     }
 
@@ -354,10 +356,10 @@ public final class CompanionCommands {
         fields.put("name", d.getName().getString());
         fields.put("species", species(d));
         fields.put("age", d.getAgeInDays() + " d (" + d.getAgeInTicks() + " ticks)");
-        fields.put("owner", d.getOwnerUUID() + (d.getOwner() != null ? " (" + d.getOwner().getName().getString() + ")" : ""));
+        fields.put("owner", WorldData.ownerId(d) + (d.getOwner() != null ? " (" + d.getOwner().getName().getString() + ")" : ""));
         fields.put("hunger", Integer.toString(d.getHunger()));
         fields.put("health", d.getHealth() + " / " + d.getMaxHealth());
-        fields.put("position", d.level().dimension().location() + " " + d.getX() + " " + d.getY() + " " + d.getZ());
+        fields.put("position", d.level().dimension().identifier() + " " + d.getX() + " " + d.getY() + " " + d.getZ());
         fields.put("uuid", d.getUUID().toString());
         fields.put("equipment", contents(d.dragonInventory) + "; hands=" + contents(DragonHands.inventory(d)));
         fields.put("inventory", contents(state.dragonmaid$getStorage()));
@@ -394,12 +396,12 @@ public final class CompanionCommands {
         if (snapshot.isEmpty()) {
             return result;
         } else {
-            result.put("hunger", Integer.toString(snapshot.getInt("Hunger")));
-            result.put("health", Float.toString(snapshot.getFloat("Health")));
-            CompoundTag maid = snapshot.getCompound("DragonMaid");
-            result.put("inventory", maid.getList("Storage", 10).toString());
-            result.put("accessories", maid.getList("Accessories", 10).toString());
-            result.put("equipment", snapshot.getList("Items", 10) + "; hands=" + snapshot.getCompound("DragonMaidHands"));
+            result.put("hunger", Integer.toString(snapshot.getIntOr("Hunger", 0)));
+            result.put("health", Float.toString(snapshot.getFloatOr("Health", 0F)));
+            CompoundTag maid = snapshot.getCompoundOrEmpty("DragonMaid");
+            result.put("inventory", maid.getListOrEmpty("Storage").toString());
+            result.put("accessories", maid.getListOrEmpty("Accessories").toString());
+            result.put("equipment", snapshot.getListOrEmpty("Items") + "; hands=" + snapshot.getCompoundOrEmpty("DragonMaidHands"));
             return result;
         }
     }

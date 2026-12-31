@@ -1,19 +1,18 @@
 package com.example.dragonmaid.client;
 
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.util.Mth;
 
-public final class FadingBreathParticle extends TextureSheetParticle {
+public final class FadingBreathParticle extends SingleQuadParticle {
     private final SpriteSet sprites;
     private final BreathParticleStyle style;
     private final float originalSize;
     private float sizeMultiplier = 1.0F;
 
     FadingBreathParticle(ClientLevel level, double x, double y, double z, double dx, double dy, double dz, SpriteSet sprites, BreathParticleStyle style) {
-        super(level, x, y, z, dx, dy, dz);
+        super(level, x, y, z, dx, dy, dz, sprites.get(0, 1));
         this.sprites = sprites;
         this.style = style;
         this.hasPhysics = false;
@@ -109,11 +108,11 @@ public final class FadingBreathParticle extends TextureSheetParticle {
         }
     }
 
-    public ParticleRenderType getRenderType() {
-        return this.style.solid ? ParticleRenderType.PARTICLE_SHEET_OPAQUE : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    @Override protected Layer getLayer() {
+        return this.style.solid ? Layer.OPAQUE : Layer.TRANSLUCENT;
     }
 
-    public int getLightColor(float partial) {
-        return this.style.glow ? 15728880 : super.getLightColor(partial);
+    public int getLightCoords(float partial) {
+        return this.style.glow ? 15728880 : super.getLightCoords(partial);
     }
 }

@@ -101,13 +101,13 @@ public final class BladeCompat {
         EntityType<?> type = target.getType();
         int sharpness = enchantLevel(stack, Enchantments.SHARPNESS);
         float bonus = sharpness == 0 ? 0.0F : 0.5F * (sharpness + 1);
-        if (type.is(EntityTypeTags.SENSITIVE_TO_IMPALING)) {
+        if (type.builtInRegistryHolder().is(EntityTypeTags.SENSITIVE_TO_IMPALING)) {
             bonus += 2.5F * enchantLevel(stack, Enchantments.IMPALING);
         }
-        if (type.is(EntityTypeTags.SENSITIVE_TO_SMITE)) {
+        if (type.builtInRegistryHolder().is(EntityTypeTags.SENSITIVE_TO_SMITE)) {
             bonus += 2.5F * (float) enchantLevel(stack, Enchantments.SMITE);
         }
-        if (type.is(EntityTypeTags.ARTHROPOD) || type.is(EntityTypeTags.SENSITIVE_TO_BANE_OF_ARTHROPODS)) {
+        if (type.builtInRegistryHolder().is(EntityTypeTags.ARTHROPOD) || type.builtInRegistryHolder().is(EntityTypeTags.SENSITIVE_TO_BANE_OF_ARTHROPODS)) {
             bonus += 2.5F * (float) enchantLevel(stack, Enchantments.BANE_OF_ARTHROPODS);
         }
         return bonus;

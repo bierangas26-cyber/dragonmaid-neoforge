@@ -1,0 +1,33 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "dragonmaid:iceorfire",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "dragonmaid:item/reinforced_dragon_horn"
+    },
+    "entries": [
+      {
+        "threshold": 0.25,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonmaid:item/reinforced_dragon_horn_fire"
+        }
+      },
+      {
+        "threshold": 0.5,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonmaid:item/reinforced_dragon_horn_ice"
+        }
+      },
+      {
+        "threshold": 0.75,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonmaid:item/reinforced_dragon_horn_lightning"
+        }
+      }
+    ]
+  }
+}

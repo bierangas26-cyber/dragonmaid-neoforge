@@ -9,13 +9,13 @@ import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 
-public record MiniatureSizeMessage(ResourceLocation dimension, int id, UUID uuid, boolean small, boolean worn) {
+public record MiniatureSizeMessage(Identifier dimension, int id, UUID uuid, boolean small, boolean worn) {
     public static MiniatureSizeMessage of(DragonBaseEntity dragon) {
         return new MiniatureSizeMessage(
-            dragon.level().dimension().location(),
+            dragon.level().dimension().identifier(),
             dragon.getId(),
             dragon.getUUID(),
             MiniatureForm.isSmall(dragon),
@@ -24,7 +24,7 @@ public record MiniatureSizeMessage(ResourceLocation dimension, int id, UUID uuid
     }
 
     public static void encode(MiniatureSizeMessage m, FriendlyByteBuf out) {
-        out.writeResourceLocation(m.dimension);
+        out.writeIdentifier(m.dimension);
         out.writeVarInt(m.id);
         out.writeUUID(m.uuid);
         out.writeBoolean(m.small);
@@ -32,7 +32,7 @@ public record MiniatureSizeMessage(ResourceLocation dimension, int id, UUID uuid
     }
 
     public static MiniatureSizeMessage decode(FriendlyByteBuf in) {
-        return new MiniatureSizeMessage(in.readResourceLocation(), in.readVarInt(), in.readUUID(), in.readBoolean(), in.readBoolean());
+        return new MiniatureSizeMessage(in.readIdentifier(), in.readVarInt(), in.readUUID(), in.readBoolean(), in.readBoolean());
     }
 
     public static void handle(MiniatureSizeMessage m, Supplier<Context> ctx) {
@@ -45,7 +45,7 @@ public record MiniatureSizeMessage(ResourceLocation dimension, int id, UUID uuid
         static void accept(MiniatureSizeMessage m) {
             ClientLevel level = Minecraft.getInstance().level;
             if (level != null
-                && level.dimension().location().equals(m.dimension)
+                && level.dimension().identifier().equals(m.dimension)
                 && level.getEntity(m.id) instanceof DragonBaseEntity dragon
                 && dragon.getUUID().equals(m.uuid)) {
                 MiniatureForm.setState(dragon, m.small, m.worn);

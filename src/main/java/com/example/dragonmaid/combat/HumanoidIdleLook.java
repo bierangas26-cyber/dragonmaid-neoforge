@@ -31,7 +31,7 @@ public final class HumanoidIdleLook {
 
    public HumanoidIdleLook(final DragonBaseEntity dragon) {
       this.dragon = dragon;
-      this.selector = new GoalSelector(() -> dragon.level().getProfiler());
+      this.selector = new GoalSelector();
       this.selector
          .addGoal(
             1,
@@ -77,7 +77,7 @@ public final class HumanoidIdleLook {
    }
 
    public static boolean eligible(DragonBaseEntity dragon) {
-      return !dragon.level().isClientSide && poseAllowsLooking(dragon);
+      return !dragon.level().isClientSide() && poseAllowsLooking(dragon);
    }
 
    public static boolean seatedGlance(DragonBaseEntity dragon) {
@@ -100,10 +100,10 @@ public final class HumanoidIdleLook {
          && !dragon.isModelDead()
          && !dragon.isNoAi()
          && !dragon.isSleeping()
-         && (seated ? seatedSpecies && dragon.onGround() && !dragon.isInWaterOrBubble() : dragon.getCommand() != 1)
+         && (seated ? seatedSpecies && dragon.onGround() && !dragon.isInWater() : dragon.getCommand() != 1)
          && !dragon.isPassenger()
          && !dragon.isVehicle()
-         && (dragon.onGround() || dragon.isInWaterOrBubble() || airborne)
+         && (dragon.onGround() || dragon.isInWater() || airborne)
          && !dragon.isInLava()
          && dragon.getTarget() == null
          && !dragon.isTackling()
@@ -214,7 +214,7 @@ public final class HumanoidIdleLook {
    }
 
    public void reset() {
-      if (!this.dragon.level().isClientSide) {
+      if (!this.dragon.level().isClientSide()) {
          for (net.minecraft.world.entity.ai.goal.WrappedGoal wrapped : this.selector.getAvailableGoals()) {
          if (wrapped.isRunning()) {
             wrapped.stop();

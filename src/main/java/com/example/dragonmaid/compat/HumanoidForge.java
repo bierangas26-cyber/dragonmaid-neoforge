@@ -36,7 +36,6 @@ public final class HumanoidForge {
         return DragonForms.isHumanoid(dragon)
             && dragon.isTame()
             && dragon.getDragonStage() >= 3
-            && !DragonForms.state(dragon).dragonmaid$isRecoveryRest()
             && dragon.isAlive()
             && !dragon.isModelDead()
             && !dragon.isSleeping()
@@ -109,7 +108,7 @@ public final class HumanoidForge {
     }
 
     public static boolean tryWork(DragonBaseEntity dragon) {
-        if (dragon.level().isClientSide) {
+        if (dragon.level().isClientSide()) {
             return false;
         } else {
             DragonForgeBlockEntity tileentitydragonforge = readyCore(dragon, dragon.burningTarget);

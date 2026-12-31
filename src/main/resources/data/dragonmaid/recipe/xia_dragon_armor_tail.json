@@ -7,15 +7,9 @@
     "CBC"
   ],
   "key": {
-    "A": {
-      "item": "dragonmaid:service_dragon_armor_tail"
-    },
-    "B": {
-      "item": "minecraft:bamboo_block"
-    },
-    "C": {
-      "item": "minecraft:gold_nugget"
-    }
+    "A": "dragonmaid:service_dragon_armor_tail",
+    "B": "minecraft:bamboo_block",
+    "C": "minecraft:gold_nugget"
   },
   "result": {
     "id": "dragonmaid:xia_dragon_armor_tail",

@@ -1,5 +1,7 @@
 package com.example.dragonmaid.petrification;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidLife;
 import com.example.dragonmaid.item.ModItems;
@@ -63,8 +65,8 @@ public final class BasicDragonPetrification {
     }
 
     public static boolean isEligibleDragon(DragonBaseEntity dragon) {
-        boolean flag = dragon.isTame() && dragon.getOwnerUUID() != null;
-        boolean flag1 = !dragon.isTame() && dragon.getOwnerUUID() == null && DragonForms.isHumanoid(dragon);
+        boolean flag = dragon.isTame() && WorldData.ownerId(dragon) != null;
+        boolean flag1 = !dragon.isTame() && WorldData.ownerId(dragon) == null && DragonForms.isHumanoid(dragon);
         return (flag || flag1) && !DragonForms.state(dragon).dragonmaid$isExecuted() && (!dragon.isModelDead() || HumanoidLife.isInjured(dragon));
     }
 
@@ -76,12 +78,12 @@ public final class BasicDragonPetrification {
             CompoundTag compoundtag = null;
 
             try {
-                compoundtag = entitydragonbase.saveWithoutId(new CompoundTag());
+                compoundtag = WorldData.snapshot(entitydragonbase);
                 compoundtag.remove("Passengers");
                 CompoundTag compoundtag1 = compoundtag.copy();
                 CompoundTag compoundtag2 = new CompoundTag();
-                compoundtag2.putUUID("Dragon", entitydragonbase.getUUID());
-                compoundtag2.putUUID("Token", uuid);
+                compoundtag2.store("Dragon", net.minecraft.core.UUIDUtil.CODEC, entitydragonbase.getUUID());
+                compoundtag2.store("Token", net.minecraft.core.UUIDUtil.CODEC, uuid);
                 compoundtag2.putInt("Version", 1);
                 compoundtag1.put("DragonMaidPetrification", compoundtag2);
                 entitystonestatue.setTrappedTag(compoundtag1);
@@ -173,7 +175,7 @@ public final class BasicDragonPetrification {
     }
 
     public static InteractionResult restore(Player player, InteractionHand hand, StoneStatueEntity statue) {
-        if (player.level().isClientSide) {
+        if (player.level().isClientSide()) {
             return InteractionResult.SUCCESS;
         } else {
             if (player.level() instanceof ServerLevel serverlevel
@@ -182,8 +184,8 @@ public final class BasicDragonPetrification {
                 && !player.isSpectator()
                 && player.getItemInHand(hand).is((Item)ModItems.PETRIFICATION_REMEDY.get())
                 && inReach(player, statue)) {
-                CompoundTag compoundtag = statue.getTrappedTag().getCompound("DragonMaidPetrification");
-                if (!statue.getTrappedTag().contains("DragonMaidPetrification", 10)) {
+                CompoundTag compoundtag = statue.getTrappedTag().getCompoundOrEmpty("DragonMaidPetrification");
+                if (!WorldData.contains(statue.getTrappedTag(), "DragonMaidPetrification", 10)) {
                     return fail(
                         player,
                         statue.getTrappedEntityType() != IafEntities.FIRE_DRAGON.get()
@@ -194,13 +196,13 @@ public final class BasicDragonPetrification {
                     );
                 }
 
-                if (compoundtag.hasUUID("Dragon") && compoundtag.hasUUID("Token")) {
-                    UUID uuid = compoundtag.getUUID("Dragon");
+                if (compoundtag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent() && compoundtag.read("Token", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                    UUID uuid = compoundtag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
                     PetrificationLedger petrificationledger = PetrificationLedger.get(serverlevel);
                     PetrificationLedger.Entry petrificationledger$entry = petrificationledger.entry(uuid);
                     if (petrificationledger$entry != null
                         && petrificationledger$entry.active()
-                        && petrificationledger$entry.token().equals(compoundtag.getUUID("Token"))) {
+                        && petrificationledger$entry.token().equals(compoundtag.read("Token", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())) {
                         if (!petrificationledger.reserve(uuid)) {
                             return fail(player, "blocked");
                         }
@@ -217,18 +219,18 @@ public final class BasicDragonPetrification {
                             }
 
                             EntityType<?> entitytype = (EntityType<?>)EntityType.byString(petrificationledger$entry.type()).orElse(null);
-                            if (!((entitytype == null ? null : entitytype.create(serverlevel)) instanceof DragonBaseEntity entitydragonbase1)) {
+                            if (!((entitytype == null ? null : entitytype.create(serverlevel, net.minecraft.world.entity.EntitySpawnReason.LOAD)) instanceof DragonBaseEntity entitydragonbase1)) {
                                 return fail(player, "corrupt");
                             }
 
                             entitydragonbase = entitydragonbase1;
-                            entitydragonbase1.load(petrificationledger$entry.snapshot().copy());
+                            WorldData.load(entitydragonbase1, petrificationledger$entry.snapshot().copy());
                             if (!uuid.equals(entitydragonbase1.getUUID()) || !protects(entitydragonbase1)) {
                                 return fail(player, "corrupt");
                             }
 
-                            entitydragonbase1.setHealth(Math.min(entitydragonbase1.getMaxHealth(), petrificationledger$entry.snapshot().getFloat("Health")));
-                            entitydragonbase1.moveTo(statue.getX(), statue.getY(), statue.getZ(), statue.getYRot(), 0.0F);
+                            entitydragonbase1.setHealth(Math.min(entitydragonbase1.getMaxHealth(), petrificationledger$entry.snapshot().getFloatOr("Health", 0F)));
+                            entitydragonbase1.snapTo(statue.getX(), statue.getY(), statue.getZ(), statue.getYRot(), 0.0F);
                             entitydragonbase1.yBodyRot = entitydragonbase1.yBodyRotO = entitydragonbase1.yHeadRot = entitydragonbase1.yHeadRotO = statue.getYRot();
                             entitydragonbase1.setDeltaMovement(Vec3.ZERO);
                             entitydragonbase1.fallDistance = 0.0F;
@@ -271,7 +273,7 @@ public final class BasicDragonPetrification {
                                 0.0
                             );
                             serverlevel.playSound(null, entitydragonbase1.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.0F);
-                            player.displayClientMessage(Component.translatable("message.dragonmaid.petrification.success"), true);
+                            player.sendOverlayMessage(Component.translatable("message.dragonmaid.petrification.success"));
                             interactionresult = InteractionResult.CONSUME;
                         } catch (RuntimeException runtimeexception) {
                             if (!flag) {
@@ -319,7 +321,7 @@ public final class BasicDragonPetrification {
         Player player = context.getPlayer();
         if (player == null || player.isSpectator() || context.getClickedFace() != Direction.UP) {
             return InteractionResult.FAIL;
-        } else if (context.getLevel().isClientSide) {
+        } else if (context.getLevel().isClientSide()) {
             return InteractionResult.SUCCESS;
         } else if (context.getLevel() instanceof ServerLevel serverlevel) {
             ItemStack itemstack = context.getItemInHand();
@@ -328,20 +330,20 @@ public final class BasicDragonPetrification {
                 // removed 1.20.1 "IAFStoneStatueNBT" item tag.
                 StoneStatusComponent stoneStatus = itemstack.get(IafDataComponents.STONE_STATUS.get());
                 CompoundTag compoundtag = stoneStatus == null ? new CompoundTag() : stoneStatus.nbt().copy();
-                CompoundTag compoundtag1 = compoundtag.getCompound("StatueEntityTag").getCompound("DragonMaidPetrification");
-                if (compoundtag1.hasUUID("Dragon") && compoundtag1.hasUUID("Token")) {
-                    PetrificationLedger.Entry petrificationledger$entry = PetrificationLedger.get(serverlevel).entry(compoundtag1.getUUID("Dragon"));
+                CompoundTag compoundtag1 = compoundtag.getCompoundOrEmpty("StatueEntityTag").getCompoundOrEmpty("DragonMaidPetrification");
+                if (compoundtag1.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent() && compoundtag1.read("Token", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                    PetrificationLedger.Entry petrificationledger$entry = PetrificationLedger.get(serverlevel).entry(compoundtag1.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
                     if (petrificationledger$entry != null
                         && petrificationledger$entry.active()
-                        && petrificationledger$entry.token().equals(compoundtag1.getUUID("Token"))) {
-                        StoneStatueEntity entitystonestatue = (StoneStatueEntity)((EntityType)IafEntities.STONE_STATUE.get()).create(serverlevel);
+                        && petrificationledger$entry.token().equals(compoundtag1.read("Token", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())) {
+                        StoneStatueEntity entitystonestatue = (StoneStatueEntity)((EntityType)IafEntities.STONE_STATUE.get()).create(serverlevel, net.minecraft.world.entity.EntitySpawnReason.LOAD);
                         if (entitystonestatue == null) {
                             return fail(player, "blocked");
                         } else {
-                            entitystonestatue.readAdditionalSaveData(compoundtag);
+                            entitystonestatue.readAdditionalSaveData(WorldData.input(entitystonestatue, compoundtag));
                             entitystonestatue.setTrappedEntityTypeString(petrificationledger$entry.type());
                             float f = player.getYRot() + 180.0F;
-                            entitystonestatue.moveTo(
+                            entitystonestatue.snapTo(
                                 (double)context.getClickedPos().getX() + 0.5,
                                 (double)(context.getClickedPos().getY() + 1),
                                 (double)context.getClickedPos().getZ() + 0.5,
@@ -399,8 +401,8 @@ public final class BasicDragonPetrification {
     }
 
     private static boolean clearSpace(ServerLevel level, Entity entity, AABB box) {
-        return box.minY >= (double)level.getMinBuildHeight()
-            && box.maxY <= (double)level.getMaxBuildHeight()
+        return box.minY >= (double)level.getMinY()
+            && box.maxY <= (double)level.getMaxY() + 1
             && level.getWorldBorder().isWithinBounds(box)
             && !level.getBlockCollisions(entity, box.deflate(1.0E-4)).iterator().hasNext();
     }
@@ -423,7 +425,7 @@ public final class BasicDragonPetrification {
     }
 
     private static InteractionResult fail(Player player, String reason) {
-        player.displayClientMessage(Component.translatable("message.dragonmaid.petrification." + reason), true);
+        player.sendOverlayMessage(Component.translatable("message.dragonmaid.petrification." + reason));
         return InteractionResult.FAIL;
     }
 

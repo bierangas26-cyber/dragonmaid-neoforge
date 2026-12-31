@@ -7,15 +7,9 @@
     "CBC"
   ],
   "key": {
-    "A": {
-      "item": "dragonmaid:service_dragon_armor_tail"
-    },
-    "B": {
-      "item": "minecraft:leather"
-    },
-    "C": {
-      "tag": "minecraft:wool"
-    }
+    "A": "dragonmaid:service_dragon_armor_tail",
+    "B": "minecraft:leather",
+    "C": "#minecraft:wool"
   },
   "result": {
     "id": "dragonmaid:viking_dragon_armor_tail",

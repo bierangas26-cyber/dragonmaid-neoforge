@@ -19,11 +19,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin({Camera.class})
 abstract class HumanoidRidingCameraMixin {
+    @Shadow private Entity entity;
+    @Shadow private boolean detached;
     @Shadow
     protected abstract void setPosition(Vec3 position);
 
-    @Inject(method = {"setup"}, at = {@At("TAIL")})
-    private void dragonmaid$carrierEyeLevel(BlockGetter level, Entity entity, boolean detached, boolean inverse, float partial, CallbackInfo ci) {
+    @Inject(method = {"alignWithEntity"}, at = {@At("TAIL")})
+    private void dragonmaid$carrierEyeLevel(float partial, CallbackInfo ci) {
         if (!detached && entity instanceof AbstractClientPlayer player) {
             Vec3 eyes = HumanoidRidingPose.carrierEyes(player, partial);
             if (eyes != null) {

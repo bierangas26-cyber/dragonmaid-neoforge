@@ -53,7 +53,7 @@ public final class ExecutionConfirmation {
             if (confirmed) {
                 if (executionconfirmation$pending.dimension.equals(player.level().dimension())
                     && player.level().getGameTime() <= executionconfirmation$pending.expires
-                    && player.serverLevel().getEntity(executionconfirmation$pending.dragon) instanceof DragonBaseEntity entitydragonbase
+                    && player.level().getEntity(executionconfirmation$pending.dragon) instanceof DragonBaseEntity entitydragonbase
                     && canExecute(player, entitydragonbase)) {
                     DragonForms.state(entitydragonbase).dragonmaid$setExecuted(true);
                     entitydragonbase.setHealth(0.0F);
@@ -61,9 +61,9 @@ public final class ExecutionConfirmation {
                     entitydragonbase.setBreathingFire(false);
                     entitydragonbase.setTarget(null);
                     DragonForms.state(entitydragonbase).dragonmaid$setAction(0);
-                    player.displayClientMessage(Component.translatable("message.dragonmaid.executed"), true);
+                    player.sendOverlayMessage(Component.translatable("message.dragonmaid.executed"));
                 } else {
-                    player.displayClientMessage(Component.translatable("message.dragonmaid.execution_expired"), true);
+                    player.sendOverlayMessage(Component.translatable("message.dragonmaid.execution_expired"));
                 }
             }
         }

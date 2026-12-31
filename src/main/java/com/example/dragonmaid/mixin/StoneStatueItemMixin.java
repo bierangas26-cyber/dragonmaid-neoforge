@@ -24,7 +24,7 @@ public abstract class StoneStatueItemMixin {
         // (StoneStatusComponent.nbt() == the StoneStatueEntity save data) instead of the
         // 1.20.1 "IAFStoneStatueNBT" item tag, so the legacy check never matched.
         StoneStatusComponent status = context.getItemInHand().get(IafDataComponents.STONE_STATUS.get());
-        if (status != null && status.nbt().getCompound("StatueEntityTag").contains("DragonMaidPetrification")) {
+        if (status != null && status.nbt().getCompoundOrEmpty("StatueEntityTag").contains("DragonMaidPetrification")) {
             cir.setReturnValue(DragonPetrification.placeStatue(context));
         }
     }

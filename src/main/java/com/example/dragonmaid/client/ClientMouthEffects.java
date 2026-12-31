@@ -37,7 +37,7 @@ public final class ClientMouthEffects {
     public static void receive(FeedingEffectMessage message) {
         ClientLevel clientlevel = Minecraft.getInstance().level;
         if (clientlevel != null
-            && clientlevel.dimension().location().equals(message.dimension())
+            && clientlevel.dimension().identifier().equals(message.dimension())
             && clientlevel.getEntity(message.entityId()) instanceof DragonBaseEntity entitydragonbase
             && entitydragonbase.getUUID().equals(message.uuid())
             && DragonForms.isHumanoid(entitydragonbase)) {
@@ -56,7 +56,7 @@ public final class ClientMouthEffects {
 
     /** 1.2.7: GUI（槽位预览）里不做嘴部特效，避免预览渲染残留。 */
     public static boolean isGuiPreview() {
-        return RenderSystem.getVertexSorting() == VertexSorting.ORTHOGRAPHIC_Z;
+        return RenderSystem.getProjectionType() == com.mojang.blaze3d.ProjectionType.ORTHOGRAPHIC;
     }
 
     static Matrix4f begin(DragonBaseEntity dragon, PoseStack pose) {
@@ -129,7 +129,7 @@ public final class ClientMouthEffects {
 
             for (ClientMouthEffects.Meal clientmoutheffects$meal : arraydeque) {
                 if (clientmoutheffects$meal.expires >= dragon.level().getGameTime()) {
-                    ItemParticleOption itemparticleoption = new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(clientmoutheffects$meal.item));
+                    ItemParticleOption itemparticleoption = new ItemParticleOption(ParticleTypes.ITEM, clientmoutheffects$meal.item);
 
                     for (int j = 0; j < 15; j++) {
                         dragon.level()

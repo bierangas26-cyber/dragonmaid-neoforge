@@ -5,12 +5,12 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-final class BladeSweepParticle extends TextureSheetParticle {
+final class BladeSweepParticle extends SingleQuadParticle {
    private static final int KATANA_SEGMENTS = 24;
    private final double radius;
    private final double halfAngle;
@@ -19,7 +19,7 @@ final class BladeSweepParticle extends TextureSheetParticle {
    private final BladeSweepParticle.SweepSegment[] katanaArc;
 
    BladeSweepParticle(ClientLevel level, double x, double y, double z, double yaw, double radius, double angleOrPitch, SpriteSet sprites) {
-      super(level, x, y, z);
+      super(level, x, y, z, sprites.get(level.getRandom()));
       boolean tilted = radius < 0.0;
       this.radius = Mth.clamp(Math.abs(radius), 0.1, 16.0);
       this.halfAngle = Math.toRadians(tilted ? 120.0 : Mth.clamp(angleOrPitch, 1.0, 150.0));
@@ -27,7 +27,7 @@ final class BladeSweepParticle extends TextureSheetParticle {
       this.legacyWideArc = angleOrPitch > 90.0;
       this.lifetime = !tilted && !this.legacyWideArc ? 7 : 9;
       this.katanaArc = tilted ? this.makeKatanaArc() : null;
-      this.pickSprite(sprites);
+
       this.setBoundingBox(this.getBoundingBox().inflate(this.radius, tilted ? this.radius : 0.4, this.radius));
    }
 
@@ -37,12 +37,33 @@ final class BladeSweepParticle extends TextureSheetParticle {
       }
    }
 
-   public ParticleRenderType getRenderType() {
-      return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+   @Override protected Layer getLayer() {
+      return Layer.TRANSLUCENT;
    }
 
-   public void render(VertexConsumer buffer, Camera camera, float partialTick) {
-      Vec3 view = camera.getPosition();
+   static final ParticleRenderType GROUP = new ParticleRenderType("dragonmaid:blade_sweep");
+
+   @Override public ParticleRenderType getGroup() { return GROUP; }
+
+   static final class Group extends net.minecraft.client.particle.ParticleGroup<BladeSweepParticle> {
+      Group(net.minecraft.client.particle.ParticleEngine engine) { super(engine); }
+
+      @Override
+      public net.minecraft.client.renderer.state.level.ParticleGroupRenderState extractRenderState(
+              net.minecraft.client.renderer.culling.Frustum frustum, Camera camera, float partialTick) {
+         DragonGeometry.Batch vertices = new DragonGeometry.Batch();
+         for (BladeSweepParticle sweep : particles) {
+            if (frustum.isVisible(sweep.getBoundingBox())) sweep.render(vertices, camera.position(), partialTick);
+         }
+         return (collector, state) -> {
+            if (!vertices.isEmpty()) collector.submitCustomGeometry(new com.mojang.blaze3d.vertex.PoseStack(),
+                net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(
+                    net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_PARTICLES), vertices);
+         };
+      }
+   }
+
+   private void render(VertexConsumer buffer, Vec3 view, float partialTick) {
       double centerX = this.x - view.x;
       double centerY = this.y - view.y;
       double centerZ = this.z - view.z;
@@ -148,7 +169,7 @@ final class BladeSweepParticle extends TextureSheetParticle {
       buffer.addVertex((float)x, (float)y, (float)z)
          .setUv((this.getU0() + this.getU1()) * 0.5F, (this.getV0() + this.getV1()) * 0.5F)
          .setColor(red, green, 1.0F, alpha)
-         .setLight(15728880);
+         .setLight(15728880).setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setNormal(0, 1, 0);
    }
 
    private static record SweepPoint(Vec3 outer, Vec3 inner, float taper) {

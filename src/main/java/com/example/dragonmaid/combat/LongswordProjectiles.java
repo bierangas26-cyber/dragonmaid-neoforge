@@ -1,5 +1,7 @@
 package com.example.dragonmaid.combat;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.compat.CompanionRelations;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.entity.DragonTridentFlight;
@@ -25,14 +27,14 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ShulkerBullet;
-import net.minecraft.world.entity.projectile.ThrownEnderpearl;
-import net.minecraft.world.entity.projectile.ThrownTrident;
-import net.minecraft.world.entity.projectile.AbstractArrow.Pickup;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow.Pickup;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
@@ -147,7 +149,7 @@ public final class LongswordProjectiles {
             if (shot instanceof AbstractArrow) {
                Vec3 away = incoming.normalize();
                shot.setDeltaMovement(away.x * 0.15 + away.z * 0.25, -0.2, away.z * 0.15 - away.x * 0.25);
-               shot.hasImpulse = true;
+               shot.needsSync = true;
                shot.hurtMarked = true;
             } else {
                shot.discard();
@@ -207,7 +209,7 @@ public final class LongswordProjectiles {
       if (!shot.isRemoved()
          && !shot.noPhysics
          && !(shot instanceof FishingHook)
-         && !shot.getPersistentData().getBoolean("DragonMaidWingGuardReflected")
+         && !shot.getPersistentData().getBooleanOr("DragonMaidWingGuardReflected", false)
          && shot.getOwner() instanceof LivingEntity attacker
          && canReturnTo(defender, attacker)) {
          float chance = BladeEnchantments.deflectionChance(defender.getUseItem()) + (wingGuard ? 0.5F : 0.0F);
@@ -241,7 +243,7 @@ public final class LongswordProjectiles {
       if (attacker != defender && attacker.isAlive() && !attacker.isSpectator() && attacker.level() == defender.level() && !defender.isAlliedTo(attacker)) {
          Player owner = defender instanceof Player player ? player : null;
          if (defender instanceof DragonBaseEntity dragon) {
-            if (CompanionRelations.isAlly(dragon, attacker)) {
+            if (CombatLists.protectedFrom(dragon, attacker)) {
                return false;
             }
 
@@ -253,7 +255,7 @@ public final class LongswordProjectiles {
          }
 
          if (attacker instanceof Player playerx
-            && (playerx.isCreative() || defender.getServer() == null || !defender.getServer().isPvpAllowed() || owner != null && !owner.canHarmPlayer(playerx))) {
+            && (playerx.isCreative() || defender.level().getServer() == null || !WorldData.pvp(defender) || owner != null && !owner.canHarmPlayer(playerx))) {
             return false;
          }
 
@@ -265,12 +267,12 @@ public final class LongswordProjectiles {
 
    private static LivingEntity reflectedBy(ServerLevel level, Projectile shot) {
       CompoundTag data = shot.getPersistentData();
-      if (!data.getBoolean("DragonMaidWingGuardReflected")) {
+      if (!data.getBooleanOr("DragonMaidWingGuardReflected", false)) {
          return null;
       } else {
          return (
-               data.hasUUID("DragonMaidLongswordDeflector")
-                  ? level.getEntity(data.getUUID("DragonMaidLongswordDeflector"))
+               data.read("DragonMaidLongswordDeflector", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+                  ? level.getEntity(data.read("DragonMaidLongswordDeflector", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())
                   : (shot instanceof ThrownTrident ? null : shot.getOwner())
             ) instanceof LivingEntity living
             ? living
@@ -280,7 +282,7 @@ public final class LongswordProjectiles {
 
    private static void markReflected(Projectile shot, LivingEntity defender) {
       shot.getPersistentData().putBoolean("DragonMaidWingGuardReflected", true);
-      shot.getPersistentData().putUUID("DragonMaidLongswordDeflector", defender.getUUID());
+      shot.getPersistentData().store("DragonMaidLongswordDeflector", net.minecraft.core.UUIDUtil.CODEC, defender.getUUID());
    }
 
    private static boolean reflect(ServerLevel level, Projectile shot, LivingEntity defender, LivingEntity attacker) {
@@ -332,7 +334,7 @@ public final class LongswordProjectiles {
             }
 
             shot.shoot(aim.x, aim.y, aim.z, speed, 0.0F);
-            shot.hasImpulse = true;
+            shot.needsSync = true;
             shot.hurtMarked = true;
             return true;
          }
@@ -347,9 +349,9 @@ public final class LongswordProjectiles {
          }
 
          DamageSource damage = new DamageSource(charge.causeDamage(reflector).typeHolder(), shot, reflector);
-         struck.hurt(damage, data.getFloat("DragonMaidDeflectedChargeDamage"));
+         struck.hurtOrSimulate(damage, data.getFloatOr("DragonMaidDeflectedChargeDamage", 0F));
       } else if (shot instanceof HydraBreathEntity) {
-         if (struck.hurt(shot.damageSources().mobProjectile(shot, reflector), 2.0F)) {
+         if (struck.hurtOrSimulate(shot.damageSources().mobProjectile(shot, reflector), 2.0F)) {
             victim.addEffect(new MobEffectInstance(MobEffects.POISON, 60));
          }
       } else {
@@ -357,7 +359,7 @@ public final class LongswordProjectiles {
             return false;
          }
 
-         struck.hurt(shot.damageSources().mobProjectile(shot, reflector), 6.0F);
+         struck.hurtOrSimulate(shot.damageSources().mobProjectile(shot, reflector), 6.0F);
       }
 
       shot.discard();
@@ -365,7 +367,7 @@ public final class LongswordProjectiles {
    }
 
    private static void blocked(LivingEntity defender) {
-      defender.playSound(SoundEvents.SHIELD_BLOCK, 0.8F, 1.15F);
+      defender.playSound(SoundEvents.SHIELD_BLOCK.value(), 0.8F, 1.15F);
       playGuardImpact(defender);
    }
 

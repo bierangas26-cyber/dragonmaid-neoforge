@@ -64,13 +64,13 @@ public final class TailSweepSync {
    }
 
    private static void send(DragonBaseEntity dragon, TailSweepState state) {
-      if (!dragon.level().isClientSide) {
+      if (!dragon.level().isClientSide()) {
          DragonNetwork.CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> dragon), packet(dragon, state));
       }
    }
 
    private static TailSweepMessage packet(DragonBaseEntity dragon, TailSweepState state) {
-      return new TailSweepMessage(dragon.level().dimension().location(), dragon.getId(), dragon.getUUID(), state);
+      return new TailSweepMessage(dragon.level().dimension().identifier(), dragon.getId(), dragon.getUUID(), state);
    }
 
    @SubscribeEvent
@@ -87,7 +87,7 @@ public final class TailSweepSync {
 
    @SubscribeEvent
    public static void leaving(EntityLeaveLevelEvent event) {
-      if (!event.getLevel().isClientSide && event.getEntity() instanceof DragonBaseEntity dragon) {
+      if (!event.getLevel().isClientSide() && event.getEntity() instanceof DragonBaseEntity dragon) {
          STATES.remove(dragon);
       }
    }

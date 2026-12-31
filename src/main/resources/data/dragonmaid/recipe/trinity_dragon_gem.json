@@ -2,9 +2,9 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "iceandfire:summoning_crystal_fire" },
-    { "item": "iceandfire:summoning_crystal_ice" },
-    { "item": "iceandfire:summoning_crystal_lightning" }
+    "iceandfire:summoning_crystal_fire",
+    "iceandfire:summoning_crystal_ice",
+    "iceandfire:summoning_crystal_lightning"
   ],
   "result": {
     "id": "dragonmaid:trinity_dragon_gem",

@@ -3,6 +3,7 @@ package com.example.dragonmaid.client;
 import com.example.dragonmaid.accessory.DragonHands;
 import com.example.dragonmaid.combat.SpecialWeapons;
 import com.example.dragonmaid.item.ServiceDragonArmorItem;
+import com.geckolib.cache.model.cuboid.GeoCube;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import com.iafenvoy.iceandfire.registry.IafItems;
 import com.iafenvoy.iceandfire.render.entity.TideTridentEntityRenderer;
@@ -14,7 +15,6 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.model.TridentModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -22,31 +22,23 @@ import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.renderer.ItemInHandRenderer;
+import net.minecraft.client.model.object.projectile.TridentModel;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider.Context;
-import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ArmorItem;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BannerItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.joml.Vector3f;
-import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.cache.object.GeoCube;
-import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
-import software.bernie.geckolib.util.RenderUtil;
 
-final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> {
+final class IceFemaleEquipmentLayer {
     private final IceFemaleRenderer parent;
-    private final ItemInHandRenderer items;
-    private final ItemRenderer itemModels;
     private final PoseStack katanaTransform = new PoseStack();
     private final Vector3f katanaGrip = new Vector3f();
     private final TridentModel trident;
@@ -56,10 +48,7 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
     private final Map<NativeMetalArmor, NativeMetalEquipment> nativeArmor = new EnumMap<>(NativeMetalArmor.class);
 
     IceFemaleEquipmentLayer(IceFemaleRenderer parent, Context context) {
-        super(parent);
         this.parent = parent;
-        this.items = context.getItemInHandRenderer();
-        this.itemModels = context.getItemRenderer();
         this.trident = new TridentModel(context.bakeLayer(ModelLayers.TRIDENT));
         this.piece("Head", 1, 0, 0, -4.0F, -8.0F, -4.0F, 8, 8, 8);
         this.piece("Body", 3, 16, 16, -4.0F, 0.0F, -2.0F, 8, 12, 4);
@@ -91,8 +80,8 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
         pose.mulPose(Axis.XP.rotationDegrees(90.0F));
         RenderType type = vanilla
             ? this.trident.renderType(TridentModel.TEXTURE)
-            : RenderType.entityCutoutNoCull(TideTridentEntityRenderer.TRIDENT);
-        VertexConsumer foil = ItemRenderer.getFoilBufferDirect(buffers, type, false, stack.hasFoil());
+            : HumanoidStatueMaterials.body(TideTridentEntityRenderer.TRIDENT);
+        VertexConsumer foil = buffers.getBuffer(type);
         if (vanilla) {
             // 1.21.1: Model#renderToBuffer takes one packed colour int.
             this.trident.renderToBuffer(pose, foil, light, OverlayTexture.NO_OVERLAY, -1);
@@ -103,19 +92,15 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
 
     private void renderKatana(DragonBaseEntity dragon, ItemStack held, boolean left, PoseStack pose, MultiBufferSource buffers, int light) {
         ItemDisplayContext display = left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
-        BakedModel model = this.itemModels.getModel(held, dragon.level(), dragon, dragon.getId() + display.ordinal());
-        float offset = KatanaSheathLayer.style(held).gripOffset;
-        this.katanaTransform.setIdentity();
-        model.getTransforms().getTransform(display).apply(left, this.katanaTransform);
-        this.katanaTransform.last().pose().transformPosition(this.katanaGrip.set(-offset, -offset, 0.0F));
-        pose.translate(-this.katanaGrip.x, -this.katanaGrip.y, -this.katanaGrip.z);
-        this.itemModels.render(held, display, left, pose, buffers, light, OverlayTexture.NO_OVERLAY, model);
+        float offset = KatanaSheathLayer.gripOffset(held);
+        pose.translate(left ? -offset : offset, offset, 0);
+        DragonGeometry.item(dragon, held, display, left, pose, buffers, light);
     }
 
     public void renderForBone(
         PoseStack pose,
         IceFemaleAnimatable animatable,
-        GeoBone bone,
+        PoseBone bone,
         RenderType renderType,
         MultiBufferSource buffers,
         VertexConsumer vertices,
@@ -125,15 +110,15 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
     ) {
         DragonBaseEntity dragon = (DragonBaseEntity)this.parent.getCurrentEntity();
         if (!dragon.isInvisible()) {
-            IceFemaleModel model = (IceFemaleModel)this.getGeoModel();
+            IceFemaleModel model = (IceFemaleModel)this.parent.getGeoModel();
             // 1.2.7: the player-style katana sheath hangs from the dragon's Left Leg bone.
             if (!bone.isHidden() && bone.getName().equals("Left Leg")) {
                 ItemStack blade = DragonHands.availableMainHand(dragon);
-                if (SpecialWeapons.isKatana(blade)) {
+                if (SpecialWeapons.isDragonKatana(blade)) {
                     pose.pushPose();
 
                     try {
-                        RenderUtil.translateToPivotPoint(pose, bone);
+                        bone.toPivot(pose);
                         KatanaSheathLayer.renderMounted(pose, buffers, light, overlay, -3.3D, KatanaSheathLayer.style(blade));
                     } finally {
                         pose.popPose();
@@ -159,17 +144,17 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
                     pose.pushPose();
 
                     try {
-                        RenderUtil.translateToPivotPoint(pose, bone);
+                        bone.toPivot(pose);
                         if (left || !held.is(Items.TRIDENT) && !held.is(IafItems.TIDE_TRIDENT.get())) {
                             double slide = !left && model.tridentPose() && SpecialWeapons.isTrident(held)
                                 ? (double)(model.tridentGripZ() / 16.0F)
                                 : 0.0D;
                             pose.translate(0.0D, -0.09375D, slide);
                             pose.mulPose(Axis.XP.rotationDegrees(left ? -90.0F : -80.0F));
-                            if (SpecialWeapons.isKatana(held)) {
+                            if (SpecialWeapons.isDragonKatana(held)) {
                                 this.renderKatana(dragon, held, left, pose, buffers, light);
                             } else {
-                                this.items.renderItem(
+                                DragonGeometry.item(
                                     dragon,
                                     held,
                                     left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
@@ -214,10 +199,10 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
                 pose.pushPose();
 
                 try {
-                    RenderUtil.translateToPivotPoint(pose, bone);
+                    bone.toPivot(pose);
                     pose.scale(-1.0F, -1.0F, 1.0F);
-                    CustomHeadLayer.translateToHead(pose, false);
-                    this.items.renderItem(dragon, dragon.getOffhandItem(), ItemDisplayContext.HEAD, false, pose, buffers, light);
+                    CustomHeadLayer.translateToHead(pose, CustomHeadLayer.Transforms.DEFAULT);
+                    DragonGeometry.item(dragon, dragon.getOffhandItem(), ItemDisplayContext.HEAD, false, pose, buffers, light);
                 } finally {
                     pose.popPose();
                     buffers.getBuffer(renderType);
@@ -226,7 +211,7 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
         }
     }
 
-    void drawArmor(PoseStack pose, GeoBone bone, MultiBufferSource buffers, int light) {
+    void drawArmor(PoseStack pose, PoseBone bone, MultiBufferSource buffers, int light) {
         DragonBaseEntity dragon = (DragonBaseEntity)this.parent.getCurrentEntity();
         IceFemaleEquipmentLayer.Piece piece = this.armor.get(bone.getName());
         ItemStack stack = dragon.dragonInventory.getItem(piece.slot());
@@ -238,10 +223,10 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
                 FemaleChestplateMaterial material = piece.slot() == 3 ? FemaleChestplateMaterial.of(stack) : null;
                 FemaleChestplateMesh shell = FemaleChestplateResources.INSTANCE.forEquipment(dragon.isMale(), piece.slot(), bone.getName(), material);
                 if (shell != null) {
-                    shell.render(pose, buffers.getBuffer(RenderType.armorCutoutNoCull(material.texture)), light, material);
+                    shell.render(pose, buffers.getBuffer(HumanoidStatueMaterials.armor(material.texture)), light, material);
                 }
 
-                RenderUtil.translateToPivotPoint(pose, bone);
+                bone.toPivot(pose);
                 pose.scale(-1.0F, -1.0F, 1.0F);
                 if (!stack.isEmpty()) {
                     NativeMetalArmor metal = NativeMetalArmor.of(stack);
@@ -251,12 +236,12 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
                             .render(
                                 bone.getName(),
                                 pose,
-                                buffers.getBuffer(RenderType.armorCutoutNoCull(metal.texture(piece.slot(), bone.getName()))),
+                                buffers.getBuffer(HumanoidStatueMaterials.armor(metal.texture(piece.slot(), bone.getName()))),
                                 light
                             );
                         return;
                     } else if (!dragon.isMale() && piece.slot() == 3 && FemaleChestplateMaterial.of(stack) != null) {
-                        VertexConsumer armorBuffer = buffers.getBuffer(RenderType.armorCutoutNoCull(material.texture));
+                        VertexConsumer armorBuffer = buffers.getBuffer(HumanoidStatueMaterials.armor(material.texture));
                         piece.model()
                             .render(
                                 pose,
@@ -266,15 +251,12 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
                                 packColor(material.red, material.green, material.blue)
                             );
                         return;
-                    } else if (stack.getItem() instanceof ArmorItem) {
-                        // 1.21.1 safety fallback: only real vanilla armor items use the vanilla armor
-                        // model + armor_layer texture. Other items placed in a dragon equipment slot
-                        // would otherwise render as untextured 1-2 block cubes.
-                        ResourceLocation resourcelocation = BuiltInRegistries.ITEM.getKey(stack.getItem());
+                    } else if (FemaleChestplateMaterial.of(stack) != null || stack.has(DataComponents.EQUIPPABLE)) {
+                        Identifier resourcelocation = BuiltInRegistries.ITEM.getKey(stack.getItem());
                         String s = resourcelocation == null ? "" : resourcelocation.getPath();
                         String s1 = s.contains("gold")
                             ? "gold"
-                            : (s.contains("diamond") ? "diamond" : (s.contains("dragonsteel") ? "netherite" : "iron"));
+                            : (s.contains("diamond") ? "diamond" : (s.contains("dragonsteel") || s.contains("netherite") ? "netherite" : "iron"));
                         float f = 1.0F;
                         float f1 = 1.0F;
                         float f2 = 1.0F;
@@ -290,8 +272,8 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
 
                         int i = piece.slot() == 4 ? LegArmorMesh.textureLayer(bone.getName()) : 1;
                         VertexConsumer vertexconsumer1 = buffers.getBuffer(
-                            RenderType.armorCutoutNoCull(
-                                ResourceLocation.fromNamespaceAndPath("minecraft", "textures/models/armor/" + s1 + "_layer_" + i + ".png")
+                            HumanoidStatueMaterials.armor(
+                                Identifier.fromNamespaceAndPath("minecraft", "textures/entity/equipment/" + (i == 2 ? "humanoid_leggings/" : "humanoid/") + s1 + ".png")
                             )
                         );
                         if (piece.slot() == 4) {
@@ -311,7 +293,8 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
                     throw new IllegalStateException("Dragon attire slot mismatch: " + bone.getName());
                 }
 
-                VertexConsumer armorBuffer = buffers.getBuffer(RenderType.armorCutoutNoCull(resources.humanTexture(dragon.isMale())));
+                Identifier texture = ServiceDragonArmorTextures.dyedTexture(resources.humanTexture(dragon.isMale()), stack);
+                VertexConsumer armorBuffer = buffers.getBuffer(HumanoidStatueMaterials.armor(texture));
                 this.drawAttire(pose, resources.forBone(dragon.isMale(), bone.getName()), armorBuffer, light);
                 return;
             }
@@ -324,7 +307,7 @@ final class IceFemaleEquipmentLayer extends GeoRenderLayer<IceFemaleAnimatable> 
         ServiceArmorResources resources = ServiceArmorResources.of(ServiceDragonArmorItem.Style.XIA);
         List<GeoCube> veil = resources.veil();
         if (!veil.isEmpty()) {
-            this.drawAttire(pose, veil, buffers.getBuffer(RenderType.entityTranslucent(resources.humanTexture(false))), light);
+            this.drawAttire(pose, veil, buffers.getBuffer(HumanoidStatueMaterials.veil(resources.humanTexture(false))), light);
         }
     }
 

@@ -1,8 +1,7 @@
 package com.example.dragonmaid.client;
 
-import com.example.dragonmaid.mixin.client.StatueCompositeRenderTypeAccessor;
-import com.example.dragonmaid.mixin.client.StatueCompositeStateAccessor;
-import com.example.dragonmaid.mixin.client.StatueTextureStateInvoker;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+
 import com.iafenvoy.iceandfire.registry.IafRenderTypes;
 import com.google.common.hash.Hashing;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -17,25 +16,25 @@ import java.util.Optional;
 import java.util.Map.Entry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public final class HumanoidStatueMaterials {
     private static final int CAPACITY = 96;
     private static final Map<HumanoidStatueMaterials.Key, HumanoidStatueMaterials.Material> CACHE = new LinkedHashMap<>(16, 0.75F, true);
     private static final Map<HumanoidStatueMaterials.Key, HumanoidStatueMaterials.Material> RETIRED = new LinkedHashMap<>();
-    private static final Map<RenderType, Optional<ResourceLocation>> SOURCES = new LinkedHashMap<>(16, 0.75F, true);
-    private static final Map<ResourceLocation, RenderType> PLAIN = new LinkedHashMap<>(16, 0.75F, true);
+    private static final Map<RenderType, Optional<Identifier>> SOURCES = new LinkedHashMap<>(16, 0.75F, true);
+    private static final Map<Identifier, RenderType> PLAIN = new LinkedHashMap<>(16, 0.75F, true);
     private static long generation;
     private static boolean renderingFrame;
 
     private HumanoidStatueMaterials() {
     }
 
-    public static MultiBufferSource wrap(MultiBufferSource buffers, ResourceLocation material) {
+    public static MultiBufferSource wrap(MultiBufferSource buffers, Identifier material) {
         return requested -> buffers.getBuffer(
-            requested instanceof ContinuousWingRenderType wing ? ContinuousWingRenderType.of(resolve(wing.original, material)) : resolve(requested, material)
+            resolve(requested, material)
         );
     }
 
@@ -49,8 +48,8 @@ public final class HumanoidStatueMaterials {
     }
 
     public static void clear() {
-        if (!RenderSystem.isOnRenderThreadOrInit()) {
-            RenderSystem.recordRenderCall(HumanoidStatueMaterials::clear);
+        if (!RenderSystem.isOnRenderThread()) {
+            Minecraft.getInstance().execute(HumanoidStatueMaterials::clear);
         } else {
             RETIRED.putAll(CACHE);
             CACHE.clear();
@@ -63,9 +62,9 @@ public final class HumanoidStatueMaterials {
         }
     }
 
-    private static RenderType resolve(RenderType requested, ResourceLocation material) {
-        RenderSystem.assertOnRenderThreadOrInit();
-        Optional<ResourceLocation> optional = SOURCES.get(requested);
+    private static RenderType resolve(RenderType requested, Identifier material) {
+        RenderSystem.assertOnRenderThread();
+        Optional<Identifier> optional = SOURCES.get(requested);
         if (optional == null) {
             optional = sourceTexture(requested);
             SOURCES.put(requested, optional);
@@ -99,19 +98,22 @@ public final class HumanoidStatueMaterials {
         }
     }
 
-    private static Optional<ResourceLocation> sourceTexture(RenderType requested) {
-        if (requested instanceof StatueCompositeRenderTypeAccessor statuecompositerendertypeaccessor) {
-            try {
-                // mixin interfaces are not visible to javac (only at runtime) -> go through Object
-                StatueCompositeStateAccessor statuecompositestateaccessor = (StatueCompositeStateAccessor)(Object)statuecompositerendertypeaccessor.dragonmaid$statueCompositeState();
-                StatueTextureStateInvoker statuetexturestateinvoker = (StatueTextureStateInvoker)statuecompositestateaccessor.dragonmaid$statueTextureState();
-                return statuetexturestateinvoker.dragonmaid$statueCutoutTexture();
-            } catch (RuntimeException runtimeexception) {
-                return Optional.empty();
-            }
-        } else {
-            return Optional.empty();
-        }
+    static RenderType register(RenderType type, Identifier texture) {
+        SOURCES.put(type, Optional.of(texture));
+        trim(SOURCES);
+        return type;
+    }
+
+    static RenderType body(Identifier texture) { return register(RenderTypes.entityCutout(texture), texture); }
+    static RenderType armor(Identifier texture) { return register(RenderTypes.armorCutoutNoCull(texture), texture); }
+    static RenderType veil(Identifier texture) { return register(RenderTypes.entityTranslucent(texture), texture); }
+    static RenderType culled(RenderType original) {
+        var texture = SOURCES.getOrDefault(original, Optional.empty());
+        return texture.map(id -> register(RenderTypes.entityCutoutCull(id), id)).orElse(original);
+    }
+
+    private static Optional<Identifier> sourceTexture(RenderType requested) {
+        return SOURCES.getOrDefault(requested, Optional.empty());
     }
 
     private static HumanoidStatueMaterials.Material compose(HumanoidStatueMaterials.Key key) {
@@ -131,19 +133,19 @@ public final class HumanoidStatueMaterials {
 
                     for (int i = 0; i < nativeimage.getHeight(); i++) {
                         for (int j = 0; j < nativeimage.getWidth(); j++) {
-                            int k = nativeimage2.getPixelRGBA(j % nativeimage2.getWidth(), i % nativeimage2.getHeight());
-                            int l = (nativeimage1.getPixelRGBA(j, i) >>> 24) * (k >>> 24) / 255;
-                            nativeimage.setPixelRGBA(j, i, k & 16777215 | l << 24);
+                            int k = nativeimage2.getPixel(j % nativeimage2.getWidth(), i % nativeimage2.getHeight());
+                            int l = (nativeimage1.getPixel(j, i) >>> 24) * (k >>> 24) / 255;
+                            nativeimage.setPixel(j, i, k & 16777215 | l << 24);
                         }
                     }
 
                     String s = Hashing.sha256().hashString(key.source() + "\n" + key.material(), StandardCharsets.UTF_8).toString();
-                    // 1.21.1: the ResourceLocation constructor is private now
-                    ResourceLocation resourcelocation = ResourceLocation.fromNamespaceAndPath(
+                    // 1.21.1: the Identifier constructor is private now
+                    Identifier resourcelocation = Identifier.fromNamespaceAndPath(
                         "dragonmaid", "statue_material/" + Long.toUnsignedString(key.generation(), 16) + "/" + s
                     );
                     RenderType rendertype = materialType(resourcelocation, key.material());
-                    dynamictexture = new DynamicTexture(nativeimage);
+                    dynamictexture = new DynamicTexture(() -> "Dragon Maid statue", nativeimage);
                     nativeimage = null;
                     Minecraft.getInstance().getTextureManager().register(resourcelocation, dynamictexture);
                     dynamictexture = null;
@@ -195,7 +197,7 @@ public final class HumanoidStatueMaterials {
         return material;
     }
 
-    private static NativeImage read(ResourceLocation location) throws IOException {
+    private static NativeImage read(Identifier location) throws IOException {
         NativeImage nativeimage = null;
 
         try {
@@ -215,7 +217,7 @@ public final class HumanoidStatueMaterials {
         }
     }
 
-    private static RenderType plain(ResourceLocation material) {
+    private static RenderType plain(Identifier material) {
         RenderType rendertype = PLAIN.get(material);
         if (rendertype == null) {
             rendertype = materialType(material, material);
@@ -226,13 +228,13 @@ public final class HumanoidStatueMaterials {
         return rendertype;
     }
 
-    private static RenderType materialType(ResourceLocation texture, ResourceLocation material) {
-        return material.getPath().contains("destroy_stage_") ? IafRenderTypes.getStoneCrackRenderType(texture) : RenderType.entityCutoutNoCull(texture);
+    private static RenderType materialType(Identifier texture, Identifier material) {
+        return material.getPath().contains("destroy_stage_") ? IafRenderTypes.getStoneCrackRenderType(texture) : RenderTypes.entityCutout(texture);
     }
 
     private static void releaseRetired() {
-        if (!RenderSystem.isOnRenderThreadOrInit()) {
-            RenderSystem.recordRenderCall(HumanoidStatueMaterials::releaseRetired);
+        if (!RenderSystem.isOnRenderThread()) {
+            Minecraft.getInstance().execute(HumanoidStatueMaterials::releaseRetired);
         } else {
             for (HumanoidStatueMaterials.Material humanoidstatuematerials$material : RETIRED.values()) {
                 if (humanoidstatuematerials$material.runtimeTexture() != null) {
@@ -252,9 +254,9 @@ public final class HumanoidStatueMaterials {
         }
     }
 
-    private static record Key(ResourceLocation source, ResourceLocation material, long generation) {
+    private static record Key(Identifier source, Identifier material, long generation) {
     }
 
-    private static record Material(ResourceLocation runtimeTexture, RenderType renderType) {
+    private static record Material(Identifier runtimeTexture, RenderType renderType) {
     }
 }

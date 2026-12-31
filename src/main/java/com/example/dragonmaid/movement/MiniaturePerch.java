@@ -1,14 +1,21 @@
 package com.example.dragonmaid.movement;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.accessory.MiniatureForm;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import com.example.dragonmaid.data.DragonForms;
 
 /** 1.2: 迷你龙坐在玩家肩上时的位置计算（第 1/2 只在两侧，第 3 只靠后偏高）。 */
 public final class MiniaturePerch {
     private MiniaturePerch() {
+    }
+
+    public static boolean isCarriedBy(Player owner, DragonBaseEntity dragon) {
+        return dragon.getVehicle() == owner && owner.getUUID().equals(WorldData.ownerId(dragon)) && !DragonForms.isHumanoid(dragon);
     }
 
     public static void position(Player owner, DragonBaseEntity dragon) {

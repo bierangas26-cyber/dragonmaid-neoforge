@@ -57,6 +57,7 @@ public final class WildDragonTargetGoal extends Goal {
                   DragonBaseEntity.class,
                   origin.getBoundingBox().inflate(range),
                   target -> WildDragonCombat.isHostileWildDragon(this.dragon, target)
+                        && HumanoidTargetGoal.isEnemy(this.dragon, target)
                         && WildDragonCombat.distanceToSqr(this.dragon, origin, target) <= range * range
                         && WildDragonCombat.withinTargetRange(this.dragon, target)
                         && GuardEscort.reachableTarget(this.dragon, target)
@@ -75,6 +76,7 @@ public final class WildDragonTargetGoal extends Goal {
          && this.dragon.getTarget() == this.selected
          && this.available()
          && WildDragonCombat.isHostileWildDragon(this.dragon, this.selected)
+         && HumanoidTargetGoal.isEnemy(this.dragon, this.selected)
          && WildDragonCombat.withinTargetRange(this.dragon, this.selected)
          && GuardEscort.reachableTarget(this.dragon, this.selected)
          && this.unseenTicks <= 40;

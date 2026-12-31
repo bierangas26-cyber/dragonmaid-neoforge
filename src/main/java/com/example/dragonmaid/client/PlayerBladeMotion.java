@@ -8,7 +8,7 @@ import com.mojang.math.Axis;
 import java.io.BufferedReader;
 import java.util.EnumMap;
 import java.util.Map;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.Mth;
@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
 
 final class PlayerBladeMotion extends SimplePreparableReloadListener<Map<PlayerBladeMotion.Action, PlayerBladeMotion.Clip>> {
    static final PlayerBladeMotion INSTANCE = new PlayerBladeMotion();
-   private static final ResourceLocation RESOURCE = ResourceLocation.fromNamespaceAndPath("dragonmaid", "player_motions/player_first_person.motion.json");
+   private static final Identifier RESOURCE = Identifier.fromNamespaceAndPath("dragonmaid", "player_motions/player_first_person.motion.json");
    private Map<PlayerBladeMotion.Action, PlayerBladeMotion.Clip> clips = Map.of();
    private static final String[] OBJECTS = new String[]{"RightGrip", "Scabbard", "RightForearm", "LeftForearm"};
 

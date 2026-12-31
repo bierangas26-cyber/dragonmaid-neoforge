@@ -28,7 +28,7 @@ final class RecallCommandArchive {
             player -> {
                 ArrayList<CompanionCommands.Archived> result = new ArrayList<>();
 
-                for (RecallLedger.Entry entry : RecallLedger.get(player.serverLevel()).owned(player.getUUID())) {
+                for (RecallLedger.Entry entry : RecallLedger.get(player.level()).owned(player.getUUID())) {
                     LinkedHashMap<String, String> fields = new LinkedHashMap<>(CompanionCommands.snapshotFields(entry.snapshot()));
                     String species = species(entry.type());
                     fields.put("name", entry.name());

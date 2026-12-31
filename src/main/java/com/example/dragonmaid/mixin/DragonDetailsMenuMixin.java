@@ -11,7 +11,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
@@ -52,14 +52,14 @@ public abstract class DragonDetailsMenuMixin extends AbstractContainerMenu imple
     private void dragonmaid$appendAccessories(int id, Container gear, Inventory inventory, DragonBaseEntity dragon, CallbackInfo ci) {
         this.dragonmaid$viewer = inventory.player;
         if (dragon == null
-            && inventory.player.level().isClientSide
+            && inventory.player.level().isClientSide()
             && IafProxy.getReferencedMob() instanceof DragonBaseEntity entitydragonbase
             && inventory.player.level().getEntity(entitydragonbase.getId()) instanceof DragonBaseEntity entitydragonbase1
             && entitydragonbase1.getUUID().equals(entitydragonbase.getUUID())) {
             this.dragonmaid$clientHint = entitydragonbase1;
         }
 
-        this.dragonmaid$accessoryInventory = dragon != null && !inventory.player.level().isClientSide
+        this.dragonmaid$accessoryInventory = dragon != null && !inventory.player.level().isClientSide()
             ? DragonForms.state(dragon).dragonmaid$getAccessories()
             : new DragonAccessoryInventory();
         this.dragonmaid$pageData = new SimpleContainerData(2);
@@ -99,7 +99,7 @@ public abstract class DragonDetailsMenuMixin extends AbstractContainerMenu imple
 
     @Unique
     private void dragonmaid$syncPageData() {
-        if (this.dragonmaid$pageData != null && this.dragon != null && !this.dragon.level().isClientSide) {
+        if (this.dragonmaid$pageData != null && this.dragon != null && !this.dragon.level().isClientSide()) {
             this.dragonmaid$pageData.set(0, DragonAccessories.knowledgeLevel(this.dragon));
             this.dragonmaid$pageData.set(1, DragonAccessories.unlockedSlots(this.dragon));
         }
@@ -122,14 +122,14 @@ public abstract class DragonDetailsMenuMixin extends AbstractContainerMenu imple
 
     @Override
     public int dragonmaid$knowledgeLevel() {
-        return this.dragon != null && !this.dragon.level().isClientSide
+        return this.dragon != null && !this.dragon.level().isClientSide()
             ? DragonAccessories.knowledgeLevel(this.dragon)
             : (this.dragonmaid$pageData == null ? 0 : Math.max(0, this.dragonmaid$pageData.get(0)));
     }
 
     @Override
     public int dragonmaid$unlockedSlots() {
-        return this.dragon != null && !this.dragon.level().isClientSide
+        return this.dragon != null && !this.dragon.level().isClientSide()
             ? DragonAccessories.unlockedSlots(this.dragon)
             : (this.dragonmaid$pageData == null ? 0 : Math.max(0, Math.min(5, this.dragonmaid$pageData.get(1))));
     }
@@ -142,11 +142,11 @@ public abstract class DragonDetailsMenuMixin extends AbstractContainerMenu imple
         cir.setReturnValue(
             DragonAccessories.canManage(entitydragonbase, player)
                 && this.dragonInventory.stillValid(player)
-                && (player.level().isClientSide || !entitydragonbase.hasInventoryChanged(this.dragonInventory))
+                && (player.level().isClientSide() || !entitydragonbase.hasInventoryChanged(this.dragonInventory))
         );
     }
 
-    public void clicked(int slot, int button, ClickType type, Player player) {
+    public void clicked(int slot, int button, ContainerInput type, Player player) {
         if (slot < 41 || slot >= 46 || ((Slot)this.slots.get(slot)).isActive()) {
             if (player.containerMenu == this && this.stillValid(player)) {
                 super.clicked(slot, button, type, player);

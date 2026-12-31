@@ -57,7 +57,7 @@ public final class IafCompat {
 
     /** 旧 DragonBaseEntity#openInventory(Player)：CE 走 MenuProvider#openMenu。 */
     public static void openDragonMenu(DragonBaseEntity dragon, Player player) {
-        if (!player.level().isClientSide) {
+        if (!player.level().isClientSide()) {
             player.openMenu(dragon);
         }
     }

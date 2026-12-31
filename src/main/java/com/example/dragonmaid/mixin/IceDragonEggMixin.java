@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import com.example.dragonmaid.appearance.Appearance;
 
 /**
  * 1.2 上游 {@code mixin/IceDragonEggMixin} 的 IAF CE 2.2 移植：被冻进冰里的冰龙蛋，性别由蛋下方的
@@ -48,5 +49,6 @@ public abstract class IceDragonEggMixin {
             case RANDOM -> vanillaRandom;
         };
         dragon.setGender(male);
+        Appearance.hatch(dragon);
     }
 }

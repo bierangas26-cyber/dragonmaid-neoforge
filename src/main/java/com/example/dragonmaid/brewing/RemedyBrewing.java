@@ -26,7 +26,7 @@ import net.neoforged.neoforge.event.brewing.RegisterBrewingRecipesEvent;
 public final class RemedyBrewing extends BrewingRecipe {
     private RemedyBrewing() {
         super(
-            Ingredient.of(new ItemStack[]{mundaneBottle()}),
+            Ingredient.of(Items.POTION),
             Ingredient.of(new ItemLike[]{(ItemLike)IafItems.GORGON_HEAD.get()}),
             new ItemStack((ItemLike)ModItems.PETRIFICATION_REMEDY.get())
         );

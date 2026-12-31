@@ -5,31 +5,25 @@ import java.lang.reflect.Method;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * 1.21.1 data-component regression: an enchanted book keeps its enchantments in the
  * STORED_ENCHANTMENTS component.  Before the port fix the knowledge table read the removed
  * 1.20.1 "StoredEnchantments" item tag, so every book evaluated to 0 learning experience.
  */
-@GameTestHolder("dragonmaid")
-@PrefixGameTestTemplate(false)
 public final class KnowledgeUpgradeGameTests {
     private KnowledgeUpgradeGameTests() {
     }
 
-    @GameTest(template = GameTestSupport.TEMPLATE, timeoutTicks = 100)
     public static void enchantedBookYieldsLearningExperience(GameTestHelper helper) {
-        var enchantments = helper.getLevel().registryAccess().registry(Registries.ENCHANTMENT).orElseThrow();
-        Holder<Enchantment> sharpness = enchantments.getHolderOrThrow(Enchantments.SHARPNESS);
+        var enchantments = helper.getLevel().registryAccess().lookup(Registries.ENCHANTMENT).orElseThrow();
+        Holder<Enchantment> sharpness = enchantments.getOrThrow(Enchantments.SHARPNESS);
 
         ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
         ItemEnchantments.Mutable mutable = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);

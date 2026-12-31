@@ -2,16 +2,44 @@
   "criteria": {
     "has_bone": {
       "trigger": "minecraft:inventory_changed",
-      "conditions": { "items": [{ "items": ["iceandfire:dragonbone"] }] }
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "iceandfire:dragonbone"
+            ]
+          }
+        ]
+      }
     },
     "has_name_tag": {
       "trigger": "minecraft:inventory_changed",
-      "conditions": { "items": [{ "items": ["minecraft:name_tag"] }] }
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "minecraft:name_tag"
+            ]
+          }
+        ]
+      }
     },
     "has_scale": {
       "trigger": "minecraft:inventory_changed",
-      "conditions": { "items": [{ "tag": "iceandfire:scales/dragon" }] }
+      "conditions": {
+        "items": [
+          {
+            "items": "#iceandfire:scales/dragon"
+          }
+        ]
+      }
     }
   },
-  "requirements": [["has_bone", "has_name_tag", "has_scale"]]
+  "requirements": [
+    [
+      "has_bone",
+      "has_name_tag",
+      "has_scale"
+    ]
+  ]
 }

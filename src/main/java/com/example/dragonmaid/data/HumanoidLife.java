@@ -2,12 +2,12 @@ package com.example.dragonmaid.data;
 
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 
 public final class HumanoidLife {
-    public static final TagKey<Item> EXECUTION_TOOLS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("dragonmaid", "mercy_killing_tools"));
+    public static final TagKey<Item> EXECUTION_TOOLS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("dragonmaid", "mercy_killing_tools"));
 
     private HumanoidLife() {
     }

@@ -49,7 +49,7 @@ public final class HumanoidRoar {
          long now = level.getGameTime();
          LivingEntity target = dragon.getTarget();
          double radius = dragon.getDragonStage() >= 5 ? 16.0 : 12.0;
-         if (dragon.getPersistentData().getLong("DragonMaidNextRoar") <= now
+         if (dragon.getPersistentData().getLongOr("DragonMaidNextRoar", 0L) <= now
             && target != null
             && HumanoidTargetGoal.isEnemy(dragon, target)
             && !(dragon.distanceToSqr(target) > radius * radius)
@@ -77,7 +77,7 @@ public final class HumanoidRoar {
          && !dragon.isNoAi()
          && !GorgonEntity.isStoneMob(dragon)) {
          long now = level.getGameTime();
-         if (dragon.getPersistentData().getLong("DragonMaidNextRoar") > now) {
+         if (dragon.getPersistentData().getLongOr("DragonMaidNextRoar", 0L) > now) {
             return;
          }
 
@@ -87,7 +87,7 @@ public final class HumanoidRoar {
             dragon.getPersistentData().putLong("DragonMaidNextRoar", now + (long)((Integer)DragonMaidConfig.ROAR_COOLDOWN.get()).intValue());
             dragon.setAnimation(dragon.getDragonStage() >= 5 ? DragonBaseEntity.ANIMATION_EPIC_ROAR : DragonBaseEntity.ANIMATION_ROAR);
             dragon.setAnimationTick(0);
-            dragon.playSound(dragon.getRoarSound(), 1.5F, dragon.getDragonStage() >= 5 ? 0.85F : 1.0F);
+            dragon.playSound(dragon.getRoarSound(), 1.5F, dragon.getVoicePitch());
             int duration = dragon.getDragonStage() >= 5 ? 300 : 200;
             boolean enhanced = DragonAccessories.hasEffect(dragon, DragonAccessoryBehavior.ROAR_MAJESTY);
             if (enhanced) {
@@ -100,7 +100,7 @@ public final class HumanoidRoar {
                e -> e != dragon && e.isAlive() && dragon.distanceToSqr(e) <= radius * radius && dragon.hasLineOfSight(e)
             )) {
                if (isAlly(dragon, living)) {
-                  living.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, duration, enhanced ? 1 : 0));
+                  living.addEffect(new MobEffectInstance(MobEffects.STRENGTH, duration, enhanced ? 1 : 0));
                } else if (HumanoidTargetGoal.isEnemy(dragon, living)) {
                   if (living instanceof DragonBaseEntity) {
                      DragonBaseEntity other = (DragonBaseEntity)living;
@@ -129,14 +129,14 @@ public final class HumanoidRoar {
    }
 
    private static void strikeWithRoar(ServerLevel level, LightningDragonEntity dragon) {
-      LightningBolt bolt = (LightningBolt)EntityType.LIGHTNING_BOLT.create(level);
+      LightningBolt bolt = (LightningBolt)EntityType.LIGHTNING_BOLT.create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
       if (bolt != null) {
          Vec3 center = dragon.position();
-         bolt.moveTo(center);
+         bolt.snapTo(center);
          bolt.setVisualOnly(true);
          if (level.addFreshEntity(bolt)) {
             if (!EventHooks.onEntityStruckByLightning(dragon, bolt)) {
-               dragon.hurt(dragon.damageSources().lightningBolt(), bolt.getDamage());
+               dragon.hurtOrSimulate(dragon.damageSources().lightningBolt(), bolt.getDamage());
             }
 
             AABB strike = new AABB(

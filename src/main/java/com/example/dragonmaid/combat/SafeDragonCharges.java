@@ -37,7 +37,7 @@ public final class SafeDragonCharges {
    }
 
    public static boolean isSafe(DragonChargeEntity charge) {
-      return charge.getPersistentData().getBoolean("DragonMaidSafeCharge");
+      return charge.getPersistentData().getBooleanOr("DragonMaidSafeCharge", false);
    }
 
    public static DragonChargeEntity launch(DragonBaseEntity dragon, LivingEntity target) {
@@ -74,6 +74,7 @@ public final class SafeDragonCharges {
             return null;
          }
 
+         LivingSealCombat.rememberShot(dragon, charge);
          BreathAnimationSync.shot(dragon, 2);
          return charge;
       }
@@ -82,8 +83,8 @@ public final class SafeDragonCharges {
    }
 
    public static void age(DragonChargeEntity charge) {
-      if (!charge.level().isClientSide && isSafe(charge)) {
-         int age = charge.getPersistentData().getInt("DragonMaidChargeAge") + 1;
+      if (!charge.level().isClientSide() && isSafe(charge)) {
+         int age = charge.getPersistentData().getIntOr("DragonMaidChargeAge", 0) + 1;
          charge.getPersistentData().putInt("DragonMaidChargeAge", age);
          if (age >= 160) {
             charge.discard();
@@ -95,10 +96,10 @@ public final class SafeDragonCharges {
       if (charge.level() instanceof ServerLevel level && hit.getType() != Type.MISS) {
          Vec3 center = hit.getLocation().subtract(charge.getDeltaMovement().normalize().scale(0.05));
          if (charge.getOwner() instanceof DragonBaseEntity dragon && dragon.isAlive() && !dragon.isModelDead()) {
-            int stage = charge.getPersistentData().getInt("DragonMaidChargeStage");
+            int stage = charge.getPersistentData().getIntOr("DragonMaidChargeStage", 0);
             CompoundTag data = charge.getPersistentData();
             float bonus = data.contains("DragonMaidChargeBreathMultiplier")
-               ? data.getFloat("DragonMaidChargeBreathMultiplier")
+               ? data.getFloatOr("DragonMaidChargeBreathMultiplier", 0F)
                : DragonAccessories.breathDamageMultiplier(dragon);
 
             for (LivingEntity enemy : level.getEntitiesOfClass(
@@ -106,7 +107,9 @@ public final class SafeDragonCharges {
             )) {
                if (!(enemy.getBoundingBox().getCenter().distanceToSqr(center) > 9.0)
                   && level.clip(new ClipContext(center, enemy.getBoundingBox().getCenter(), Block.COLLIDER, Fluid.NONE, charge)).getType() == Type.MISS) {
-                  HumanoidCombat.damage(dragon, enemy, stage, charge.getDamage() * (float)stage * bonus);
+                  LivingSealCombat.hit(
+                     dragon, LivingSealCombat.shot(charge), () -> HumanoidCombat.damage(dragon, enemy, stage, charge.getDamage() * (float)stage * bonus)
+                  );
                }
             }
          }
@@ -123,8 +126,8 @@ public final class SafeDragonCharges {
       boolean lightning = charge instanceof LightningDragonChargeEntity;
       ParticleOptions primary = ice ? ParticleTypes.SNOWFLAKE : (lightning ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.FLAME);
       ParticleOptions accent = (ParticleOptions)(ice
-         ? new DustParticleOptions(new Vector3f(0.45F, 0.8F, 1.0F), 1.8F)
-         : (lightning ? new DustParticleOptions(new Vector3f(0.7F, 0.4F, 1.0F), 1.8F) : ParticleTypes.LARGE_SMOKE));
+         ? new DustParticleOptions(0x73CCFF, 1.8F)
+         : (lightning ? new DustParticleOptions(0xB366FF, 1.8F) : ParticleTypes.LARGE_SMOKE));
       level.sendParticles(primary, center.x, center.y, center.z, 48, 1.1, 1.1, 1.1, 0.2);
       level.sendParticles(accent, center.x, center.y, center.z, 24, 1.4, 1.4, 1.4, 0.06);
 

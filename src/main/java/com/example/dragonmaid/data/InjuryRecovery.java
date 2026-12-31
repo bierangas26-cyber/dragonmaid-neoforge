@@ -44,7 +44,7 @@ public final class InjuryRecovery {
     }
 
     public static boolean finish(DragonBaseEntity dragon) {
-        if (!dragon.level().isClientSide
+        if (!dragon.level().isClientSide()
             && !dragon.isRemoved()
             && HumanoidLife.isInjured(dragon)
             && dragon.getDeathStage() == 0

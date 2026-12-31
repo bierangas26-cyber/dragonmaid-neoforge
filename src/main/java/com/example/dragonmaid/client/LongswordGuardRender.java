@@ -1,21 +1,23 @@
 package com.example.dragonmaid.client;
 
 import com.example.dragonmaid.combat.SpecialWeapons;
+import com.example.dragonmaid.item.BladeEnchantments;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -37,13 +39,15 @@ public final class LongswordGuardRender {
       LocalPlayer player = minecraft.player;
       if (player != null && minecraft.getCameraEntity() == player && !player.isScoping()) {
          if (SpecialWeapons.isKatana(player.getMainHandItem())) {
-            PlayerBladeMotion.Pose pose = PlayerBladeAnimation.katana(player, event.getPartialTick());
+            int stageTicks = BladeEnchantments.chargeStageTicks(player.getMainHandItem());
+            PlayerBladeMotion.Pose pose = PlayerBladeAnimation.katana(player, event.getPartialTick(), stageTicks);
             if (event.getHand() == InteractionHand.MAIN_HAND) {
                if (pose != null) {
                   renderKatana(minecraft, player, event, pose);
                }
 
-               KatanaChargeSparks.render(event, player.getMainArm(), PlayerBladeAnimation.katanaChargeAge(player, event.getPartialTick()));
+               float age = PlayerBladeAnimation.katanaChargeAge(player, event.getPartialTick(), stageTicks);
+               KatanaChargeSparks.render(event, player.getMainArm(), age, stageTicks);
             }
 
             if (pose != null) {
@@ -57,45 +61,27 @@ public final class LongswordGuardRender {
                PoseStack posex = event.getPoseStack();
                posex.pushPose();
 
-               label106: {
-                  try {
-                     if (riposte == null) {
-                        posex.translate(side * 0.56F, -0.52F - 0.6F * event.getEquipProgress(), -0.72F);
-                        posex.mulPose(Axis.YP.rotationDegrees(side * 45.0F));
-                        posex.scale(0.4F, 0.4F, 0.4F);
-                        posex.translate(side * -0.5F, 0.2F, 0.0F);
-                        posex.mulPose(Axis.YP.rotationDegrees(side * 30.0F));
-                        posex.mulPose(Axis.XP.rotationDegrees(-80.0F));
-                        posex.mulPose(Axis.YP.rotationDegrees(side * 60.0F));
-                        posex.translate(0.0F, 0.25F, 0.125F);
-                        posex.mulPose(Axis.YP.rotationDegrees(side * -135.0F));
-                        posex.mulPose(Axis.ZP.rotationDegrees(side * 25.0F));
-                        posex.scale(3.4F, 3.4F, 1.7F);
-                        minecraft.getItemRenderer()
-                           .renderStatic(
-                              player,
-                              event.getItemStack(),
-                              ItemDisplayContext.NONE,
-                              left,
-                              posex,
-                              event.getMultiBufferSource(),
-                              player.level(),
-                              event.getPackedLight(),
-                              OverlayTexture.NO_OVERLAY,
-                              player.getId()
-                           );
-                        break label106;
-                     }
-
+               try (DragonGeometry buffers = new DragonGeometry(event.getSubmitNodeCollector())) {
+                  if (riposte == null) {
+                     posex.translate(side * 0.56F, -0.52F - 0.6F * event.getEquipProgress(), -0.72F);
+                     posex.mulPose(Axis.YP.rotationDegrees(side * 45.0F));
+                     posex.scale(0.4F, 0.4F, 0.4F);
+                     posex.translate(side * -0.5F, 0.2F, 0.0F);
+                     posex.mulPose(Axis.YP.rotationDegrees(side * 30.0F));
+                     posex.mulPose(Axis.XP.rotationDegrees(-80.0F));
+                     posex.mulPose(Axis.YP.rotationDegrees(side * 60.0F));
+                     posex.translate(0.0F, 0.25F, 0.125F);
+                     posex.mulPose(Axis.YP.rotationDegrees(side * -135.0F));
+                     posex.mulPose(Axis.ZP.rotationDegrees(side * 25.0F));
+                     posex.scale(3.4F, 3.4F, 1.7F);
+                     DragonGeometry.item(player, event.getItemStack(), ItemDisplayContext.NONE, left, posex, buffers, event.getPackedLight());
+                  } else {
                      posex.translate(0.0F, -0.6F * event.getEquipProgress(), 0.0F);
                      riposte.grip().apply(posex, side);
-                     renderBlade(minecraft, player, event, side, 1.36F, 0.265625F);
-                     event.setCanceled(true);
-                  } finally {
-                     posex.popPose();
+                     renderBlade(player, event, side, 1.36F, 0.265625F);
                   }
-
-                  return;
+               } finally {
+                  posex.popPose();
                }
 
                event.setCanceled(true);
@@ -115,7 +101,7 @@ public final class LongswordGuardRender {
          pose.pushPose();
 
          try {
-            renderBlade(minecraft, player, event, side, 0.68F, sheath.gripOffset);
+            renderBlade(player, event, side, 0.68F, KatanaSheathLayer.gripOffset(player.getMainHandItem()));
          } finally {
             pose.popPose();
          }
@@ -135,7 +121,9 @@ public final class LongswordGuardRender {
          try {
             pose.scale(side * 0.68F, 0.68F, 0.68F);
             pose.mulPose(SHEATH_TO_GRIP);
-            KatanaSheathLayer.renderModel(pose, event.getMultiBufferSource(), event.getPackedLight(), OverlayTexture.NO_OVERLAY, sheath);
+            try (DragonGeometry buffers = new DragonGeometry(event.getSubmitNodeCollector())) {
+               KatanaSheathLayer.renderModel(pose, buffers, event.getPackedLight(), OverlayTexture.NO_OVERLAY, sheath);
+            }
          } finally {
             pose.popPose();
          }
@@ -147,38 +135,30 @@ public final class LongswordGuardRender {
       }
    }
 
-   private static void renderBlade(Minecraft minecraft, LocalPlayer player, RenderHandEvent event, float side, float scale, float gripOffset) {
+   private static void renderBlade(LocalPlayer player, RenderHandEvent event, float side, float scale, float gripOffset) {
       PoseStack pose = event.getPoseStack();
       pose.scale(side, 1.0F, 1.0F);
       pose.mulPose(Axis.ZP.rotationDegrees(45.0F));
       pose.scale(scale, scale, 0.68F);
       pose.translate(gripOffset, gripOffset, 0.0F);
-      minecraft.getItemRenderer()
-         .renderStatic(
-            player,
-            player.getMainHandItem(),
-            ItemDisplayContext.NONE,
-            side < 0.0F,
-            pose,
-            event.getMultiBufferSource(),
-            player.level(),
-            event.getPackedLight(),
-            OverlayTexture.NO_OVERLAY,
-            player.getId()
-         );
+      try (DragonGeometry buffers = new DragonGeometry(event.getSubmitNodeCollector())) {
+         DragonGeometry.item(player, player.getMainHandItem(), ItemDisplayContext.NONE, side < 0, pose, buffers, event.getPackedLight());
+      }
    }
 
    private static void renderArm(Minecraft minecraft, LocalPlayer player, RenderHandEvent event, boolean left) {
-      if (!player.isInvisible() && minecraft.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer) {
-         boolean var7 = player.getSkin().model() == PlayerSkin.Model.SLIM;
+      if (!player.isInvisible() && minecraft.getEntityRenderDispatcher().getRenderer(player) instanceof AvatarRenderer<?> renderer) {
+         boolean slim = player.getSkin().model() == PlayerModelType.SLIM;
          PoseStack pose = event.getPoseStack();
          pose.translate(0.0, 0.046875, 0.0);
          pose.scale(0.675F, 0.73F, 0.675F);
-         pose.translate((double)(left ? -1 : 1) * (var7 ? 5.5 : 6.0) / 16.0, -(var7 ? 12.5 : 12.0) / 16.0, 0.0);
+         pose.translate((double)(left ? -1 : 1) * (slim ? 5.5 : 6.0) / 16.0, -(slim ? 12.5 : 12.0) / 16.0, 0.0);
          if (left) {
-            renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+            renderer.renderLeftHand(pose, event.getSubmitNodeCollector(), event.getPackedLight(), player.getSkin().body().texturePath(),
+               player.isModelPartShown(PlayerModelPart.LEFT_SLEEVE), player);
          } else {
-            renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+            renderer.renderRightHand(pose, event.getSubmitNodeCollector(), event.getPackedLight(), player.getSkin().body().texturePath(),
+               player.isModelPartShown(PlayerModelPart.RIGHT_SLEEVE), player);
          }
       }
    }

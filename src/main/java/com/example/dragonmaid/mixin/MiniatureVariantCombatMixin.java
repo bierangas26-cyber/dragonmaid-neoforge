@@ -1,5 +1,6 @@
 package com.example.dragonmaid.mixin;
 
+import net.minecraft.server.level.ServerLevel;
 import com.example.dragonmaid.accessory.MiniatureForm;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import com.iafenvoy.iceandfire.entity.FireDragonEntity;
@@ -49,7 +50,7 @@ public abstract class MiniatureVariantCombatMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void dragonmaid$noMountedMelee(Entity target, CallbackInfoReturnable<Boolean> cir) {
+   private void dragonmaid$noMountedMelee(ServerLevel level, Entity target, CallbackInfoReturnable<Boolean> cir) {
       DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
       if (dragon.isPassenger() && MiniatureForm.isMatureMini(dragon)) {
          cir.setReturnValue(false);

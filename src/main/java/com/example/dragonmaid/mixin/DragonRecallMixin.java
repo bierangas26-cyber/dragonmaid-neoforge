@@ -2,7 +2,7 @@ package com.example.dragonmaid.mixin;
 
 import com.example.dragonmaid.recall.RecallTracking;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -25,9 +25,9 @@ public abstract class DragonRecallMixin {
         RecallTracking.changed((DragonBaseEntity)(Object)this);
     }
 
-    @Inject(remap = false, method = {"addAdditionalSaveData"},
+    @Inject(remap = false, method = {"addAdditionalSaveData(Lnet/minecraft/world/level/storage/ValueOutput;)V"},
         at = {@At("TAIL")})
-    private void dragonmaid$recallSave(CompoundTag tag, CallbackInfo ci) {
+    private void dragonmaid$recallSave(ValueOutput tag, CallbackInfo ci) {
         RecallTracking.observe((DragonBaseEntity)(Object)this);
     }
 }

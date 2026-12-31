@@ -29,9 +29,9 @@ public final class UltimateDragonBreathDeviceItem extends DragonAccessoryItem {
         }
     }
 
-    public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltip, TooltipFlag flag) {
         for (String s : List.of("fire_ice", "lightning")) {
-            tooltip.add(Component.translatable("tooltip.dragonmaid.ultimate_dragon_breath_device." + s).withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable("tooltip.dragonmaid.ultimate_dragon_breath_device." + s).withStyle(ChatFormatting.GRAY));
         }
     }
 }

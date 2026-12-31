@@ -17,11 +17,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
 
 public final class KnowledgeMenu extends AbstractContainerMenu {
@@ -59,7 +58,7 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
         this.dragon = dragon;
         this.viewer = inventory.player;
         this.addSlot(
-            new Slot(this.input, 0, 10, 51) {
+            new Slot(this.input, 0, 86, 42) {
                 public boolean mayPlace(ItemStack stack) {
                     return KnowledgeMenu.this.stillValid(KnowledgeMenu.this.viewer)
                         && KnowledgeMenu.this.canLearn()
@@ -71,18 +70,18 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
                 }
             }
         );
-        this.addBookSlot(1, 10);
-        this.addBookSlot(2, 34);
-        this.addBookSlot(3, 70);
+        this.addBookSlot(1, 86);
+        this.addBookSlot(2, 105);
+        this.addBookSlot(3, 135);
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(inventory, col + row * 9 + 9, 34 + col * 18, 144 + row * 18));
+                this.addSlot(new Slot(inventory, col + row * 9 + 9, 83 + col * 18, 139 + row * 18));
             }
         }
 
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(inventory, col, 34 + col * 18, 202));
+            this.addSlot(new Slot(inventory, col, 83 + col * 18, 196));
         }
 
         this.addDataSlots(this.data);
@@ -91,7 +90,7 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
 
     private void addBookSlot(int index, int x) {
         this.addSlot(
-            new Slot(this.input, index, x, 105) {
+            new Slot(this.input, index, x, 94) {
                 public boolean isActive() {
                     return KnowledgeMenu.this.bookSlotEnabled(this.index) || this.hasItem();
                 }
@@ -114,7 +113,7 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
     }
 
     private boolean server() {
-        return this.dragon != null && !this.dragon.level().isClientSide;
+        return this.dragon != null && !this.dragon.level().isClientSide();
     }
 
     private void updateData() {
@@ -136,7 +135,7 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
             this.data.set(8, KnowledgeUpgrades.isCursedBook(this.input.getItem(3)) ? 1 : 0);
             this.data.set(9, KnowledgeUpgrades.canUpgrade(this.dragon, this.input.getItem(1), this.input.getItem(2), this.input.getItem(3)) ? 1 : 0);
             this.data.set(10, requirement == null ? 0 : this.knowledgeLevel() + 1);
-            this.data.set(11, requirement == null ? DragonAccessories.unlockedSlots(this.dragon) : Math.min(3, this.knowledgeLevel() + 1));
+            this.data.set(11, requirement == null ? DragonAccessories.unlockedSlots(this.dragon) : DragonAccessories.unlockedSlots(this.dragon.getDragonStage(), this.knowledgeLevel() + 1));
             int count = this.completeItemsToLearn(material, perItem);
             this.data.set(12, count);
             this.data.set(13, Knowledge.afterLearning(this.knowledge(), count, perItem, 10000) - this.knowledge());
@@ -297,21 +296,21 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
     }
 
     private void bookFeedback(Player player, ItemStack stack) {
-        if (!player.level().isClientSide && !stack.isEmpty()) {
+        if (!player.level().isClientSide() && !stack.isEmpty()) {
             String s = switch (KnowledgeUpgrades.bookKind(stack)) {
                 case UNKNOWN -> "upgrade_book_unknown";
                 case UNSUPPORTED -> "upgrade_book_unsupported";
                 case INVALID -> "upgrade_book_invalid";
                 default -> "upgrade_book_wrong_type";
             };
-            player.displayClientMessage(Component.translatable("label.dragonmaid." + s), true);
+            player.sendOverlayMessage(Component.translatable("label.dragonmaid." + s));
         }
     }
 
-    public void clicked(int slot, int button, ClickType type, Player player) {
+    public void clicked(int slot, int button, ContainerInput type, Player player) {
         if (this.current(player)) {
             if (slot >= 1 && slot <= 3) {
-                ItemStack itemstack = type == ClickType.SWAP && button >= 0 && button < 9 ? player.getInventory().getItem(button) : this.getCarried();
+                ItemStack itemstack = type == ContainerInput.SWAP && button >= 0 && button < 9 ? player.getInventory().getItem(button) : this.getCarried();
                 if (!itemstack.isEmpty() && this.bookSlotEnabled(slot) && !matchesSlot(slot, itemstack)) {
                     this.bookFeedback(player, itemstack);
                 }
@@ -334,7 +333,9 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
             return false;
         }
 
-        if (button == 1) {
+        if (button == 6) {
+            return AccessoryMenuAction.openRelationship(serverplayer, this.dragon);
+        } else if (button == 1) {
             if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) { serverPlayer.openMenu(this.dragon); }
             return true;
         } else if (button == 2) {
@@ -394,7 +395,7 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
                     }
                 } else if (!KnowledgeMaterials.accepts(itemstack, this.knowledgeLevel()) && !KnowledgeUpgrades.acceptsBook(itemstack)) {
                     if (KnowledgeUpgrades.isBookCandidate(itemstack)
-                        || itemstack.getItem() instanceof EnchantedBookItem
+                        || itemstack.is(net.minecraft.world.item.Items.ENCHANTED_BOOK)
                         || StackNbt.hasTag(itemstack) && StackNbt.getTag(itemstack).contains("StoredEnchantments")) {
                         this.bookFeedback(player, itemstack);
                         return ItemStack.EMPTY;
@@ -437,7 +438,7 @@ public final class KnowledgeMenu extends AbstractContainerMenu {
 
     public void removed(Player player) {
         super.removed(player);
-        if (!player.level().isClientSide) {
+        if (!player.level().isClientSide()) {
             this.clearContainer(player, this.input);
         }
     }

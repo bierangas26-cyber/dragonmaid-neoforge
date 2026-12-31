@@ -18,7 +18,7 @@ public final class HumanoidHazards {
         if (type == PathType.LAVA) {
             return dragon instanceof FireDragonEntity ? 0.0F : -1.0F;
         } else {
-            return !(dragon instanceof FireDragonEntity) || type != PathType.DAMAGE_FIRE && type != PathType.DANGER_FIRE ? original : 0.0F;
+            return !(dragon instanceof FireDragonEntity) || type != PathType.FIRE && type != PathType.FIRE_IN_NEIGHBOR ? original : 0.0F;
         }
     }
 
@@ -31,7 +31,7 @@ public final class HumanoidHazards {
             } else if (original != PathType.WALKABLE
                 && original != PathType.WATER
                 && original != PathType.WATER_BORDER
-                && original != PathType.DANGER_FIRE) {
+                && original != PathType.FIRE_IN_NEIGHBOR) {
                 return original;
             } else {
                 MutableBlockPos mutableblockpos = new MutableBlockPos();
@@ -42,11 +42,11 @@ public final class HumanoidHazards {
                             for (int k = -1; k <= 0; k++) {
                                 mutableblockpos.set(x + i, y + k, z + j);
                                 if (flag && spikes(world, mutableblockpos)) {
-                                    return PathType.DANGER_OTHER;
+                                    return PathType.DAMAGING_IN_NEIGHBOR;
                                 }
 
                                 if (!(dragon instanceof FireDragonEntity) && world.getFluidState(mutableblockpos).is(FluidTags.LAVA)) {
-                                    return PathType.DANGER_FIRE;
+                                    return PathType.FIRE_IN_NEIGHBOR;
                                 }
                             }
                         }

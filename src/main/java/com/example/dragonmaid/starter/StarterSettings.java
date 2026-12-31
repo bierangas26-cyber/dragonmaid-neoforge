@@ -1,5 +1,6 @@
 package com.example.dragonmaid.starter;
 
+import net.minecraft.world.item.Item;
 import com.example.dragonmaid.accessory.DragonAccessories;
 import com.example.dragonmaid.accessory.DragonAccessoryInventory;
 import com.example.dragonmaid.compat.StackCodec;
@@ -23,6 +24,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import com.example.dragonmaid.appearance.Appearance;
+import com.example.dragonmaid.data.GrowthRules;
+import com.example.dragonmaid.item.OldWorldEnderSealItem;
 
 /**
  * 1.2.7 starting-companion model (species / colour / gender / age / knowledge / form / accessories).
@@ -53,14 +57,15 @@ public final class StarterSettings {
     public int species = 1;
     public int color;
     public String name = "";
+    public Appearance appearance = Appearance.DEFAULT;
     public final List<ItemStack> accessories = new ArrayList<>(Collections.nCopies(5, ItemStack.EMPTY));
 
     public static int stage(int days) {
-        return days >= 100 ? 5 : (days >= 75 ? 4 : (days >= 50 ? 3 : (days >= 25 ? 2 : 1)));
+        return GrowthRules.stage(days);
     }
 
     public boolean canBeHuman() {
-        return stage(this.days) >= 3 && this.knowledge >= 1;
+        return GrowthRules.canStartHumanoid(this.days, this.knowledge);
     }
 
     public boolean isEgg() {
@@ -74,6 +79,10 @@ public final class StarterSettings {
 
     public int slots() {
         return this.isEgg() ? 0 : slotsFor(stage(this.days), this.knowledge);
+    }
+
+    public static boolean isStarterAccessory(Item item) {
+        return item instanceof DragonAccessoryItem && !(item instanceof OldWorldEnderSealItem);
     }
 
     public void normalize(StarterConfig.Limits limits) {
@@ -132,6 +141,7 @@ public final class StarterSettings {
         tag.putInt("Species", this.species);
         tag.putInt("Color", this.color);
         tag.putString("Name", this.name);
+        this.appearance.save(tag);
         ListTag list = new ListTag();
         for (int i = 0; i < this.accessories.size(); i++) {
             if (!this.accessories.get(i).isEmpty()) {
@@ -147,23 +157,24 @@ public final class StarterSettings {
 
     public static StarterSettings load(CompoundTag tag) {
         StarterSettings settings = new StarterSettings();
-        settings.enabled = tag.getBoolean("Enabled");
-        settings.horn = tag.getBoolean("Horn");
-        settings.male = tag.getBoolean("Male");
-        settings.form = switch (tag.getString("Form")) {
+        settings.enabled = tag.getBooleanOr("Enabled", false);
+        settings.appearance = Appearance.load(tag);
+        settings.horn = tag.getBooleanOr("Horn", false);
+        settings.male = tag.getBooleanOr("Male", false);
+        settings.form = switch (tag.getStringOr("Form", "")) {
             case "human" -> Form.HUMANOID;
             case "egg" -> Form.EGG;
             case "dragon" -> Form.DRAGON;
-            default -> tag.getBoolean("Humanoid") ? Form.HUMANOID : Form.DRAGON;
+            default -> tag.getBooleanOr("Humanoid", false) ? Form.HUMANOID : Form.DRAGON;
         };
-        settings.days = tag.getInt("Days");
-        settings.knowledge = tag.getInt("Knowledge");
-        settings.species = tag.getInt("Species");
-        settings.color = tag.getInt("Color");
-        settings.name = tag.getString("Name");
-        for (Tag element : tag.getList("Accessories", Tag.TAG_COMPOUND)) {
+        settings.days = tag.getIntOr("Days", 0);
+        settings.knowledge = tag.getIntOr("Knowledge", 0);
+        settings.species = tag.getIntOr("Species", 0);
+        settings.color = tag.getIntOr("Color", 0);
+        settings.name = tag.getStringOr("Name", "");
+        for (Tag element : tag.getListOrEmpty("Accessories")) {
             CompoundTag item = (CompoundTag) element;
-            int slot = item.getInt("Slot");
+            int slot = item.getIntOr("Slot", 0);
             if (slot >= 0 && slot < settings.accessories.size()) {
                 settings.accessories.set(slot, StackCodec.load(item));
             }
@@ -196,16 +207,16 @@ public final class StarterSettings {
         }
 
         DragonBaseEntity dragon = switch (this.species) {
-            case 0 -> IafEntities.FIRE_DRAGON.get().create(level);
-            case 1 -> IafEntities.ICE_DRAGON.get().create(level);
-            default -> IafEntities.LIGHTNING_DRAGON.get().create(level);
+            case 0 -> IafEntities.FIRE_DRAGON.get().create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
+            case 1 -> IafEntities.ICE_DRAGON.get().create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
+            default -> IafEntities.LIGHTNING_DRAGON.get().create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
         };
         if (dragon == null) {
             throw new IllegalStateException("Starting dragon type unavailable");
         }
 
         dragon.setTame(true, false);
-        dragon.setOwnerUUID(owner);
+        dragon.setOwnerReference(net.minecraft.world.entity.EntityReference.of(owner));
         dragon.setCustomName(
             this.name.isBlank() ? Component.translatable("starter.dragonmaid.default_name") : Component.literal(this.name)
         );
@@ -213,6 +224,7 @@ public final class StarterSettings {
         dragon.setVariant(VARIANTS[Math.floorMod(this.species, SPECIES_COUNT)][Math.floorMod(this.color, COLOR_COUNT)]);
         dragon.setAgeInDays(this.days);
         dragon.growDragon(0);
+        Appearance.set(dragon, this.appearance.mergeWings(Appearance.key(dragon)));
         dragon.setHunger(100);
         DragonState state = DragonForms.state(dragon);
         state.dragonmaid$setKnowledge(switch (this.knowledge) {
@@ -229,7 +241,7 @@ public final class StarterSettings {
         DragonAccessoryInventory inventory = state.dragonmaid$getAccessories();
         for (int i = 0; i < this.accessories.size(); i++) {
             ItemStack item = this.accessories.get(i);
-            boolean valid = i < this.slots() && item.getItem() instanceof DragonAccessoryItem && DragonAccessories.accepts(item, dragon, i);
+            boolean valid = i < this.slots() && isStarterAccessory(item.getItem()) && DragonAccessories.accepts(item, dragon, i);
             if (valid) {
                 ItemStack one = item.copy();
                 one.setCount(1);

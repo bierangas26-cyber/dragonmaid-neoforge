@@ -21,7 +21,7 @@
     {
       "type": "patchouli:text",
       "title": "护甲与回击",
-      "text": "按成长阶段提供2至6点护甲，并保留棘羽护符的反伤效果。$(br2)护甲可与其他护甲饰品叠加，但不能与棘羽护符同时佩戴。主人与友军不会被反伤。"
+      "text": "沿用$(l:dragonmaid:accessories/warding_emblem)护佑纹章$(/l)随成长变化的护甲与韧性，并保留棘羽护符的反伤。$(br2)护甲和韧性可以叠加。两件棘羽饰品不能同时佩戴，反伤会避开主人和友军。"
     },
     {
       "type": "patchouli:text",

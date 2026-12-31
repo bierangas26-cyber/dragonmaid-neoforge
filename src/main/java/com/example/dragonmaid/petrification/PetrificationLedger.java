@@ -1,5 +1,9 @@
 package com.example.dragonmaid.petrification;
 
+import net.minecraft.world.level.saveddata.SavedDataType;
+
+import net.minecraft.resources.Identifier;
+
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -20,6 +24,9 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.LevelResource;
 
 public final class PetrificationLedger extends SavedData {
+    private static final SavedDataType<PetrificationLedger> TYPE = new SavedDataType<>(
+        Identifier.fromNamespaceAndPath("dragonmaid", "dragonmaid_petrification"), PetrificationLedger::new,
+        CompoundTag.CODEC.xmap(tag -> load(tag, null), data -> data.save(new CompoundTag(), null)));
     public static final String ID = "dragonmaid_petrification";
     private final Map<UUID, PetrificationLedger.Entry> entries = new HashMap<>();
     private final Set<UUID> reserved = new HashSet<>();
@@ -29,7 +36,7 @@ public final class PetrificationLedger extends SavedData {
     }
 
     public static PetrificationLedger get(ServerLevel level) {
-        PetrificationLedger petrificationledger = level.getServer().overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(PetrificationLedger::new, PetrificationLedger::load), "dragonmaid_petrification");
+        PetrificationLedger petrificationledger = level.getServer().getDataStorage().computeIfAbsent(TYPE);
         petrificationledger.storageLevel = level.getServer().overworld();
         return petrificationledger;
     }
@@ -37,19 +44,19 @@ public final class PetrificationLedger extends SavedData {
     public static PetrificationLedger load(CompoundTag root, net.minecraft.core.HolderLookup.Provider provider) {
         PetrificationLedger petrificationledger = new PetrificationLedger();
 
-        for (Tag tag : root.getList("Dragons", 10)) {
+        for (Tag tag : root.getListOrEmpty("Dragons")) {
             CompoundTag compoundtag = (CompoundTag)tag;
-            if (compoundtag.hasUUID("Dragon") && compoundtag.hasUUID("Token")) {
-                UUID uuid = compoundtag.getUUID("Dragon");
+            if (compoundtag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent() && compoundtag.read("Token", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                UUID uuid = compoundtag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
                 petrificationledger.entries
                     .put(
                         uuid,
                         new PetrificationLedger.Entry(
                             uuid,
-                            compoundtag.getUUID("Token"),
-                            compoundtag.getString("Type"),
-                            compoundtag.getCompound("Snapshot").copy(),
-                            compoundtag.getBoolean("Active")
+                            compoundtag.read("Token", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+                            compoundtag.getStringOr("Type", ""),
+                            compoundtag.getCompoundOrEmpty("Snapshot").copy(),
+                            compoundtag.getBooleanOr("Active", false)
                         )
                     );
             }
@@ -63,8 +70,8 @@ public final class PetrificationLedger extends SavedData {
 
         for (PetrificationLedger.Entry petrificationledger$entry : this.entries.values()) {
             CompoundTag compoundtag = new CompoundTag();
-            compoundtag.putUUID("Dragon", petrificationledger$entry.dragon());
-            compoundtag.putUUID("Token", petrificationledger$entry.token());
+            compoundtag.store("Dragon", net.minecraft.core.UUIDUtil.CODEC, petrificationledger$entry.dragon());
+            compoundtag.store("Token", net.minecraft.core.UUIDUtil.CODEC, petrificationledger$entry.token());
             compoundtag.putString("Type", petrificationledger$entry.type());
             compoundtag.putBoolean("Active", petrificationledger$entry.active());
             if (petrificationledger$entry.active()) {
@@ -117,7 +124,7 @@ public final class PetrificationLedger extends SavedData {
 
     public void flush() {
         if (this.storageLevel != null) {
-            Path path = this.storageLevel.getServer().getWorldPath(LevelResource.ROOT).resolve("data");
+            Path path = this.storageLevel.getServer().getWorldPath(LevelResource.ROOT).resolve("data").resolve("dragonmaid");
             Path path1 = null;
 
             try {
@@ -125,7 +132,7 @@ public final class PetrificationLedger extends SavedData {
                 path1 = Files.createTempFile(path, "dragonmaid_petrification-", ".tmp");
                 CompoundTag compoundtag = new CompoundTag();
                 compoundtag.put("data", this.save(new CompoundTag(), this.storageLevel.registryAccess()));
-                compoundtag.putInt("DataVersion", SharedConstants.getCurrentVersion().getDataVersion().getVersion());
+                compoundtag.putInt("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
                 NbtIo.writeCompressed(compoundtag, path1);
 
                 try {

@@ -21,6 +21,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.HitResult.Type;
+import com.iafenvoy.iceandfire.registry.IafDamageTypes;
 
 public final class MiniatureLightningCharge extends LightningDragonChargeEntity {
    private static final EntityDataAccessor<Boolean> LARGE = SynchedEntityData.defineId(MiniatureLightningCharge.class, EntityDataSerializers.BOOLEAN);
@@ -45,6 +46,7 @@ public final class MiniatureLightningCharge extends LightningDragonChargeEntity 
       shot.remaining = (Double)MiniatureBalance.range.get();
       shot.setDeltaMovement(direction.scale((Double)MiniatureBalance.boltSpeed.get()));
       if (dragon.level().addFreshEntity(shot)) {
+         LivingSealCombat.rememberShot(dragon, shot);
          MiniatureBreathSounds.launch(dragon, origin);
       }
    }
@@ -76,7 +78,7 @@ public final class MiniatureLightningCharge extends LightningDragonChargeEntity 
    }
 
    public void tick() {
-      if (!this.level().isClientSide) {
+      if (!this.level().isClientSide()) {
          if ((double)(++this.life) > Math.ceil((Double)MiniatureBalance.range.get() / (Double)MiniatureBalance.boltSpeed.get()) + 2.0
             || this.remaining <= 1.0E-4
             || !(this.getOwner() instanceof DragonBaseEntity owner)
@@ -125,7 +127,9 @@ public final class MiniatureLightningCharge extends LightningDragonChargeEntity 
                Vec3 sample = box.contains(center) ? center : box.clip(center, box.getCenter()).orElse(box.getCenter());
                if (center.distanceToSqr(sample) <= radius * radius
                   && MiniatureCombat.clear(dragon, center, box.getCenter())
-                  && HumanoidCombat.damage(dragon, enemy, this.stage, this.damage)) {
+                  && LivingSealCombat.hit(
+                     dragon, LivingSealCombat.shot(this), () -> enemy.hurtOrSimulate(IafDamageTypes.causeDragonLightningDamage(dragon), this.damage)
+                  )) {
                   enemy.knockback(this.enhanced() ? 0.65 : 0.4, dragon.getX() - enemy.getX(), dragon.getZ() - enemy.getZ());
                }
             }
@@ -142,7 +146,7 @@ public final class MiniatureLightningCharge extends LightningDragonChargeEntity 
             radius / 4.0,
             0.12
          );
-         level.sendParticles(ParticleTypes.FLASH, center.x, center.y, center.z, 1, 0.0, 0.0, 0.0, 0.0);
+         level.sendParticles(net.minecraft.core.particles.ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFFFFF), center.x, center.y, center.z, 1, 0.0, 0.0, 0.0, 0.0);
          if (!this.isSilent() && this.getOwner() instanceof DragonBaseEntity dragon) {
             MiniatureBreathSounds.impact(dragon, center, this.enhanced() ? 0.8F : 0.55F);
          }
@@ -161,7 +165,7 @@ public final class MiniatureLightningCharge extends LightningDragonChargeEntity 
       }
    }
 
-   public void addAdditionalSaveData(CompoundTag nbt) {
+   public void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput nbt) {
       super.addAdditionalSaveData(nbt);
       nbt.putInt("ShotStage", this.stage);
       nbt.putFloat("ShotDamage", this.damage);
@@ -169,12 +173,12 @@ public final class MiniatureLightningCharge extends LightningDragonChargeEntity 
       nbt.putDouble("ShotRemaining", this.remaining);
    }
 
-   public void readAdditionalSaveData(CompoundTag nbt) {
+   public void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput nbt) {
       super.readAdditionalSaveData(nbt);
-      this.stage = nbt.getInt("ShotStage");
+      this.stage = nbt.getIntOr("ShotStage", 0);
       this.entityData.set(LARGE, this.stage >= 5);
-      this.damage = nbt.getFloat("ShotDamage");
-      this.life = nbt.getInt("ShotLife");
-      this.remaining = nbt.getDouble("ShotRemaining");
+      this.damage = nbt.getFloatOr("ShotDamage", 0F);
+      this.life = nbt.getIntOr("ShotLife", 0);
+      this.remaining = nbt.getDoubleOr("ShotRemaining", 0D);
    }
 }

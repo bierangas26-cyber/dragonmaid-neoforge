@@ -4,7 +4,7 @@ import com.example.dragonmaid.egg.IceEggHatching;
 import com.iafenvoy.iceandfire.item.block.EggInIceBlock;
 import com.iafenvoy.iceandfire.item.block.entity.EggInIceBlockEntity;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.ITooltip;
@@ -24,10 +24,10 @@ public final class IceEggJadePlugin implements IWailaPlugin {
     public static enum Provider implements IBlockComponentProvider {
         INSTANCE;
 
-        private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("dragonmaid", "ice_egg_gender");
+        private static final Identifier ID = Identifier.fromNamespaceAndPath("dragonmaid", "ice_egg_gender");
 
         @Override
-        public ResourceLocation getUid() {
+        public Identifier getUid() {
             return ID;
         }
 

@@ -1,5 +1,7 @@
 package com.example.dragonmaid.inventory;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.DragonMaidConfig;
 import com.example.dragonmaid.accessory.DragonStorage;
 import com.example.dragonmaid.combat.GuardEscort;
@@ -46,9 +48,9 @@ public final class DragonBagPickupGoal extends Goal {
     }
 
     private static boolean canCollect(DragonBaseEntity dragon) {
-        return !dragon.level().isClientSide
+        return !dragon.level().isClientSide()
             && dragon.isTame()
-            && dragon.getOwnerUUID() != null
+            && WorldData.ownerId(dragon) != null
             && dragon.isAlive()
             && dragon.getHealth() > 0.0F
             && !dragon.isModelDead()
@@ -113,7 +115,7 @@ public final class DragonBagPickupGoal extends Goal {
     }
 
     public static void livingTick(DragonBaseEntity dragon) {
-        if (!dragon.level().isClientSide) {
+        if (!dragon.level().isClientSide()) {
             DragonBagPickupGoal dragonbagpickupgoal = ((DragonBagPickupGoal.Holder)dragon).dragonmaid$pickupGoal();
             if (dragonbagpickupgoal != null) {
                 dragonbagpickupgoal.observeCombat();
@@ -226,7 +228,7 @@ public final class DragonBagPickupGoal extends Goal {
                 ItemEntity.class,
                 this.dragon.getBoundingBox().inflate((double)range, 3.0, (double)range),
                 item -> (this.dragon.tickCount >= this.skipUntil || item.getId() != this.failedId)
-                    && this.dragon.isWithinRestriction(item.blockPosition())
+                    && this.dragon.isWithinHome(item.blockPosition())
                     && (owner == null || item.distanceToSqr(owner) <= ownerRange * ownerRange)
                     && available(this.dragon, item)
             )

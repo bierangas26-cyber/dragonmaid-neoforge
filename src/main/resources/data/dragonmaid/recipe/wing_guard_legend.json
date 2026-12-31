@@ -7,11 +7,11 @@
     " GR"
   ],
   "key": {
-    "F": { "item": "iceandfire:amphithere_feather" },
-    "G": { "item": "minecraft:gold_ingot" },
-    "S": { "tag": "forge:ingots/silver" },
-    "B": { "item": "iceandfire:dragonbone" },
-    "R": { "tag": "iceandfire:scales/dragon" }
+    "F": "iceandfire:amphithere_feather",
+    "G": "minecraft:gold_ingot",
+    "S": "#c:ingots/silver",
+    "B": "iceandfire:dragonbone",
+    "R": "#iceandfire:scales/dragon"
   },
   "result": {
     "id": "dragonmaid:wing_guard_legend",

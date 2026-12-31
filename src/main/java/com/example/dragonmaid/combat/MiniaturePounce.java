@@ -1,7 +1,6 @@
 package com.example.dragonmaid.combat;
 
 import com.example.dragonmaid.accessory.MiniatureForm;
-import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidLife;
 import com.iafenvoy.uranus.animation.Animation;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
@@ -49,7 +48,6 @@ public final class MiniaturePounce {
          && dragon.getCommand() != 1
          && !HumanoidLife.isInjured(dragon)
          && !GorgonEntity.isStoneMob(dragon)
-         && !DragonForms.state(dragon).dragonmaid$isRecoveryRest()
          && !dragon.isInWater()) {
          dragon.setBreathingFire(false);
          long elapsed = dragon.level().getGameTime() - flight.started;
@@ -101,7 +99,6 @@ public final class MiniaturePounce {
          && dragon.getCommand() != 1
          && !dragon.isSleeping()
          && !HumanoidLife.isInjured(dragon)
-         && !DragonForms.state(dragon).dragonmaid$isRecoveryRest()
          && !GorgonEntity.isStoneMob(dragon)
          && HumanoidTargetGoal.isEnemy(dragon, target)
          && dragon.hasLineOfSight(target)) {

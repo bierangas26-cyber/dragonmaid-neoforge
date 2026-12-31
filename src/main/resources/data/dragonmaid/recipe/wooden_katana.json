@@ -7,15 +7,9 @@
     "HL "
   ],
   "key": {
-    "B": {
-      "tag": "minecraft:planks"
-    },
-    "H": {
-      "item": "minecraft:bamboo"
-    },
-    "L": {
-      "item": "minecraft:string"
-    }
+    "B": "#minecraft:planks",
+    "H": "minecraft:bamboo",
+    "L": "minecraft:string"
   },
   "result": {
     "id": "dragonmaid:wooden_katana"

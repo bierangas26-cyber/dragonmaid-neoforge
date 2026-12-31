@@ -6,6 +6,10 @@ import net.minecraft.world.item.Item.Properties;
 
 public class DragonAccessoryItem extends Item implements DragonAccessoryBehavior {
     public DragonAccessoryItem() {
-        super(new Properties().stacksTo(1));
+        this(new Properties());
+    }
+
+    protected DragonAccessoryItem(Properties properties) {
+        super(properties.stacksTo(1));
     }
 }

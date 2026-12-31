@@ -27,11 +27,23 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import com.example.dragonmaid.combat.BondRescueGoal;
 
 @EventBusSubscriber(modid = "dragonmaid")
 public final class DragonEvents {
     private static final String LAST_MOLT = "DragonMaidLastGrowthDay";
     private static final Map<Player, DragonEvents.OwnerDamage> OWNER_DAMAGE = new WeakHashMap<>();
+
+    static void consumePendingOwnerDamage(DragonBaseEntity dragon) {
+        if (dragon.getOwner() instanceof Player owner) {
+            DragonState state = DragonForms.state(dragon);
+            state.dragonmaid$ignoreOwnerHurtMemory(owner);
+            DragonEvents.OwnerDamage pending = OWNER_DAMAGE.get(owner);
+            if (pending != null) {
+                state.dragonmaid$wakeForOwnerDamage(pending.time(), null);
+            }
+        }
+    }
 
     private DragonEvents() {
     }
@@ -56,7 +68,7 @@ public final class DragonEvents {
 
     @SubscribeEvent
     public static void join(EntityJoinLevelEvent event) {
-        if (!event.getLevel().isClientSide && event.getEntity() instanceof DragonBaseEntity dragon) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof DragonBaseEntity dragon) {
             if (!dragon.getPersistentData().contains(LAST_MOLT)) {
                 dragon.getPersistentData().putInt(LAST_MOLT, dragon.getAgeInDays());
             }
@@ -64,13 +76,15 @@ public final class DragonEvents {
             // 1.2: 已驯服龙进场时立即套用成长曲线（含迷你化移速修正）
             CompanionGrowth.refresh(dragon);
             MiniatureForm.refreshMovement(dragon);
+            BondRescueGoal.syncWeakness(dragon);
         }
     }
 
     @SubscribeEvent
     public static void tick(EntityTickEvent.Post event) {
-        if (event.getEntity() instanceof DragonBaseEntity dragon && !dragon.level().isClientSide) {
+        if (event.getEntity() instanceof DragonBaseEntity dragon && !dragon.level().isClientSide()) {
             // 1.2: 背包拾取 / 背包喂养逻辑挂在龙的 tick 上
+            BondRescueGoal.syncWeakness(dragon);
             DragonBagPickupGoal.livingTick(dragon);
             DragonBagFeeding.tick(dragon);
             if (dragon.tickCount % 20 == 0) {
@@ -91,6 +105,7 @@ public final class DragonEvents {
                 }
 
                 if (dragon.isTame() && dragon.getOwner() instanceof Player owner && owner.level() == dragon.level()) {
+                    CompanionAffinity.tickTogether(dragon, owner);
                     CompanionDefense.tick(dragon);
                     if (!DragonForms.unlocked(dragon)) {
                         return;
@@ -113,7 +128,7 @@ public final class DragonEvents {
 
     /** 1.2: 记录最近一次攻击主人的生物（供 CompanionDefense 唤醒/反击）。 */
     public static void recordOwnerDamage(Player player, net.minecraft.world.damagesource.DamageSource source) {
-        if (!player.level().isClientSide) {
+        if (!player.level().isClientSide()) {
             OWNER_DAMAGE.put(
                 player, new DragonEvents.OwnerDamage(player.level().getGameTime(), source.getEntity() instanceof LivingEntity attacker ? attacker.getUUID() : null)
             );
@@ -122,7 +137,7 @@ public final class DragonEvents {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void ownerDamaged(LivingDamageEvent.Pre event) {
-        if (event.getEntity() instanceof Player player && !player.level().isClientSide && event.getNewDamage() > 0.0F) {
+        if (event.getEntity() instanceof Player player && !player.level().isClientSide() && event.getNewDamage() > 0.0F) {
             recordOwnerDamage(player, event.getSource());
         }
     }
@@ -131,7 +146,7 @@ public final class DragonEvents {
     public static void updateMolting(DragonBaseEntity dragon) {
         int age = dragon.getAgeInDays();
         CompoundTag data = dragon.getPersistentData();
-        int previous = data.contains(LAST_MOLT) ? data.getInt(LAST_MOLT) : age;
+        int previous = data.contains(LAST_MOLT) ? data.getIntOr(LAST_MOLT, 0) : age;
         data.putInt(LAST_MOLT, Math.max(previous, age));
         int fullGrowth = CompanionBalanceConfig.values().fullGrowthDays();
         if (CompanionGrowth.owned(dragon) && dragon.isAlive() && !dragon.isModelDead() && age > fullGrowth && age > previous) {
@@ -142,7 +157,7 @@ public final class DragonEvents {
                 DragonColor color = DragonColor.getById(dragon.getVariant());
                 ItemStack excess = DragonStorage.insert(dragon, new ItemStack(color.getScaleItem(), scales));
                 if (!excess.isEmpty()) {
-                    dragon.spawnAtLocation(excess);
+                    dragon.spawnAtLocation((net.minecraft.server.level.ServerLevel)dragon.level(), excess);
                 }
             }
         }

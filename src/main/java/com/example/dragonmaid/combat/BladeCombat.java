@@ -1,18 +1,25 @@
 package com.example.dragonmaid.combat;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.DragonMaidConfig;
+import com.example.dragonmaid.accessory.DragonHands;
 import com.example.dragonmaid.compat.CompanionRelations;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.item.BladeEnchantments;
 import com.example.dragonmaid.item.CompanionBladeItem;
+import com.example.dragonmaid.network.PlayerKatanaDrawMessage;
+import com.example.dragonmaid.network.PlayerRiposteMessage;
 import com.example.dragonmaid.particle.ModParticles;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
+import com.iafenvoy.iceandfire.entity.HydraEntity;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -21,10 +28,10 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -33,17 +40,21 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ServerExplosion;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.NeoForgeMod;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Start;
 import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Start;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract;
+import net.neoforged.neoforge.event.level.ExplosionEvent.Detonate;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import org.joml.Vector3f;
@@ -55,31 +66,51 @@ public final class BladeCombat {
    public static final int DRAW_RECOVERY_TICKS = 18;
    private static final double DRAW_EFFECT_DISTANCE_SQR = 4096.0;
    private static final double GUARD_ARC_COS = 0.5;
+   private static final double GUARD_KNOCKBACK_RESISTANCE = 0.4;
    private static final float TIMED_PARRY_DAMAGE_TAKEN = 0.1F;
    private static final double LONGSWORD_HALF_ARC = 90.0;
+   private static final Identifier VILLAGE_GUARD = Identifier.fromNamespaceAndPath("guardvillagers", "guard");
    private static final TagKey<DamageType> EXTRA_PHYSICAL_GUARD_DAMAGE = TagKey.create(
-      Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath("dragonmaid", "longsword_physical_guard")
+      Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath("dragonmaid", "longsword_physical_guard")
+   );
+   private static final TagKey<EntityType<?>> IAI_FRIENDLY_TARGETS = TagKey.create(
+      Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("dragonmaid", "iai_friendly_targets")
    );
    private static final DustParticleOptions[] CHARGE_GLOW = new DustParticleOptions[3];
    private static final Map<LivingEntity, LongswordParry> GUARDS;
    private static final ThreadLocal<Boolean> COUNTER_IN_PROGRESS;
-   private static final ThreadLocal<BladeCombat.ExplosionHit> EXPLOSION_HIT;
+   private static final Map<DamageSource, Vec3> BLAST_CENTERS;
 
    private BladeCombat() {
+   }
+
+   @SubscribeEvent(
+      priority = EventPriority.LOWEST
+   )
+   public static void prioritizeGuardingAgainstVillageGuard(EntityInteract event) {
+      Player player = event.getEntity();
+      if (SpecialWeapons.isLongsword(player.getMainHandItem())
+         && !player.isSecondaryUseActive()
+         && VILLAGE_GUARD.equals(EntityType.getKey(event.getTarget().getType()))) {
+         if (event.getHand() != InteractionHand.OFF_HAND || DragonHands.accepts(1, event.getItemStack())) {
+            event.setCancellationResult(InteractionResult.PASS);
+            event.setCanceled(true);
+         }
+      }
    }
 
    @SubscribeEvent
    public static void beginUse(Start event) {
       LivingEntity wielder = event.getEntity();
-      if (SpecialWeapons.isLongsword(event.getItem())) {
+      if (wielder instanceof DragonBaseEntity ? SpecialWeapons.isDragonLongsword(event.getItem()) : SpecialWeapons.isLongsword(event.getItem())) {
          if (LongswordParry.recovering(wielder)) {
             event.setCanceled(true);
-         } else if (!wielder.level().isClientSide) {
+         } else if (!wielder.level().isClientSide()) {
             int var10000;
-            label20: {
+            label22: {
                if (wielder instanceof ServerPlayer player && player.connection instanceof LongswordParry.UseSequence use) {
                   var10000 = use.dragonmaid$useItemSequence();
-                  break label20;
+                  break label22;
                }
 
                var10000 = -1;
@@ -94,20 +125,30 @@ public final class BladeCombat {
    @SubscribeEvent(
       priority = EventPriority.LOWEST
    )
-   public static void hurt(LivingDamageEvent.Pre event) {
+   public static void hurt(LivingIncomingDamageEvent event) {
       LivingEntity defender = event.getEntity();
-      if (defender.level() instanceof ServerLevel level && !(event.getNewDamage() <= 0.0F)) {
+      if (defender.level() instanceof ServerLevel level && !(event.getAmount() <= 0.0F)) {
          DamageSource source = event.getSource();
-         if (source.is(DamageTypes.PLAYER_ATTACK) && source.getDirectEntity() instanceof Player player && player.getMainHandItem().getItem() instanceof CompanionBladeItem
-            )
-          {
+         if (source.is(DamageTypes.PLAYER_ATTACK)
+            && source.getDirectEntity() instanceof Player player
+            && player.getMainHandItem().getItem() instanceof CompanionBladeItem) {
             ItemStack held = player.getMainHandItem();
-            float amount = event.getNewDamage();
-            if (SpecialWeapons.isKatana(held)) {
+            float amount = event.getAmount();
+            boolean katana = SpecialWeapons.isKatana(held);
+            if (katana) {
                amount *= KatanaCharge.lightArmorMultiplier((float)defender.getArmorValue());
             }
 
-            event.setNewDamage(amount + CompanionBladeItem.undeadBonus(held, defender));
+            amount += CompanionBladeItem.undeadBonus(held, defender);
+            if (katana
+               && defender instanceof HydraEntity hydra
+               && hydra.getHeadCount() > 1
+               && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+               && hydra.getHealth() <= amount + 5.0F) {
+               amount = 0.0F;
+            }
+
+            event.setAmount(amount);
          }
 
          if (defender instanceof DragonBaseEntity dragon) {
@@ -116,7 +157,6 @@ public final class BladeCombat {
 
          ItemStack blade = defender.getUseItem();
          if (longswordGuardActive(defender) && blocksPhysicalHit(defender, source)) {
-            CompanionBladeItem guardBlade = (CompanionBladeItem)blade.getItem();
             LivingEntity attacker = eligibleCounterAttacker(defender, source);
             boolean timedParry = false;
             if (attacker != null) {
@@ -124,7 +164,7 @@ public final class BladeCombat {
                if (guard.spent()) {
                   attacker = null;
                } else {
-                  int activeTicks = defender.getTicksUsingItem() - LongswordParry.windupTicks();
+                  int activeTicks = guardAge(defender) - LongswordParry.windupTicks();
                   int window = LongswordParry.windowTicks(blade);
                   timedParry = guard.takeFirstAttacker((long)activeTicks, window, source) != null;
                   if (!timedParry) {
@@ -138,19 +178,19 @@ public final class BladeCombat {
                }
             }
 
-            event.setNewDamage(event.getNewDamage() * (timedParry ? 0.1F : 1.0F - guardBlade.guardReduction()));
+            event.setAmount(event.getAmount() * (timedParry ? 0.1F : 1.0F - guardReduction(blade)));
             if (attacker == null) {
-               defender.playSound(SoundEvents.SHIELD_BLOCK, 0.65F, 1.2F);
+               defender.playSound(SoundEvents.SHIELD_BLOCK.value(), 0.65F, 1.2F);
             } else if (!defender.isSilent()) {
                level.playSound(null, defender.getX(), defender.getY(), defender.getZ(), SoundEvents.ANVIL_PLACE, defender.getSoundSource(), 0.85F, 1.65F);
             }
 
             if (attacker != null) {
-               int recovery = !timedParry && !BladeCompat.secondChanceTriggersCooldown() ? 0 : LongswordParry.recoveryTicks();
+               int recovery = !timedParry && !DragonMaidConfig.LONGSWORD_SECOND_CHANCE_COOLDOWN.get() ? 0 : LongswordParry.recoveryTicks();
                if (defender instanceof Player player) {
                   LongswordParry.beginPlayerRecovery(player, recovery);
                   if (player instanceof ServerPlayer serverPlayer) {
-                     BladeCompat.sendRiposte(serverPlayer, blade.getItem(), GUARDS.get(defender).useSequence(), recovery);
+                     PlayerRiposteMessage.send(serverPlayer, blade.getItem(), GUARDS.get(defender).useSequence(), recovery);
                   }
                } else if (defender instanceof DragonBaseEntity dragon) {
                   DragonShield.of(dragon).beginLongswordRecovery(dragon, recovery);
@@ -175,14 +215,42 @@ public final class BladeCombat {
       }
    }
 
+   @SubscribeEvent(
+      priority = EventPriority.LOWEST
+   )
+   public static void resistKnockbackWhileGuarding(LivingKnockBackEvent event) {
+      LivingEntity defender = event.getEntity();
+      if (longswordGuardActive(defender)) {
+         double remaining = 1.0 - defender.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+         if (remaining > 0.0) {
+            event.setStrength((float)((double)event.getStrength() * Math.max(0.0, remaining - 0.4) / remaining));
+         }
+      }
+   }
+
+   private static float guardReduction(ItemStack blade) {
+      if (blade.getItem() instanceof CompanionBladeItem own && own.isLongsword()) {
+         return own.guardReduction();
+      }
+
+      return SpecialWeapons.externalGuardReduction(blade);
+   }
+
+   private static int guardAge(LivingEntity defender) {
+      return defender instanceof DragonBaseEntity dragon ? DragonShield.of(dragon).guardAge(dragon) : defender.getTicksUsingItem();
+   }
+
    static boolean longswordGuardActive(LivingEntity defender) {
-      return defender.isUsingItem()
-         && defender.getUsedItemHand() == InteractionHand.MAIN_HAND
-         && defender.getUseItem().getItem() instanceof CompanionBladeItem
-         && SpecialWeapons.isLongsword(defender.getUseItem())
-         && !LongswordParry.recovering(defender)
-         && defender.getTicksUsingItem() >= LongswordParry.windupTicks()
-         && (!(defender instanceof DragonBaseEntity dragon) || DragonShield.of(dragon).longswordRaised(dragon));
+      if (!defender.isUsingItem()
+         || defender.getUsedItemHand() != InteractionHand.MAIN_HAND
+         || LongswordParry.recovering(defender)
+         || guardAge(defender) < LongswordParry.windupTicks()) {
+         return false;
+      } else {
+         return defender instanceof DragonBaseEntity dragon
+            ? DragonShield.of(dragon).longswordRaised(dragon)
+            : defender.getUseItem().getItem() instanceof CompanionBladeItem && SpecialWeapons.isLongsword(defender.getUseItem());
+      }
    }
 
    static boolean facesIncoming(LivingEntity defender, Vec3 incoming) {
@@ -204,26 +272,21 @@ public final class BladeCombat {
       }
    }
 
-   public static boolean hurtFromExplosion(Entity entity, DamageSource source, float amount, Vec3 center) {
-      if (entity instanceof LivingEntity defender && longswordGuardActive(defender) && source.is(DamageTypeTags.IS_EXPLOSION)) {
-         BladeCombat.ExplosionHit previous = EXPLOSION_HIT.get();
-         EXPLOSION_HIT.set(new BladeCombat.ExplosionHit(defender, source, center));
-
-         boolean var6;
-         try {
-            var6 = defender.hurt(source, amount);
-         } finally {
-            if (previous == null) {
-               EXPLOSION_HIT.remove();
-            } else {
-               EXPLOSION_HIT.set(previous);
-            }
+   @SubscribeEvent
+   public static void rememberBlastCenter(Detonate event) {
+      if (event.getLevel() instanceof ServerLevel && event.getExplosion() instanceof ServerExplosion blast) {
+         DamageSource source = blast.getDamageSource();
+         if (source.is(DamageTypeTags.IS_EXPLOSION)) {
+            BLAST_CENTERS.put(source, blast.center());
          }
-
-         return var6;
       }
+   }
 
-      return entity.hurt(source, amount);
+   @SubscribeEvent
+   public static void clearBlastCenters(ServerTickEvent.Post event) {
+      if (!BLAST_CENTERS.isEmpty()) {
+         BLAST_CENTERS.clear();
+      }
    }
 
    private static LivingEntity eligibleCounterAttacker(LivingEntity defender, DamageSource source) {
@@ -251,7 +314,8 @@ public final class BladeCombat {
       DamageSource damage = attackSource(defender);
       boolean dragonWielder = defender instanceof DragonBaseEntity;
       float primaryBonus = dragonWielder ? CompanionBladeItem.undeadBonus(blade, attacker) : 0.0F;
-      LivingEntity struck = attacker.hurt(damage, primary + primaryBonus) ? attacker : null;
+      LivingSealCombat.Attack sealAttack = defender instanceof Player ? LivingSealCombat.beginAttack(defender) : null;
+      LivingEntity struck = LivingSealCombat.hit(defender, sealAttack, () -> attacker.hurtOrSimulate(damage, primary + primaryBonus)) ? attacker : null;
       Vec3 direction = horizontal(attacker.position().subtract(defender.position()));
       int sweeping = BladeCompat.sweepingEdge(blade);
       float sweep = Mth.lerp((float)sweeping / (1.0F + (float)sweeping), 0.8F, 1.0F);
@@ -260,7 +324,7 @@ public final class BladeCombat {
          .getEntitiesOfClass(LivingEntity.class, defender.getBoundingBox().inflate(reach, 1.5, reach), e -> e != attacker && mayHit(defender, e))) {
          if (inArc(defender, enemy, direction, reach, 0.0)) {
             float secondaryBonus = dragonWielder ? CompanionBladeItem.undeadBonus(blade, enemy) : 0.0F;
-            if (enemy.hurt(damage, primary * sweep + secondaryBonus) && struck == null) {
+            if (LivingSealCombat.hit(defender, sealAttack, () -> enemy.hurtOrSimulate(damage, primary * sweep + secondaryBonus)) && struck == null) {
                struck = enemy;
             }
          }
@@ -276,9 +340,14 @@ public final class BladeCombat {
 
    public static void playerDraw(Player player, ItemStack blade, int ticks) {
       if (ticks >= 0) {
-         float charge = KatanaCharge.progress((long)ticks);
+         int stageTicks = BladeEnchantments.chargeStageTicks(blade);
+         if (ticks == KatanaCharge.fullTicks(stageTicks)) {
+            showChargeParticles(player, (long)ticks, stageTicks);
+         }
+
+         float charge = KatanaCharge.progress((long)ticks, stageTicks);
          draw(player, blade, charge);
-         player.getCooldowns().addCooldown(blade.getItem(), 18);
+         player.getCooldowns().addCooldown(blade, 18);
       }
    }
 
@@ -292,6 +361,7 @@ public final class BladeCombat {
          : new Vec3(wielder.getX(), wielder.getY(0.55), wielder.getZ());
       KatanaSweep sweep = new KatanaSweep(yaw, pitch);
       DamageSource source = attackSource(wielder);
+      LivingSealCombat.Attack sealAttack = LivingSealCombat.beginAttack(wielder);
       LivingEntity struck = null;
       double base = baseDamage(wielder, blade);
 
@@ -303,7 +373,9 @@ public final class BladeCombat {
                damage = damage * KatanaCharge.lightArmorMultiplier((float)enemy.getArmorValue()) + CompanionBladeItem.undeadBonus(blade, enemy);
             }
 
-            if (enemy.hurt(source, damage) && struck == null) {
+            float hitDamage = damage;
+            boolean hit = LivingSealCombat.hit(wielder, sealAttack, () -> enemy.hurtOrSimulate(source, hitDamage));
+            if (hit && struck == null) {
                struck = enemy;
             }
          }
@@ -315,40 +387,41 @@ public final class BladeCombat {
 
       if (wielder.level() instanceof ServerLevel level) {
          level.playSound(
-            null, wielder.getX(), wielder.getY(), wielder.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, wielder.getSoundSource(), 1.2F, Mth.lerp(charge, 1.2F, 0.85F)
+            null,
+            wielder.getX(),
+            wielder.getY(),
+            wielder.getZ(),
+            SoundEvents.PLAYER_ATTACK_SWEEP,
+            wielder.getSoundSource(),
+            1.2F,
+            Mth.lerp(charge, 1.2F, 0.85F)
          );
 
          for (ServerPlayer viewer : level.players()) {
             if (viewer.connection != null && !(viewer.distanceToSqr(origin) > 4096.0)) {
                level.sendParticles(
-                  viewer,
-                  (SimpleParticleType)BladeCompat.bladeSweepParticle(),
-                  true,
-                  origin.x,
-                  origin.y,
-                  origin.z,
-                  0,
-                  (double)yaw,
-                  -reach,
-                  (double)pitch,
-                  1.0
+                  viewer, (SimpleParticleType)ModParticles.BLADE_SWEEP.get(), true, false, origin.x, origin.y, origin.z, 0, (double)yaw, -reach, (double)pitch, 1.0
                );
                if (wielder instanceof ServerPlayer player) {
-                  BladeCompat.sendKatanaDraw(viewer, player);
+                  PlayerKatanaDrawMessage.send(viewer, player);
                }
             }
          }
       }
    }
 
-   public static void chargeParticles(LivingEntity wielder, long ticks) {
-      if (ticks == 0L || ticks == 20L || ticks == 40L) {
-         playChargeCue(wielder, KatanaCharge.stage(ticks));
-      }
+   public static void chargeParticles(Player player, ItemStack blade, int ticks) {
+      if (ticks >= 0) {
+         int stageTicks = BladeEnchantments.chargeStageTicks(blade);
+         boolean newStage = ticks == 0 || ticks == stageTicks || ticks == stageTicks * 2;
+         if (newStage) {
+            playChargeCue(player, KatanaCharge.stage((long)ticks, stageTicks));
+         }
 
-      long pastFull = ticks - 60L;
-      if (ticks >= 0L && (pastFull <= 0L ? ticks % 5L == 0L : pastFull % 12L == 0L)) {
-         showChargeParticles(wielder, ticks);
+         int pastFull = ticks - KatanaCharge.fullTicks(stageTicks);
+         if (newStage || (pastFull < 0 ? ticks % 5 == 0 : pastFull % 12 == 0)) {
+            showChargeParticles(player, (long)ticks, stageTicks);
+         }
       }
    }
 
@@ -372,15 +445,19 @@ public final class BladeCombat {
    }
 
    static void showChargeParticles(LivingEntity wielder, long ticks) {
+      showChargeParticles(wielder, ticks, 20);
+   }
+
+   private static void showChargeParticles(LivingEntity wielder, long ticks, int stageTicks) {
       if (wielder.level() instanceof ServerLevel level) {
-         float var14 = KatanaCharge.progress(ticks);
-         boolean readyFlash = ticks == 60L;
+         float var15 = KatanaCharge.progress(ticks, stageTicks);
+         boolean readyFlash = ticks == (long)KatanaCharge.fullTicks(stageTicks);
          Vec3 facing = forward(wielder);
          double x = wielder.getX() + facing.z * 0.36 + facing.x * 0.12;
          double z = wielder.getZ() - facing.x * 0.36 + facing.z * 0.12;
          double y = wielder.getY(0.56);
-         DustParticleOptions glow = CHARGE_GLOW[KatanaCharge.stage(ticks)];
-         level.sendParticles(glow, x, y, z, 3 + (int)(5.0F * var14), 0.13, 0.12, 0.13, 0.02);
+         DustParticleOptions glow = CHARGE_GLOW[KatanaCharge.stage(ticks, stageTicks)];
+         level.sendParticles(glow, x, y, z, 3 + (int)(5.0F * var15), 0.13, 0.12, 0.13, 0.02);
          if (readyFlash) {
             level.sendParticles(glow, x, y, z, 16, 0.22, 0.18, 0.22, 0.11);
          }
@@ -399,7 +476,7 @@ public final class BladeCombat {
             }
 
             if (enemy instanceof Player target) {
-               return !target.isCreative() && player.canHarmPlayer(target) && player.getServer().isPvpAllowed();
+               return !target.isCreative() && player.canHarmPlayer(target) && WorldData.pvp(player);
             }
          }
 
@@ -408,10 +485,14 @@ public final class BladeCombat {
    }
 
    private static boolean isIaiTarget(LivingEntity wielder, LivingEntity enemy) {
-      if (enemy instanceof Mob mob) {
+      if (!(enemy instanceof Mob mob)) {
+         return true;
+      } else {
          EntityType<?> type = enemy.getType();
          if (type == EntityType.VILLAGER) {
             return false;
+         } else if (type.builtInRegistryHolder().is(IAI_FRIENDLY_TARGETS)) {
+            return true;
          } else if (enemy instanceof AbstractVillager
             || type.getCategory().isFriendly() && !(enemy instanceof Enemy) && !(enemy instanceof NeutralMob) && !(enemy instanceof DragonBaseEntity)) {
             if (targets(mob, wielder)) {
@@ -432,8 +513,6 @@ public final class BladeCombat {
          } else {
             return true;
          }
-      } else {
-         return true;
       }
    }
 
@@ -452,9 +531,9 @@ public final class BladeCombat {
 
    static Vec3 incomingDirection(LivingEntity defender, DamageSource source) {
       if (source.is(DamageTypeTags.IS_EXPLOSION)) {
-         BladeCombat.ExplosionHit hit = EXPLOSION_HIT.get();
-         if (hit != null && hit.defender() == defender && hit.source() == source) {
-            return horizontal(hit.center().subtract(defender.position()));
+         Vec3 center = BLAST_CENTERS.get(source);
+         if (center != null) {
+            return horizontal(center.subtract(defender.position()));
          }
       }
 
@@ -492,7 +571,7 @@ public final class BladeCombat {
    }
 
    public static void playerLongswordSweepVisual(Player player) {
-      longswordSweepVisual(player, forward(player), player.entityInteractionRange());
+      longswordSweepVisual(player, forward(player), player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE));
    }
 
    static void longswordSweepVisual(LivingEntity wielder, Vec3 direction, double reach) {
@@ -504,7 +583,7 @@ public final class BladeCombat {
          Vec3 aim = direction.horizontalDistanceSqr() < 1.0E-6 ? forward(wielder) : direction;
          double yaw = Math.atan2(-aim.x, aim.z);
          level.sendParticles(
-            (SimpleParticleType)BladeCompat.bladeSweepParticle(), wielder.getX(), wielder.getY(0.55), wielder.getZ(), 0, yaw, reach, halfArc, 1.0
+            (SimpleParticleType)ModParticles.BLADE_SWEEP.get(), wielder.getX(), wielder.getY(0.55), wielder.getZ(), 0, yaw, reach, halfArc, 1.0
          );
          return;
       }
@@ -514,15 +593,12 @@ public final class BladeCombat {
       for (int stage = 0; stage < CHARGE_GLOW.length; stage++) {
          int rgb = KatanaCharge.stageColor(stage);
          CHARGE_GLOW[stage] = new DustParticleOptions(
-            new Vector3f((float)(rgb >> 16) / 255.0F, (float)(rgb >> 8 & 0xFF) / 255.0F, (float)(rgb & 0xFF) / 255.0F), 1.2F
+            rgb, 1.2F
          );
       }
 
       GUARDS = new WeakHashMap<>();
       COUNTER_IN_PROGRESS = new ThreadLocal<>();
-      EXPLOSION_HIT = new ThreadLocal<>();
-   }
-
-   private static record ExplosionHit(LivingEntity defender, DamageSource source, Vec3 center) {
+      BLAST_CENTERS = new IdentityHashMap<>();
    }
 }

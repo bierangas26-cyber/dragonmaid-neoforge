@@ -9,23 +9,23 @@ import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 
-public record MiniatureAimMessage(ResourceLocation dimension, int dragonId, UUID dragonUuid, int targetId) {
+public record MiniatureAimMessage(Identifier dimension, int dragonId, UUID dragonUuid, int targetId) {
     public static MiniatureAimMessage of(DragonBaseEntity dragon, int targetId) {
-        return new MiniatureAimMessage(dragon.level().dimension().location(), dragon.getId(), dragon.getUUID(), targetId);
+        return new MiniatureAimMessage(dragon.level().dimension().identifier(), dragon.getId(), dragon.getUUID(), targetId);
     }
 
     public static void encode(MiniatureAimMessage m, FriendlyByteBuf out) {
-        out.writeResourceLocation(m.dimension);
+        out.writeIdentifier(m.dimension);
         out.writeVarInt(m.dragonId);
         out.writeUUID(m.dragonUuid);
         out.writeVarInt(m.targetId);
     }
 
     public static MiniatureAimMessage decode(FriendlyByteBuf in) {
-        return new MiniatureAimMessage(in.readResourceLocation(), in.readVarInt(), in.readUUID(), in.readVarInt());
+        return new MiniatureAimMessage(in.readIdentifier(), in.readVarInt(), in.readUUID(), in.readVarInt());
     }
 
     public static void handle(MiniatureAimMessage m, Supplier<Context> supplier) {
@@ -38,7 +38,7 @@ public record MiniatureAimMessage(ResourceLocation dimension, int dragonId, UUID
         static void apply(MiniatureAimMessage m) {
             ClientLevel level = Minecraft.getInstance().level;
             if (level != null
-                && level.dimension().location().equals(m.dimension)
+                && level.dimension().identifier().equals(m.dimension)
                 && level.getEntity(m.dragonId) instanceof DragonBaseEntity dragon
                 && dragon.getUUID().equals(m.dragonUuid)) {
                 ((MiniatureShoulder.AimHolder)dragon).dragonmaid$shoulderAim(m.targetId);

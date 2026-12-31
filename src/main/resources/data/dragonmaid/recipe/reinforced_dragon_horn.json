@@ -7,18 +7,10 @@
     "SGS"
   ],
   "key": {
-    "H": {
-      "item": "iceandfire:dragon_horn"
-    },
-    "S": {
-      "tag": "iceandfire:scales/dragon"
-    },
-    "G": {
-      "item": "minecraft:gold_ingot"
-    },
-    "E": {
-      "item": "minecraft:ender_eye"
-    }
+    "H": "iceandfire:dragon_horn",
+    "S": "#iceandfire:scales/dragon",
+    "G": "minecraft:gold_ingot",
+    "E": "minecraft:ender_eye"
   },
   "result": {
     "id": "dragonmaid:reinforced_dragon_horn",

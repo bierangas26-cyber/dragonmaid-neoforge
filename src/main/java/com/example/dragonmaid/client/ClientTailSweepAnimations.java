@@ -45,7 +45,7 @@ public final class ClientTailSweepAnimations {
 
     public static void accept(TailSweepMessage message) {
         ClientLevel clientlevel = level();
-        if (clientlevel != null && clientlevel.dimension().location().equals(message.dimension())) {
+        if (clientlevel != null && clientlevel.dimension().identifier().equals(message.dimension())) {
             Entity entity = clientlevel.getEntity(message.entityId());
             if (entity == null || entity instanceof DragonBaseEntity && entity.getUUID().equals(message.uuid())) {
                 ClientTailSweepAnimations.Entry clienttailsweepanimations$entry = ENTRIES.computeIfAbsent(
@@ -97,7 +97,7 @@ public final class ClientTailSweepAnimations {
             || dragon.isSleeping()
             || dragon.isPassenger()
             || DragonForms.isSeated(dragon)
-            || dragon.isInWaterOrBubble()
+            || dragon.isInWater()
             || dragon.isInLava();
     }
 
@@ -134,7 +134,7 @@ public final class ClientTailSweepAnimations {
     static float bodyYaw(DragonBaseEntity dragon, float partial, float ordinaryYaw) {
         TailSweepTimeline.Frame tailsweeptimeline$frame = frame(dragon, partial);
         // 1.2.7: armed 状态（起手前）不接管身体朝向。
-        return tailsweeptimeline$frame != null && !tailsweeptimeline$frame.armed()
+        return tailsweeptimeline$frame != null && !tailsweeptimeline$frame.armed() && !tailsweeptimeline$frame.motion().rescue()
             ? Mth.rotLerp(1.0F - tailsweeptimeline$frame.weight(), tailsweeptimeline$frame.yaw(), ordinaryYaw)
             : ordinaryYaw;
     }

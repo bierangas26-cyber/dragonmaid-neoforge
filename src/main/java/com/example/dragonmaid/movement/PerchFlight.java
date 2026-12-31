@@ -1,5 +1,7 @@
 package com.example.dragonmaid.movement;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.accessory.MiniatureForm;
 import com.example.dragonmaid.data.DragonForms;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
@@ -33,7 +35,7 @@ public final class PerchFlight {
     public static boolean isCarrierDragon(Player player, Entity passenger) {
         if (passenger instanceof DragonBaseEntity dragon
             && dragon.getVehicle() == player
-            && player.getUUID().equals(dragon.getOwnerUUID())
+            && player.getUUID().equals(WorldData.ownerId(dragon))
             && MiniatureForm.isShoulderMini(dragon)) {
             return true;
         }
@@ -63,7 +65,7 @@ public final class PerchFlight {
         return isCarrierDragon(player, dragon)
             ? true
             : dragon.getVehicle() == player
-                && player.getUUID().equals(dragon.getOwnerUUID())
+                && player.getUUID().equals(WorldData.ownerId(dragon))
                 && (dragon.getDragonStage() == 1 || MiniatureForm.isSmall(dragon))
                 && !DragonForms.isHumanoid(dragon)
                 && count(player) > 0;
@@ -111,7 +113,7 @@ public final class PerchFlight {
     }
 
     public static void beforeTravel(Player player) {
-        if (!player.level().isClientSide || player.isLocalPlayer()) {
+        if (!player.level().isClientSide() || player.isLocalPlayer()) {
             int count = count(player);
             if (count == 0) {
                 ((PerchFlight.Controls)player).dragonmaid$perchKeys(0);

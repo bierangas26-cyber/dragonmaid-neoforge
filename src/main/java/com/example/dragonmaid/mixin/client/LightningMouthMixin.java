@@ -10,7 +10,9 @@ import com.iafenvoy.iceandfire.render.misc.LightningBoltData.BoltRenderInfo;
 import com.iafenvoy.iceandfire.render.misc.LightningBoltData.SpawnFunction;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import com.iafenvoy.iceandfire.render.entity.LegacyEntityRenderState;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector4f;
@@ -42,7 +44,7 @@ public abstract class LightningMouthMixin {
     private static final SpawnFunction dragonmaid$DISTANT_SPAWN = SpawnFunction.delay(1.0F);
 
     /** 预览界面（开局伙伴/龙面板）里不要画世界闪电。 */
-    @Redirect(remap = false, method = {"render(Lcom/iafenvoy/iceandfire/entity/LightningDragonEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"},
+    @Redirect(remap = false, method = {"submit(Lcom/iafenvoy/iceandfire/render/entity/LegacyEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V"},
         at = @At(
             value = "INVOKE",
             target = "Lcom/iafenvoy/iceandfire/entity/LightningDragonEntity;hasLightningTarget()Z"
@@ -52,7 +54,7 @@ public abstract class LightningMouthMixin {
     }
 
     /** 嘴部原点改走本 mod 的嘴部特效锚点。 */
-    @Redirect(remap = false, method = {"render(Lcom/iafenvoy/iceandfire/entity/LightningDragonEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"},
+    @Redirect(remap = false, method = {"submit(Lcom/iafenvoy/iceandfire/render/entity/LegacyEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V"},
         at = @At(
             value = "INVOKE",
             target = "Lcom/iafenvoy/iceandfire/entity/LightningDragonEntity;getHeadPosition()Lnet/minecraft/world/phys/Vec3;"
@@ -62,7 +64,7 @@ public abstract class LightningMouthMixin {
     }
 
     /** 远距离时降低段数。 */
-    @Redirect(remap = false, method = {"render(Lcom/iafenvoy/iceandfire/entity/LightningDragonEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"},
+    @Redirect(remap = false, method = {"submit(Lcom/iafenvoy/iceandfire/render/entity/LegacyEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V"},
         at = @At(
             value = "NEW",
             target = "(Lcom/iafenvoy/iceandfire/render/misc/LightningBoltData$BoltRenderInfo;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;I)Lcom/iafenvoy/iceandfire/render/misc/LightningBoltData;"
@@ -72,20 +74,19 @@ public abstract class LightningMouthMixin {
         Vec3 from,
         Vec3 to,
         int segments,
-        LightningDragonEntity dragon,
-        float yaw,
-        float partial,
+        LegacyEntityRenderState<LightningDragonEntity> state,
         PoseStack pose,
-        MultiBufferSource buffers,
-        int light
+        SubmitNodeCollector collector,
+        CameraRenderState camera
     ) {
+        LightningDragonEntity dragon = state.entity;
         return dragonmaid$distantBolt(dragon, from, to)
             ? new LightningBoltData(dragonmaid$DISTANT_BOLT, from, to, Math.min(segments, 9))
             : new LightningBoltData(style, from, to, segments);
     }
 
     /** 远距离时用慢扩散的 spawn 函数。 */
-    @Redirect(remap = false, method = {"render(Lcom/iafenvoy/iceandfire/entity/LightningDragonEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"},
+    @Redirect(remap = false, method = {"submit(Lcom/iafenvoy/iceandfire/render/entity/LegacyEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V"},
         at = @At(
             value = "INVOKE",
             target = "Lcom/iafenvoy/iceandfire/render/misc/LightningBoltData;spawn(Lcom/iafenvoy/iceandfire/render/misc/LightningBoltData$SpawnFunction;)Lcom/iafenvoy/iceandfire/render/misc/LightningBoltData;"
@@ -93,13 +94,12 @@ public abstract class LightningMouthMixin {
     private LightningBoltData dragonmaid$boltDensity(
         LightningBoltData bolt,
         SpawnFunction spawn,
-        LightningDragonEntity dragon,
-        float yaw,
-        float partial,
+        LegacyEntityRenderState<LightningDragonEntity> state,
         PoseStack pose,
-        MultiBufferSource buffers,
-        int light
+        SubmitNodeCollector collector,
+        CameraRenderState camera
     ) {
+        LightningDragonEntity dragon = state.entity;
         Vec3 end = new Vec3(dragon.getLightningTargetX(), dragon.getLightningTargetY(), dragon.getLightningTargetZ());
         return bolt.spawn(dragonmaid$distantBolt(dragon, dragon.getEyePosition(), end) ? dragonmaid$DISTANT_SPAWN : spawn);
     }
@@ -110,7 +110,7 @@ public abstract class LightningMouthMixin {
             return false;
         }
 
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().position();
         Vec3 segment = to.subtract(from);
         double length = segment.lengthSqr();
         double along = length < 1.0E-6 ? 0.0 : Mth.clamp(camera.subtract(from).dot(segment) / length, 0.0, 1.0);

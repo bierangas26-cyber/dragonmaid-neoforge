@@ -1,5 +1,7 @@
 package com.example.dragonmaid.combat;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.DragonMaidConfig;
 import com.example.dragonmaid.compat.CompanionRelations;
 import com.example.dragonmaid.data.DragonForms;
@@ -60,7 +62,7 @@ public final class NativeCompanionTargetGoal extends Goal {
                         if (candidate instanceof Mob mob
                            && mob.getTarget() != null
                            && mob.getTarget().isAlive()
-                           && CompanionRelations.protectedOwners(mob.getTarget()).contains(this.dragon.getOwnerUUID())
+                           && CompanionRelations.protectedOwners(mob.getTarget()).contains(WorldData.ownerId(this.dragon))
                            && CompanionDefense.isThreat(this.dragon, candidate)
                            && this.eligible(candidate)
                            && this.dragon.hasLineOfSight(candidate)) {

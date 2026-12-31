@@ -1,5 +1,7 @@
 package com.example.dragonmaid.combat;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import net.minecraft.nbt.CompoundTag;
 
 public record HumanoidCombatState(
@@ -36,10 +38,10 @@ public record HumanoidCombatState(
         if (!dragonMaid.contains("Combat")) {
             return new HumanoidCombatState(0, 0, 0, i, false);
         } else {
-            CompoundTag compoundtag = dragonMaid.getCompound("Combat");
+            CompoundTag compoundtag = dragonMaid.getCompoundOrEmpty("Combat");
             int j = bounded(compoundtag, "LightningReserve", i, 0);
             int k = j == 0 ? 0 : (compoundtag.contains("LightningUseRemainder") ? bounded(compoundtag, "LightningUseRemainder", 9, 9) : 0);
-            boolean flag = j == 0 || (j < i || k > 0) && (!compoundtag.contains("LightningExhausted", 1) || compoundtag.getBoolean("LightningExhausted"));
+            boolean flag = j == 0 || (j < i || k > 0) && (!WorldData.contains(compoundtag, "LightningExhausted", 1) || compoundtag.getBooleanOr("LightningExhausted", false));
             return new HumanoidCombatState(
                 bounded(compoundtag, "MeleeCooldown", 24, 24),
                 bounded(compoundtag, "BreathCooldown", 200, 200),
@@ -53,7 +55,7 @@ public record HumanoidCombatState(
     }
 
     private static int bounded(CompoundTag state, String key, int maximum, int malformed) {
-        return !state.contains(key, 3) ? malformed : Math.max(0, Math.min(maximum, state.getInt(key)));
+        return !WorldData.contains(state, key, 3) ? malformed : Math.max(0, Math.min(maximum, state.getIntOr(key, 0)));
     }
 
     public CompoundTag save(int stage) {

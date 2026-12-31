@@ -7,15 +7,9 @@
     "CBC"
   ],
   "key": {
-    "A": {
-      "item": "dragonmaid:service_dragon_armor_head"
-    },
-    "B": {
-      "item": "minecraft:bamboo_block"
-    },
-    "C": {
-      "item": "minecraft:string"
-    }
+    "A": "dragonmaid:service_dragon_armor_head",
+    "B": "minecraft:bamboo_block",
+    "C": "minecraft:string"
   },
   "result": {
     "id": "dragonmaid:kimono_dragon_armor_head",

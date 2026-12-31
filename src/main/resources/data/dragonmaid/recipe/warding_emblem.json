@@ -7,12 +7,8 @@
     " I "
   ],
   "key": {
-    "I": {
-      "item": "minecraft:iron_block"
-    },
-    "N": {
-      "item": "minecraft:name_tag"
-    }
+    "I": "minecraft:iron_block",
+    "N": "minecraft:name_tag"
   },
   "result": {
     "id": "dragonmaid:warding_emblem",

@@ -7,18 +7,10 @@
     " D "
   ],
   "key": {
-    "A": {
-      "item": "minecraft:chain"
-    },
-    "B": {
-      "item": "minecraft:copper_ingot"
-    },
-    "C": {
-      "item": "minecraft:copper_block"
-    },
-    "D": {
-      "item": "minecraft:lightning_rod"
-    }
+    "A": "minecraft:iron_chain",
+    "B": "minecraft:copper_ingot",
+    "C": "minecraft:copper_block",
+    "D": "minecraft:lightning_rod"
   },
   "result": {
     "id": "dragonmaid:lightning_discharge_device",

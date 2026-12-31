@@ -20,17 +20,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.Map.Entry;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.cache.object.GeoCube;
-import software.bernie.geckolib.loading.json.raw.Model;
-import software.bernie.geckolib.loading.object.BakedModelFactory;
-import software.bernie.geckolib.loading.object.GeometryTree;
-import software.bernie.geckolib.util.JsonUtil;
+import com.geckolib.cache.model.cuboid.GeoCube;
+import com.geckolib.util.JsonUtil;
 
 
 public final class ServiceArmorResources extends SimplePreparableReloadListener<ServiceArmorResources.Snapshot> {
@@ -49,7 +44,7 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
     );
     /** 兼容旧注册点（ClientRegistration 仍注册该单例 = service 套）。 */
     public static final ServiceArmorResources INSTANCE = SETS.get(ServiceDragonArmorItem.Style.SERVICE);
-    public static final ResourceLocation CONTRACT = ResourceLocation.fromNamespaceAndPath("dragonmaid", "armor/service/service_armor_contract.json");
+    public static final Identifier CONTRACT = Identifier.fromNamespaceAndPath("dragonmaid", "armor/service/service_armor_contract.json");
     private static final Map<Integer, List<String>> EXPECTED_SLOTS = Map.of(
         1,
         List.of("Head"),
@@ -79,7 +74,7 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
         Map.entry("foot_left", new ServiceArmorResources.Binding("leg_lower_left", 1.9, 2.0, 0.0))
     );
     private static final List<String> DRAGON_PARTS = List.of("head", "neck", "body", "tail");
-    private final ResourceLocation contractPath;
+    private final Identifier contractPath;
     private final List<String> dragonSpecies;
     private volatile ServiceArmorResources.Snapshot current = ServiceArmorResources.Snapshot.EMPTY;
 
@@ -101,7 +96,7 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
     }
 
     private ServiceArmorResources(String set, List<String> dragonSpecies) {
-        this.contractPath = ResourceLocation.fromNamespaceAndPath("dragonmaid", "armor/" + set + "/" + set + "_armor_contract.json");
+        this.contractPath = Identifier.fromNamespaceAndPath("dragonmaid", "armor/" + set + "/" + set + "_armor_contract.json");
         this.dragonSpecies = dragonSpecies;
     }
 
@@ -121,8 +116,8 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
 
                 for (boolean flag : new boolean[]{false, true}) {
                     JsonObject jsonobject2 = object(jsonobject1, flag ? "male" : "female");
-                    ResourceLocation resourcelocation = location(jsonobject2, "model");
-                    ResourceLocation resourcelocation1 = location(jsonobject2, "texture");
+                    Identifier resourcelocation = location(jsonobject2, "model");
+                    Identifier resourcelocation1 = location(jsonobject2, "texture");
                     validatePng(resources, resourcelocation1, 128, 128);
                     HashMap<String, List<GeoCube>> cubes = new HashMap<>(
                         loadModel(read(resources, resourcelocation), resourcelocation, map)
@@ -149,16 +144,16 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
                     hashmap.put(flag, new ServiceArmorResources.HumanModel(resourcelocation1, Map.copyOf(cubes), veil));
                 }
 
-                HashMap<String, List<ResourceLocation>> hashmap1 = new HashMap<>();
+                HashMap<String, List<Identifier>> hashmap1 = new HashMap<>();
                 HashMap<String, DragonArmorOrnaments.Mesh> ornaments = new HashMap<>();
                 JsonObject jsonobject3 = object(jsonobject, "dragon");
 
                 for (String s1 : this.dragonSpecies) {
                     JsonObject jsonobject4 = object(jsonobject3, s1);
-                    ArrayList<ResourceLocation> arraylist = new ArrayList<>();
+                    ArrayList<Identifier> arraylist = new ArrayList<>();
 
                     for (String s : DRAGON_PARTS) {
-                        ResourceLocation resourcelocation2 = location(jsonobject4, s);
+                        Identifier resourcelocation2 = location(jsonobject4, s);
                         validatePng(resources, resourcelocation2, 512, 256);
                         arraylist.add(resourcelocation2);
                     }
@@ -168,8 +163,8 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
                     if (jsonobject4.has("ornaments")) {
                         try {
                             JsonObject overlay = object(jsonobject4, "ornaments");
-                            ResourceLocation geometry = location(overlay, "model");
-                            ResourceLocation texture = location(overlay, "texture");
+                            Identifier geometry = location(overlay, "model");
+                            Identifier texture = location(overlay, "texture");
                             validatePng(resources, texture, 128, 128);
                             ornaments.put(s1, DragonArmorOrnaments.bake(read(resources, geometry), texture));
                         } catch (RuntimeException | IOException runtimeexception) {
@@ -215,7 +210,7 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
         return hashmap;
     }
 
-    private static Map<String, List<GeoCube>> loadModel(JsonObject geo, ResourceLocation source, Map<String, Integer> slots) {
+    private static Map<String, List<GeoCube>> loadModel(JsonObject geo, Identifier source, Map<String, Integer> slots) {
         requireString(geo, "format_version", "1.12.0");
         JsonArray jsonarray = geo.getAsJsonArray("minecraft:geometry");
         require(jsonarray != null && jsonarray.size() == 1, source + " single geometry");
@@ -271,24 +266,22 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
         }
 
         require(hashset.containsAll(BINDINGS.keySet()), source + " missing existing equipment bones or ancestors");
-        BakedGeoModel bakedgeomodel = BakedModelFactory.getForNamespace("dragonmaid")
-            // GeckoLib 4.9: Model has its own deserializer (format_version / minecraft:geometry keys)
-            .constructGeoModel(GeometryTree.fromModel((Model)GeoModelJson.GSON.fromJson(GeoModelJson.normalize(geo), Model.class)));
+        PoseGeometry bakedgeomodel = PoseGeometry.bake(GeoModelJson.normalize(geo));
         HashMap<String, List<GeoCube>> hashmap = new HashMap<>();
 
-        for (GeoBone geobone : bakedgeomodel.topLevelBones()) {
+        for (PoseBone geobone : bakedgeomodel.topLevelBones()) {
             collectCubes(geobone, slots, hashmap);
         }
 
         return Map.copyOf(hashmap);
     }
 
-    private static void collectCubes(GeoBone bone, Map<String, Integer> slots, Map<String, List<GeoCube>> result) {
+    private static void collectCubes(PoseBone bone, Map<String, Integer> slots, Map<String, List<GeoCube>> result) {
         if (slots.containsKey(bone.getName())) {
             result.put(bone.getName(), List.copyOf(bone.getCubes()));
         }
 
-        for (GeoBone geobone : bone.getChildBones()) {
+        for (PoseBone geobone : bone.getChildBones()) {
             collectCubes(geobone, slots, result);
         }
     }
@@ -351,7 +344,7 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
         }
     }
 
-    private static JsonObject read(ResourceManager resources, ResourceLocation location) throws IOException {
+    private static JsonObject read(ResourceManager resources, Identifier location) throws IOException {
         JsonObject jsonobject;
         try (InputStreamReader inputstreamreader = new InputStreamReader(resources.getResourceOrThrow(location).open(), StandardCharsets.UTF_8)) {
             jsonobject = JsonParser.parseReader(inputstreamreader).getAsJsonObject();
@@ -360,7 +353,7 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
         return jsonobject;
     }
 
-    private static void validatePng(ResourceManager resources, ResourceLocation texture, int width, int height) throws IOException {
+    private static void validatePng(ResourceManager resources, Identifier texture, int width, int height) throws IOException {
         try (InputStream inputstream = resources.getResourceOrThrow(texture).open()) {
             NativeImage nativeimage = NativeImage.read(inputstream);
 
@@ -389,10 +382,10 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
         return parent.getAsJsonObject(key);
     }
 
-    private static ResourceLocation location(JsonObject parent, String key) {
+    private static Identifier location(JsonObject parent, String key) {
         require(parent.has(key) && parent.get(key).isJsonPrimitive(), "resource " + key);
-        // 1.21.1: the ResourceLocation constructor is private now
-        ResourceLocation resourcelocation = ResourceLocation.parse(parent.get(key).getAsString());
+        // 1.21.1: the Identifier constructor is private now
+        Identifier resourcelocation = Identifier.parse(parent.get(key).getAsString());
         require("dragonmaid".equals(resourcelocation.getNamespace()), "service resource namespace " + resourcelocation);
         return resourcelocation;
     }
@@ -443,21 +436,21 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
         return servicearmorresources$humanmodel == null ? List.of() : servicearmorresources$humanmodel.veil();
     }
 
-    public ResourceLocation humanTexture(boolean male) {
+    public Identifier humanTexture(boolean male) {
         ServiceArmorResources.HumanModel servicearmorresources$humanmodel = this.active().human().get(male);
         if (servicearmorresources$humanmodel == null) {
             // 未注册/未加载时不要抛异常（否则穿戴即崩），返回 service 套的默认贴图路径。
             LOGGER.warn("Missing dragon armor resources for {}, falling back to the default texture", this.contractPath);
-            return ResourceLocation.fromNamespaceAndPath("dragonmaid", "textures/entity/dragon_armor/service_" + (male ? "male" : "female") + ".png");
+            return Identifier.fromNamespaceAndPath("dragonmaid", "textures/entity/dragon_armor/service_" + (male ? "male" : "female") + ".png");
         } else {
             return servicearmorresources$humanmodel.texture();
         }
     }
 
-    public ResourceLocation dragonTexture(DragonBaseEntity dragon, int inventorySlot) {
+    public Identifier dragonTexture(DragonBaseEntity dragon, int inventorySlot) {
         if (inventorySlot >= 1 && inventorySlot <= 4) {
             String s = speciesOf(dragon);
-            List<ResourceLocation> list = this.active().dragon().get(s);
+            List<Identifier> list = this.active().dragon().get(s);
             if (list == null) {
                 LOGGER.warn("Missing dragon armor resources for {}: {}", s, this.contractPath);
                 return null;
@@ -470,9 +463,9 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
     }
 
     /** 1.2.7: 人形尾甲的贴图（单物种套装固定用其物种）。 */
-    ResourceLocation humanoidTailTexture(DragonBaseEntity dragon) {
+    Identifier humanoidTailTexture(DragonBaseEntity dragon) {
         String species = this.dragonSpecies.size() == 1 ? this.dragonSpecies.get(0) : speciesOf(dragon);
-        List<ResourceLocation> textures = this.active().dragon().get(species);
+        List<Identifier> textures = this.active().dragon().get(species);
         if (textures == null) {
             LOGGER.warn("Missing dragon armor tail texture for {}: {}", species, this.contractPath);
             return null;
@@ -493,13 +486,13 @@ public final class ServiceArmorResources extends SimplePreparableReloadListener<
     private static record Binding(String parent, double x, double y, double z) {
     }
 
-    private static record HumanModel(ResourceLocation texture, Map<String, List<GeoCube>> cubes, List<GeoCube> veil) {
+    private static record HumanModel(Identifier texture, Map<String, List<GeoCube>> cubes, List<GeoCube> veil) {
     }
 
     static record Snapshot(
         Map<Boolean, ServiceArmorResources.HumanModel> human,
         Map<String, Integer> slots,
-        Map<String, List<ResourceLocation>> dragon,
+        Map<String, List<Identifier>> dragon,
         Map<String, DragonArmorOrnaments.Mesh> ornaments
     ) {
         static final ServiceArmorResources.Snapshot EMPTY = new ServiceArmorResources.Snapshot(Map.of(), Map.of(), Map.of(), Map.of());

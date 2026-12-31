@@ -12,7 +12,7 @@ import java.lang.reflect.Method;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
@@ -23,6 +23,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import com.example.dragonmaid.item.ModItems;
 
 /**
  * 1.2.7: decides whether a right-click on a humanoid dragon should be handed to the vanilla item
@@ -34,7 +35,7 @@ import net.neoforged.fml.util.ObfuscationReflectionHelper;
  */
 public final class DragonPanelInteraction {
     public static final TagKey<Item> PRIORITY_ITEMS =
-        TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("dragonmaid", "dragon_interaction_priority"));
+        TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("dragonmaid", "dragon_interaction_priority"));
 
     private static final Method USE = ObfuscationReflectionHelper.findMethod(
         Item.class, "use", Level.class, Player.class, InteractionHand.class
@@ -70,6 +71,7 @@ public final class DragonPanelInteraction {
             || item == IafItems.DRAGON_MEAL.get()
             || item == IafItems.CREATIVE_DRAGON_MEAL.get()
             || item == IafItems.SICKLY_DRAGON_MEAL.get()
+            || item == ModItems.BUCKTHORN_DRAGON_MEAL.get()
             || stack.is(HumanoidLife.EXECUTION_TOOLS);
     }
 
@@ -113,12 +115,12 @@ public final class DragonPanelInteraction {
                 return result;
             }
 
-            if (!player.level().isClientSide) {
+            if (!player.level().isClientSide()) {
                 cycleCommand(dragon, player);
             }
         }
 
-        return InteractionResult.sidedSuccess(player.level().isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     private static void cycleCommand(DragonBaseEntity dragon, Player player) {
@@ -131,6 +133,6 @@ public final class DragonPanelInteraction {
             case 2 -> "escort";
             default -> "wander";
         };
-        player.displayClientMessage(Component.translatable("message.dragonmaid.command." + mode), true);
+        player.sendOverlayMessage(Component.translatable("message.dragonmaid.command." + mode));
     }
 }

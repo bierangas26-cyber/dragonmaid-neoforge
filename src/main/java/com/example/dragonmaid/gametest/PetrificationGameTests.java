@@ -9,7 +9,6 @@ import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import com.iafenvoy.iceandfire.entity.StoneStatueEntity;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -17,8 +16,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Petrification round trip through the production facade ({@link DragonPetrification}, which
@@ -26,8 +23,6 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
  * a tamed dragon becomes a stone statue, the dragon leaves the level, the statue keeps the dragon
  * snapshot in its DragonMaidPetrification tag and the remedy restores the very same dragon UUID.
  */
-@GameTestHolder("dragonmaid")
-@PrefixGameTestTemplate(false)
 public final class PetrificationGameTests {
     private static final BlockPos DRAGON_POS = new BlockPos(2, 2, 2);
     private static final String MARKER = "DragonMaidPetrification";
@@ -35,7 +30,6 @@ public final class PetrificationGameTests {
     private PetrificationGameTests() {
     }
 
-    @GameTest(template = GameTestSupport.TEMPLATE, timeoutTicks = 300)
     public static void statueRoundTripKeepsDragon(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer owner = GameTestSupport.mockPlayer(helper);
@@ -52,12 +46,12 @@ public final class PetrificationGameTests {
             // gorgon flow calls absMoveTo(target) before addFreshEntity() (GorgonEntity#aiStep), so the
             // test has to do the same or the statue would be added at the level origin.
             BlockPos statuePos = helper.absolutePos(DRAGON_POS);
-            statue.moveTo(statuePos.getX() + 0.5D, statuePos.getY(), statuePos.getZ() + 0.5D, 0.0F, 0.0F);
+            statue.snapTo(statuePos.getX() + 0.5D, statuePos.getY(), statuePos.getZ() + 0.5D, 0.0F, 0.0F);
 
-            CompoundTag marker = statue.getTrappedTag().getCompound(MARKER);
-            helper.assertTrue(marker.hasUUID("Dragon"), "statue payload has no dragon uuid");
-            helper.assertTrue(dragonId.equals(marker.getUUID("Dragon")), "statue payload kept the wrong dragon uuid");
-            helper.assertTrue(marker.hasUUID("Token"), "statue payload has no transfer token");
+            CompoundTag marker = statue.getTrappedTag().getCompoundOrEmpty(MARKER);
+            helper.assertTrue(marker.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent(), "statue payload has no dragon uuid");
+            helper.assertTrue(dragonId.equals(marker.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow()), "statue payload kept the wrong dragon uuid");
+            helper.assertTrue(marker.read("Token", net.minecraft.core.UUIDUtil.CODEC).isPresent(), "statue payload has no transfer token");
 
             boolean added = DragonPetrification.addStatue(level, statue);
             helper.assertTrue(added, "addStatue refused to place the statue (statueRemoved=" + statue.isRemoved()
@@ -68,7 +62,7 @@ public final class PetrificationGameTests {
 
             // --- restore ---------------------------------------------------------------
             owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.PETRIFICATION_REMEDY.get()));
-            owner.teleportTo(level, statue.getX(), statue.getY(), statue.getZ(), 0.0F, 0.0F);
+            owner.teleportTo(statue.getX(), statue.getY(), statue.getZ());
             InteractionResult restored = DragonPetrification.restore(owner, InteractionHand.MAIN_HAND, statue);
             helper.assertTrue(restored.consumesAction(), "restore returned " + restored);
 
@@ -92,7 +86,6 @@ public final class PetrificationGameTests {
      * key {@code ForgeData}, which silently broke {@code RecallPersistence.checkpoint} (statue placement
      * rolled back) and any dragon recreated from a snapshot.
      */
-    @GameTest(template = GameTestSupport.TEMPLATE, timeoutTicks = 100)
     public static void savedSnapshotKeepsRecallToken(GameTestHelper helper) {
         ServerPlayer owner = GameTestSupport.mockPlayer(helper);
         DragonBaseEntity dragon = null;
@@ -101,10 +94,10 @@ public final class PetrificationGameTests {
             RecallLedger.Entry entry = RecallLedger.get(helper.getLevel()).entry(dragon.getUUID());
             helper.assertTrue(entry != null, "the dragon has no recall ledger entry after joining the level");
 
-            CompoundTag saved = dragon.saveWithoutId(new CompoundTag());
+            CompoundTag saved = com.example.dragonmaid.compat.WorldData.snapshot(dragon);
             helper.assertTrue(
-                saved.getCompound("NeoForgeData").hasUUID("DragonMaidRecallToken"),
-                "saved entity tag carries no recall token under NeoForgeData; keys=" + saved.getAllKeys()
+                saved.getCompoundOrEmpty("NeoForgeData").read("DragonMaidRecallToken", net.minecraft.core.UUIDUtil.CODEC).isPresent(),
+                "saved entity tag carries no recall token under NeoForgeData; keys=" + saved.keySet()
             );
             helper.assertTrue(
                 RecallTracking.matches(saved, entry),
@@ -114,7 +107,7 @@ public final class PetrificationGameTests {
             CompoundTag stamped = new CompoundTag();
             RecallTracking.stamp(stamped, entry);
             helper.assertTrue(
-                stamped.getCompound("NeoForgeData").hasUUID("DragonMaidRecallToken"),
+                stamped.getCompoundOrEmpty("NeoForgeData").read("DragonMaidRecallToken", net.minecraft.core.UUIDUtil.CODEC).isPresent(),
                 "RecallTracking.stamp(CompoundTag) wrote the token under a key the entity loader does not read"
             );
             helper.assertTrue(RecallTracking.matches(stamped, entry), "a freshly stamped snapshot does not verify");

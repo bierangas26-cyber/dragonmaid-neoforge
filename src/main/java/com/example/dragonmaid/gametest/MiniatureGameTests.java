@@ -8,24 +8,18 @@ import com.example.dragonmaid.data.DragonState;
 import com.example.dragonmaid.item.ModItems;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * 1.2 Faerie's Wish: equipping the miniature accessory must shrink a grown, knowledge-unlocked
  * dragon (small + worn), qualify it for the shoulder perch, and removing the charm must restore it.
  */
-@GameTestHolder("dragonmaid")
-@PrefixGameTestTemplate(false)
 public final class MiniatureGameTests {
     private MiniatureGameTests() {
     }
 
-    @GameTest(template = GameTestSupport.TEMPLATE, timeoutTicks = 200)
     public static void faerieWishTogglesMiniature(GameTestHelper helper) {
         ServerPlayer owner = GameTestSupport.mockPlayer(helper);
         DragonBaseEntity dragon = null;

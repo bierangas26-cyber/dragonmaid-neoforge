@@ -4,56 +4,61 @@ import com.example.dragonmaid.block.RecallAltarBlockEntity;
 import com.example.dragonmaid.recall.RecallContent;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
+import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider.Context;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers;
-import net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional;
-import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.EventBusSubscriber.Bus;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers;
+import net.neoforged.neoforge.client.event.ModelEvent.RegisterStandalone;
+import net.neoforged.neoforge.client.model.standalone.SimpleUnbakedStandaloneModel;
+import net.neoforged.neoforge.client.model.standalone.StandaloneModelKey;
 
 @EventBusSubscriber(
    modid = "dragonmaid",
-   bus = Bus.MOD,
    value = {Dist.CLIENT}
 )
-public final class RecallAltarRenderer implements BlockEntityRenderer<RecallAltarBlockEntity> {
-   private static final ModelResourceLocation GEM_MODEL = ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath("dragonmaid", "block/dragon_recall_altar_gem"));
-   private static final float GEM_PIVOT_Y = 0.803125F;
-   private final BlockRenderDispatcher blocks;
+public final class RecallAltarRenderer implements BlockEntityRenderer<RecallAltarBlockEntity, RecallAltarRenderer.State> {
+   private static final Identifier LOCATION = Identifier.fromNamespaceAndPath("dragonmaid", "block/dragon_recall_altar_gem");
+   private static final StandaloneModelKey<BlockStateModelPart> MODEL = new StandaloneModelKey<>(LOCATION::toString);
 
-   private RecallAltarRenderer(Context context) {
-      this.blocks = context.getBlockRenderDispatcher();
+   @SubscribeEvent public static void registerModel(RegisterStandalone event) {
+      event.register(MODEL, SimpleUnbakedStandaloneModel.simpleModelWrapper(LOCATION));
    }
 
-   @SubscribeEvent
-   public static void registerModel(RegisterAdditional event) {
-      event.register(GEM_MODEL);
+   static final class State extends BlockEntityRenderState { float height, yaw; }
+
+   @SuppressWarnings("unchecked")
+   @SubscribeEvent public static void registerRenderer(RegisterRenderers event) {
+      event.registerBlockEntityRenderer((net.minecraft.world.level.block.entity.BlockEntityType<RecallAltarBlockEntity>) RecallContent.ALTAR_ENTITY.get(), context -> new RecallAltarRenderer());
    }
 
-   @SubscribeEvent
-   public static void registerRenderer(RegisterRenderers event) {
-      event.registerBlockEntityRenderer((BlockEntityType)RecallContent.ALTAR_ENTITY.get(), RecallAltarRenderer::new);
+   @Override public State createRenderState() { return new State(); }
+
+   @Override public void extractRenderState(RecallAltarBlockEntity altar, State state, float partial,
+                                           Vec3 camera, ModelFeatureRenderer.CrumblingOverlay breaking) {
+      BlockEntityRenderer.super.extractRenderState(altar, state, partial, camera, breaking);
+      state.height = altar.gemHeight(partial);
+      state.yaw = altar.gemYaw(partial);
    }
 
-   public void render(RecallAltarBlockEntity altar, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-      BakedModel model = this.blocks.getBlockModelShaper().getModelManager().getModel(GEM_MODEL);
+   @Override public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
       pose.pushPose();
-      pose.translate(0.5, (double)altar.gemHeight(partialTick), 0.5);
-      pose.mulPose(Axis.YP.rotation(-altar.gemYaw(partialTick) - (float) (Math.PI / 2)));
+      pose.translate(0.5, state.height, 0.5);
+      pose.mulPose(Axis.YP.rotation(-state.yaw - (float)(Math.PI / 2)));
       pose.translate(-0.5, -0.803125F, -0.5);
-      this.blocks
-         .getModelRenderer()
-         .renderModel(pose.last(), buffers.getBuffer(Sheets.solidBlockSheet()), null, model, 1.0F, 1.0F, 1.0F, light, overlay, ModelData.EMPTY, null);
+      var model = Minecraft.getInstance().getModelManager().getStandaloneModel(MODEL);
+      collector.submitBlockModel(pose, Sheets.cutoutBlockSheet(), List.of(model), new int[0], state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
       pose.popPose();
    }
 }

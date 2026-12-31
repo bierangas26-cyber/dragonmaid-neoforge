@@ -7,21 +7,11 @@
     "PBP"
   ],
   "key": {
-    "C": {
-      "item": "minecraft:chain"
-    },
-    "F": {
-      "item": "iceandfire:hydra_fang"
-    },
-    "H": {
-      "item": "iceandfire:fire_dragon_heart"
-    },
-    "B": {
-      "item": "iceandfire:fire_dragon_blood"
-    },
-    "P": {
-      "item": "minecraft:blaze_powder"
-    }
+    "C": "minecraft:iron_chain",
+    "F": "iceandfire:hydra_fang",
+    "H": "iceandfire:fire_dragon_heart",
+    "B": "iceandfire:fire_dragon_blood",
+    "P": "minecraft:blaze_powder"
   },
   "result": {
     "id": "dragonmaid:venomfang_pendant",

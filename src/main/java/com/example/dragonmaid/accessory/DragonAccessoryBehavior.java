@@ -3,27 +3,27 @@ package com.example.dragonmaid.accessory;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import java.util.HashSet;
 import java.util.Set;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 public interface DragonAccessoryBehavior {
-    ResourceLocation OWNER_PROTECTION = ResourceLocation.fromNamespaceAndPath("dragonmaid", "owner_protection");
-    ResourceLocation ARMOR = ResourceLocation.fromNamespaceAndPath("dragonmaid", "armor");
-    ResourceLocation REGENERATION = ResourceLocation.fromNamespaceAndPath("dragonmaid", "regeneration");
-    ResourceLocation BREATH_TIMING = ResourceLocation.fromNamespaceAndPath("dragonmaid", "breath_timing");
-    ResourceLocation BREATH_DAMAGE = ResourceLocation.fromNamespaceAndPath("dragonmaid", "breath_damage");
-    ResourceLocation STORAGE = ResourceLocation.fromNamespaceAndPath("dragonmaid", "storage");
+    Identifier OWNER_PROTECTION = Identifier.fromNamespaceAndPath("dragonmaid", "owner_protection");
+    Identifier ARMOR = Identifier.fromNamespaceAndPath("dragonmaid", "armor");
+    Identifier REGENERATION = Identifier.fromNamespaceAndPath("dragonmaid", "regeneration");
+    Identifier BREATH_TIMING = Identifier.fromNamespaceAndPath("dragonmaid", "breath_timing");
+    Identifier BREATH_DAMAGE = Identifier.fromNamespaceAndPath("dragonmaid", "breath_damage");
+    Identifier STORAGE = Identifier.fromNamespaceAndPath("dragonmaid", "storage");
     // 1.2 新增：战斗类饰品的 effect key（CombatAccessoryItem 会 override activeEffects/exclusiveEffects）
-    ResourceLocation ROAR_MAJESTY = ResourceLocation.fromNamespaceAndPath("dragonmaid", "roar_majesty");
-    ResourceLocation THORNS = ResourceLocation.fromNamespaceAndPath("dragonmaid", "thorns");
-    ResourceLocation FIRE_FANG = ResourceLocation.fromNamespaceAndPath("dragonmaid", "fire_fang");
-    ResourceLocation ICE_TAIL = ResourceLocation.fromNamespaceAndPath("dragonmaid", "ice_tail");
-    ResourceLocation MELEE_DAMAGE = ResourceLocation.fromNamespaceAndPath("dragonmaid", "melee_damage");
-    ResourceLocation WILD_RHYTHM = ResourceLocation.fromNamespaceAndPath("dragonmaid", "wild_rhythm");
-    ResourceLocation CLAW_SWEEP = ResourceLocation.fromNamespaceAndPath("dragonmaid", "claw_sweep");
-    ResourceLocation MINIATURE = ResourceLocation.fromNamespaceAndPath("dragonmaid", "miniature");
+    Identifier ROAR_MAJESTY = Identifier.fromNamespaceAndPath("dragonmaid", "roar_majesty");
+    Identifier THORNS = Identifier.fromNamespaceAndPath("dragonmaid", "thorns");
+    Identifier FIRE_FANG = Identifier.fromNamespaceAndPath("dragonmaid", "fire_fang");
+    Identifier ICE_TAIL = Identifier.fromNamespaceAndPath("dragonmaid", "ice_tail");
+    Identifier MELEE_DAMAGE = Identifier.fromNamespaceAndPath("dragonmaid", "melee_damage");
+    Identifier WILD_RHYTHM = Identifier.fromNamespaceAndPath("dragonmaid", "wild_rhythm");
+    Identifier CLAW_SWEEP = Identifier.fromNamespaceAndPath("dragonmaid", "claw_sweep");
+    Identifier MINIATURE = Identifier.fromNamespaceAndPath("dragonmaid", "miniature");
     // 1.2.7: 翼卫（仅雷电龙 + 已驯服，起手一次翼助推；见 combat/SpecialWeapons）
-    ResourceLocation WING_GUARD = ResourceLocation.fromNamespaceAndPath("dragonmaid", "wing_guard");
+    Identifier WING_GUARD = Identifier.fromNamespaceAndPath("dragonmaid", "wing_guard");
 
     default boolean canEquip(ItemStack stack, DragonBaseEntity dragon) {
         return true;
@@ -34,6 +34,10 @@ public interface DragonAccessoryBehavior {
     }
 
     default double armorBonus(ItemStack stack, DragonBaseEntity dragon) {
+        return 0.0;
+    }
+
+    default double armorToughnessBonus(ItemStack stack, DragonBaseEntity dragon) {
         return 0.0;
     }
 
@@ -53,8 +57,8 @@ public interface DragonAccessoryBehavior {
         return 0;
     }
 
-    default Set<ResourceLocation> exclusiveEffects(ItemStack stack, DragonBaseEntity dragon) {
-        Set<ResourceLocation> set = new HashSet<>();
+    default Set<Identifier> exclusiveEffects(ItemStack stack, DragonBaseEntity dragon) {
+        Set<Identifier> set = new HashSet<>();
         if (this.preventsOwnerDamage(stack, dragon)) {
             set.add(OWNER_PROTECTION);
         }
@@ -80,7 +84,7 @@ public interface DragonAccessoryBehavior {
     }
 
     // 1.2 新增：饰品当前的激活效果集合（默认等同互斥效果）。战斗饰品会自己 override。
-    default Set<ResourceLocation> activeEffects(ItemStack stack, DragonBaseEntity dragon) {
+    default Set<Identifier> activeEffects(ItemStack stack, DragonBaseEntity dragon) {
         return this.exclusiveEffects(stack, dragon);
     }
 }

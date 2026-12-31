@@ -36,7 +36,7 @@ public record GemModeMessage(int menuId, int slot, ItemStack expected) {
                 if (carried.getItem() instanceof TrinityDragonGemItem
                     && ItemStack.isSameItemSameComponents(carried, this.expected)
                     && carried.getCount() == this.expected.getCount()) {
-                    TrinityDragonGemItem.clearDeadBinding(carried, player.serverLevel());
+                    TrinityDragonGemItem.clearDeadBinding(carried, player.level());
                     TrinityDragonGemItem.toggleMode(carried);
                     menu.setCarried(carried);
                     menu.broadcastChanges();
@@ -52,7 +52,7 @@ public record GemModeMessage(int menuId, int slot, ItemStack expected) {
                     && stack.getItem() instanceof TrinityDragonGemItem
                     && ItemStack.isSameItemSameComponents(stack, this.expected)
                     && stack.getCount() == this.expected.getCount()) {
-                    TrinityDragonGemItem.clearDeadBinding(stack, player.serverLevel());
+                    TrinityDragonGemItem.clearDeadBinding(stack, player.level());
                     TrinityDragonGemItem.toggleMode(stack);
                     target.setChanged();
                     menu.broadcastChanges();

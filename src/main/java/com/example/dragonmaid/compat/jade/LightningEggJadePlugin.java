@@ -4,7 +4,7 @@ import com.example.dragonmaid.egg.LightningEggHatching;
 import com.iafenvoy.iceandfire.entity.DragonEggEntity;
 import com.iafenvoy.iceandfire.registry.IafDragonTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import snownee.jade.api.EntityAccessor;
 import snownee.jade.api.IEntityComponentProvider;
 import snownee.jade.api.ITooltip;
@@ -24,10 +24,10 @@ public final class LightningEggJadePlugin implements IWailaPlugin {
     public static enum Provider implements IEntityComponentProvider {
         INSTANCE;
 
-        private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("dragonmaid", "lightning_egg_gender");
+        private static final Identifier ID = Identifier.fromNamespaceAndPath("dragonmaid", "lightning_egg_gender");
 
         @Override
-        public ResourceLocation getUid() {
+        public Identifier getUid() {
             return ID;
         }
 

@@ -1,6 +1,5 @@
 package com.example.dragonmaid.client;
 
-import software.bernie.geckolib.animation.Animation;
 
 final class BreathPoseLayer {
     private final float[] first;
@@ -20,7 +19,7 @@ final class BreathPoseLayer {
         this.previousPulse = rig.buffer();
     }
 
-    void apply(SharedAnimationPose rig, Animation firstAnimation, Animation followAnimation, BreathTimeline.Frame frame, double now, float[] target) {
+    void apply(SharedAnimationPose rig, MotionClip firstAnimation, MotionClip followAnimation, BreathTimeline.Frame frame, double now, float[] target) {
         if (frame.round() != this.round || !Double.isFinite(this.lastTime) || now < this.lastTime || now - this.lastTime > 5.0) {
             this.round = frame.round();
             this.sequence = frame.sequence();
@@ -61,7 +60,7 @@ final class BreathPoseLayer {
     }
 
     /** 1.2.7: 近战/投掷动作与吐息共用骨架时的叠加（sequence>0 且 shotAge 在 0..6 区间）。 */
-    void applyMelee(SharedAnimationPose rig, Animation followAnimation, BreathTimeline.Frame frame, float[] target) {
+    void applyMelee(SharedAnimationPose rig, MotionClip followAnimation, BreathTimeline.Frame frame, float[] target) {
         if (frame.sequence() > 0 && !(frame.shotAge() < 0.0) && !(frame.shotAge() >= 6.0) && !(frame.weight() <= 0.0F)) {
             rig.sampleOnce(followAnimation, 2.0 + frame.shotAge(), this.pulse);
             rig.addRotationFrom("Waist", "Body", this.pulse, frame.weight(), target);

@@ -1,11 +1,14 @@
 package com.example.dragonmaid.item;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.compat.StackNbt;
 import com.example.dragonmaid.data.DragonForms;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import com.iafenvoy.iceandfire.item.SummoningCrystalItem;
 import com.iafenvoy.iceandfire.registry.IafDataComponents;
-import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -35,26 +38,31 @@ public final class TrinityDragonGemItem extends SummoningCrystalItem {
 
     public static boolean continuous(ItemStack stack) {
         CompoundTag custom = StackNbt.getTag(stack);
-        return custom.contains(CONTINUOUS) ? custom.getBoolean(CONTINUOUS) : crystal(stack).getBoolean(CONTINUOUS);
+        return custom.contains(CONTINUOUS) ? custom.getBooleanOr(CONTINUOUS, false) : crystal(stack).getBooleanOr(CONTINUOUS, false);
     }
 
     public static void toggleMode(ItemStack stack) {
-        StackNbt.getOrCreateTag(stack).putBoolean(CONTINUOUS, !continuous(stack));
+        StackNbt.update(stack, data -> data.putBoolean(CONTINUOUS, !continuous(stack)));
     }
 
     public static void prepareBinding(ItemStack stack, ServerLevel level) {
         // Preserve the mode on older stacks before CE writes a fresh Dragon compound.
         if (crystal(stack).contains(CONTINUOUS) && !StackNbt.getTag(stack).contains(CONTINUOUS)) {
-            StackNbt.getOrCreateTag(stack).putBoolean(CONTINUOUS, continuous(stack));
+            StackNbt.update(stack, data -> data.putBoolean(CONTINUOUS, continuous(stack)));
         }
         clearDeadBinding(stack, level);
     }
 
+    // CE stores an undashed string. Legacy crystals used the four-int UUID encoding.
+    private static UUID boundDragon(CompoundTag crystal) {
+        return crystal.getCompoundOrEmpty("Dragon").read("DragonUUID", UUIDUtil.AUTHLIB_CODEC).orElse(null);
+    }
+
     public static void clearDeadBinding(ItemStack stack, ServerLevel level) {
         CompoundTag tag = crystal(stack);
-        if (tag.contains("Dragon", 10)) {
-            CompoundTag binding = tag.getCompound("Dragon");
-            if (binding.hasUUID("DragonUUID") && GemBindingDeaths.get(level).contains(binding.getUUID("DragonUUID"))) {
+        if (WorldData.contains(tag, "Dragon", 10)) {
+            UUID bound = boundDragon(tag);
+            if (bound != null && GemBindingDeaths.get(level).contains(bound)) {
                 tag.remove("Dragon");
                 setCrystal(stack, tag);
             }
@@ -70,9 +78,8 @@ public final class TrinityDragonGemItem extends SummoningCrystalItem {
             boolean keep = continuous(stack);
             InteractionResult result = super.useOn(context);
             if (keep && !hasDragon(stack)) {
-                CompoundTag binding = saved.getCompound("Dragon");
-                if (binding.hasUUID("DragonUUID")
-                    && level.getEntity(binding.getUUID("DragonUUID")) instanceof DragonBaseEntity dragon
+                UUID bound = boundDragon(saved);
+                if (bound != null && level.getEntity(bound) instanceof DragonBaseEntity dragon
                     && !DragonForms.state(dragon).dragonmaid$isExecuted()
                     && dragon.isAlive()) {
                     setCrystal(stack, saved);
@@ -87,18 +94,18 @@ public final class TrinityDragonGemItem extends SummoningCrystalItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltip, TooltipFlag flag) {
+        tooltip.accept(
             Component.translatable("tooltip.dragonmaid.trinity_dragon_gem.mode." + (continuous(stack) ? "continuous" : "once"))
                 .withStyle(ChatFormatting.GOLD)
         );
-        tooltip.add(Component.translatable("tooltip.dragonmaid.trinity_dragon_gem.switch").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.accept(Component.translatable("tooltip.dragonmaid.trinity_dragon_gem.switch").withStyle(ChatFormatting.DARK_GRAY));
         boolean bound = hasDragon(stack);
-        tooltip.add(Component.translatable("tooltip.dragonmaid.trinity_dragon_gem." + (bound ? "bound" : "unbound")).withStyle(ChatFormatting.GRAY));
+        tooltip.accept(Component.translatable("tooltip.dragonmaid.trinity_dragon_gem." + (bound ? "bound" : "unbound")).withStyle(ChatFormatting.GRAY));
         if (bound) {
-            String name = crystal(stack).getCompound("Dragon").getString("CustomName");
+            String name = crystal(stack).getCompoundOrEmpty("Dragon").getStringOr("CustomName", "");
             if (!name.isBlank()) {
-                tooltip.add(Component.literal(name).withStyle(ChatFormatting.GRAY));
+                tooltip.accept(Component.literal(name).withStyle(ChatFormatting.GRAY));
             }
         }
     }

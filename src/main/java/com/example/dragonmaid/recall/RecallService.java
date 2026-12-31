@@ -1,5 +1,7 @@
 package com.example.dragonmaid.recall;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.combat.HumanoidCombat;
 import com.example.dragonmaid.combat.TailSweepSync;
 import com.example.dragonmaid.data.DragonForms;
@@ -25,7 +27,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,7 +42,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -54,8 +56,7 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = "dragonmaid")
 public final class RecallService {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final ResourceLocation ALTAR = ResourceLocation.fromNamespaceAndPath("dragonmaid", "dragon_recall_altar");
-    private static final TicketType<UUID> LOAD_TICKET = TicketType.create("dragonmaid_recall", Comparator.<UUID>naturalOrder());
+    private static final Identifier ALTAR = Identifier.fromNamespaceAndPath("dragonmaid", "dragon_recall_altar");
     private static final Map<UUID, RecallService.Pending> WAITING = new HashMap<>();
     private static BiConsumer<ServerPlayer, RecallService.RequestResult> completion = (player, result) -> {
     };
@@ -72,7 +73,7 @@ public final class RecallService {
             RecallLedger.Entry recallledger$entry = transfer.before();
             ResourceKey<Level> resourcekey = dimension(recallledger$entry.dimension());
             ServerLevel serverlevel = resourcekey == null ? null : server.getLevel(resourcekey);
-            if (serverlevel != null && serverlevel.areEntitiesLoaded(new ChunkPos(recallledger$entry.pos()).toLong())) {
+            if (serverlevel != null && serverlevel.areEntitiesLoaded(ChunkPos.containing(recallledger$entry.pos()).pack())) {
                 UUID uuid = recallledger$entry.state() == RecallLedger.State.STONE ? recallledger$entry.holder() : recallledger$entry.dragon();
                 if (uuid == null) {
                     return false;
@@ -98,7 +99,7 @@ public final class RecallService {
         } else {
             ResourceKey<Level> resourcekey = dimension(transfer.after().dimension());
             ServerLevel serverlevel = resourcekey == null ? null : server.getLevel(resourcekey);
-            if (serverlevel != null && serverlevel.areEntitiesLoaded(new ChunkPos(transfer.after().pos()).toLong())) {
+            if (serverlevel != null && serverlevel.areEntitiesLoaded(ChunkPos.containing(transfer.after().pos()).pack())) {
                 Entity entity = findLoaded(server, transfer.before());
                 if (entity == null) {
                     return safeToFinalizeRecovery(server, transfer) ? RecallService.RecoverySafety.READY : RecallService.RecoverySafety.WAIT;
@@ -122,7 +123,7 @@ public final class RecallService {
         } else {
             ResourceKey<Level> resourcekey = dimension(transfer.before().dimension());
             ServerLevel serverlevel = resourcekey == null ? null : server.getLevel(resourcekey);
-            if (serverlevel != null && serverlevel.areEntitiesLoaded(new ChunkPos(transfer.before().pos()).toLong())) {
+            if (serverlevel != null && serverlevel.areEntitiesLoaded(ChunkPos.containing(transfer.before().pos()).pack())) {
                 for (ServerLevel serverlevel1 : server.getAllLevels()) {
                     Entity entity1 = serverlevel1.getEntity(transfer.before().dragon());
                     if (entity1 != null && !entity1.isRemoved()) {
@@ -146,7 +147,7 @@ public final class RecallService {
 
     public static void cancel(ServerPlayer player) {
         for (RecallService.Pending recallservice$pending : new ArrayList<>(WAITING.values())) {
-            if (recallservice$pending.server() == player.server && recallservice$pending.player().equals(player.getUUID())) {
+            if (recallservice$pending.server() == player.level().getServer() && recallservice$pending.player().equals(player.getUUID())) {
                 finishPending(recallservice$pending);
             }
         }
@@ -154,7 +155,7 @@ public final class RecallService {
 
     public static List<RecallLedger.Entry> query(ServerPlayer player, int page, int pageSize) {
         int i = Math.max(1, Math.min(64, pageSize));
-        List<RecallLedger.Entry> list = RecallLedger.get(player.serverLevel()).owned(player.getUUID());
+        List<RecallLedger.Entry> list = RecallLedger.get(player.level()).owned(player.getUUID());
         long j = (long)Math.max(0, page) * (long)i;
         return j >= (long)list.size() ? List.of() : List.copyOf(list.subList((int)j, Math.min(list.size(), (int)j + i)));
     }
@@ -164,28 +165,28 @@ public final class RecallService {
     }
 
     public static RecallQuote quoteDetails(ServerPlayer player, BlockPos altar, UUID dragon) {
-        RecallLedger.Entry recallledger$entry = RecallLedger.get(player.serverLevel()).entry(dragon);
+        RecallLedger.Entry recallledger$entry = RecallLedger.get(player.level()).entry(dragon);
         if (!owned(player, recallledger$entry)) {
             return RecallQuote.unknown(-1);
         } else {
-            Entity entity = findLoaded(player.server, recallledger$entry);
+            Entity entity = findLoaded(player.level().getServer(), recallledger$entry);
             ResourceKey<Level> resourcekey = entity == null ? dimension(recallledger$entry.dimension()) : entity.level().dimension();
             if (resourcekey == null) {
                 return RecallQuote.unknown(RecallCosts.isFree(player) ? 0 : -1);
             } else {
                 BlockPos blockpos = entity == null ? recallledger$entry.pos() : entity.blockPosition();
-                int i = RecallCosts.isFree(player) ? 0 : RecallCosts.quote(player.serverLevel(), altar, resourcekey, blockpos);
-                return RecallQuote.at(i, altar, player.serverLevel().dimension(), resourcekey, blockpos, entity == null);
+                int i = RecallCosts.isFree(player) ? 0 : RecallCosts.quote(player.level(), altar, resourcekey, blockpos);
+                return RecallQuote.at(i, altar, player.level().dimension(), resourcekey, blockpos, entity == null);
             }
         }
     }
 
     public static RecallService.RequestResult request(ServerPlayer player, BlockPos altar, UUID dragon, int quotedCost) {
-        RecallService.RequestResult recallservice$requestresult = checkAltar(player, player.serverLevel(), altar);
+        RecallService.RequestResult recallservice$requestresult = checkAltar(player, player.level(), altar);
         if (recallservice$requestresult != null) {
             return recallservice$requestresult;
         } else {
-            RecallLedger recallledger = RecallLedger.get(player.serverLevel());
+            RecallLedger recallledger = RecallLedger.get(player.level());
             RecallLedger.Entry recallledger$entry = recallledger.entry(dragon);
             if (!owned(player, recallledger$entry)) {
                 return fail("not_owned");
@@ -210,21 +211,21 @@ public final class RecallService {
                                 && recallledger$entry.state() == RecallLedger.State.VOID
                                 && recallledger$transfer.before().state() == RecallLedger.State.WORLD) {
                                 RecallService.RecoverySafety recallservice$recoverysafety = resolveVoidRecovery(
-                                    player.server, recallledger, recallledger$transfer
+                                    player.level().getServer(), recallledger, recallledger$transfer
                                 );
                                 if (recallservice$recoverysafety == RecallService.RecoverySafety.WAIT) {
                                     ResourceKey<Level> resourcekey2 = dimension(recallledger$transfer.before().dimension());
-                                    ServerLevel serverlevel4 = resourcekey2 == null ? null : player.server.getLevel(resourcekey2);
+                                    ServerLevel serverlevel4 = resourcekey2 == null ? null : player.level().getServer().getLevel(resourcekey2);
                                     if (serverlevel4 == null) {
                                         return fail("missing");
                                     }
 
-                                    ChunkPos chunkpos3 = new ChunkPos(recallledger$transfer.before().pos());
-                                    serverlevel4.getChunkSource().addRegionTicket(LOAD_TICKET, chunkpos3, 2, dragon);
+                                    ChunkPos chunkpos3 = ChunkPos.containing(recallledger$transfer.before().pos());
+                                    RecallTickets.acquire(serverlevel4, chunkpos3);
                                     WAITING.put(
                                         dragon,
                                         new RecallService.Pending(
-                                            player.server,
+                                            player.level().getServer(),
                                             player.getUUID(),
                                             player.level().dimension(),
                                             altar.immutable(),
@@ -232,7 +233,7 @@ public final class RecallService {
                                             i,
                                             serverlevel4,
                                             chunkpos3,
-                                            player.server.getTickCount() + (Integer)RecallConfig.LOAD_TIMEOUT_TICKS.get(),
+                                            player.level().getServer().getTickCount() + (Integer)RecallConfig.LOAD_TIMEOUT_TICKS.get(),
                                             recallledger$transfer,
                                             null,
                                             null
@@ -252,11 +253,11 @@ public final class RecallService {
 
                             if (recallledger$transfer != null && hasWorldSource(recallledger$transfer)) {
                                 RecallService.RecoverySafety recallservice$recoverysafety1 = resolveWorldRecovery(
-                                    player.server, recallledger, recallledger$transfer
+                                    player.level().getServer(), recallledger, recallledger$transfer
                                 );
                                 if (recallservice$recoverysafety1 != RecallService.RecoverySafety.ROLLED_BACK) {
                                     if (recallservice$recoverysafety1 != RecallService.RecoverySafety.WAIT) {
-                                        Entity entity1 = findLoaded(player.server, recallledger$entry);
+                                        Entity entity1 = findLoaded(player.level().getServer(), recallledger$entry);
                                         if (entity1 != null) {
                                             recallledger.commitTransfer(recallledger$transfer);
                                             recallledger$entry = recallledger.entry(dragon);
@@ -267,28 +268,28 @@ public final class RecallService {
                                     }
 
                                     ResourceKey<Level> resourcekey1 = dimension(recallledger$transfer.before().dimension());
-                                    ServerLevel serverlevel3 = resourcekey1 == null ? null : player.server.getLevel(resourcekey1);
+                                    ServerLevel serverlevel3 = resourcekey1 == null ? null : player.level().getServer().getLevel(resourcekey1);
                                     if (serverlevel3 == null) {
                                         return fail("missing");
                                     }
 
-                                    ChunkPos chunkpos2 = new ChunkPos(recallledger$transfer.before().pos());
-                                    serverlevel3.getChunkSource().addRegionTicket(LOAD_TICKET, chunkpos2, 2, dragon);
+                                    ChunkPos chunkpos2 = ChunkPos.containing(recallledger$transfer.before().pos());
+                                    RecallTickets.acquire(serverlevel3, chunkpos2);
                                     ResourceKey<Level> resourcekey3 = dimension(recallledger$transfer.after().dimension());
-                                    ServerLevel serverlevel1 = resourcekey3 == null ? null : player.server.getLevel(resourcekey3);
+                                    ServerLevel serverlevel1 = resourcekey3 == null ? null : player.level().getServer().getLevel(resourcekey3);
                                     if (serverlevel1 != null) {
-                                        ChunkPos chunkpos4 = new ChunkPos(recallledger$transfer.after().pos());
+                                        ChunkPos chunkpos4 = ChunkPos.containing(recallledger$transfer.after().pos());
                                         if (serverlevel1 == serverlevel3 && chunkpos4.equals(chunkpos2)) {
                                             serverlevel1 = null;
                                             chunkpos4 = null;
                                         } else {
-                                            serverlevel1.getChunkSource().addRegionTicket(LOAD_TICKET, chunkpos4, 2, dragon);
+                                            RecallTickets.acquire(serverlevel1, chunkpos4);
                                         }
 
                                         WAITING.put(
                                             dragon,
                                             new RecallService.Pending(
-                                                player.server,
+                                                player.level().getServer(),
                                                 player.getUUID(),
                                                 player.level().dimension(),
                                                 altar.immutable(),
@@ -296,7 +297,7 @@ public final class RecallService {
                                                 i,
                                                 serverlevel3,
                                                 chunkpos2,
-                                                player.server.getTickCount() + (Integer)RecallConfig.LOAD_TIMEOUT_TICKS.get(),
+                                                player.level().getServer().getTickCount() + (Integer)RecallConfig.LOAD_TIMEOUT_TICKS.get(),
                                                 recallledger$transfer,
                                                 serverlevel1,
                                                 chunkpos4
@@ -306,7 +307,7 @@ public final class RecallService {
                                         return result(RecallService.Status.PENDING, "loading");
                                     }
 
-                                    serverlevel3.getChunkSource().removeRegionTicket(LOAD_TICKET, chunkpos2, 2, dragon);
+                                    RecallTickets.release(serverlevel3, chunkpos2);
                                     return fail("missing");
                                 }
 
@@ -318,23 +319,23 @@ public final class RecallService {
                                 && recallledger$entry.state() == RecallLedger.State.HORN
                                 && recallledger$transfer.before().state() == RecallLedger.State.WORLD) {
                                 RecallHorn.CaptureRecovery recallhorn$capturerecovery = RecallHorn.recoverCapture(
-                                    player.serverLevel(), recallledger, recallledger$transfer
+                                    player.level(), recallledger, recallledger$transfer
                                 );
                                 if (recallhorn$capturerecovery == RecallHorn.CaptureRecovery.ROLLED_BACK) {
                                     recallledger$transfer = null;
                                     recallledger$entry = recallledger.entry(dragon);
                                 } else if (recallhorn$capturerecovery == RecallHorn.CaptureRecovery.WAIT) {
-                                    ServerLevel serverlevel2 = RecallHorn.captureSource(player.serverLevel(), recallledger$transfer);
+                                    ServerLevel serverlevel2 = RecallHorn.captureSource(player.level(), recallledger$transfer);
                                     if (serverlevel2 == null) {
                                         return fail("missing");
                                     }
 
-                                    ChunkPos chunkpos1 = new ChunkPos(recallledger$transfer.before().pos());
-                                    serverlevel2.getChunkSource().addRegionTicket(LOAD_TICKET, chunkpos1, 2, dragon);
+                                    ChunkPos chunkpos1 = ChunkPos.containing(recallledger$transfer.before().pos());
+                                    RecallTickets.acquire(serverlevel2, chunkpos1);
                                     WAITING.put(
                                         dragon,
                                         new RecallService.Pending(
-                                            player.server,
+                                            player.level().getServer(),
                                             player.getUUID(),
                                             player.level().dimension(),
                                             altar.immutable(),
@@ -342,7 +343,7 @@ public final class RecallService {
                                             i,
                                             serverlevel2,
                                             chunkpos1,
-                                            player.server.getTickCount() + (Integer)RecallConfig.LOAD_TIMEOUT_TICKS.get(),
+                                            player.level().getServer().getTickCount() + (Integer)RecallConfig.LOAD_TIMEOUT_TICKS.get(),
                                             recallledger$transfer,
                                             null,
                                             null
@@ -360,7 +361,7 @@ public final class RecallService {
                                 recallledger$entry = recallledger.entry(dragon);
                             }
 
-                            Entity entity = findLoaded(player.server, recallledger$entry);
+                            Entity entity = findLoaded(player.level().getServer(), recallledger$entry);
                             if (entity != null && recallledger$transfer != null) {
                                 recallledger.commitTransfer(recallledger$transfer);
                                 recallledger$transfer = null;
@@ -371,16 +372,16 @@ public final class RecallService {
                                 && recallledger$entry.state() != RecallLedger.State.HORN
                                 && recallledger$entry.state() != RecallLedger.State.VOID) {
                                 ResourceKey<Level> resourcekey = dimension(recallledger$entry.dimension());
-                                ServerLevel serverlevel = resourcekey == null ? null : player.server.getLevel(resourcekey);
+                                ServerLevel serverlevel = resourcekey == null ? null : player.level().getServer().getLevel(resourcekey);
                                 if (serverlevel == null) {
                                     return fail("missing");
                                 } else {
-                                    ChunkPos chunkpos = new ChunkPos(recallledger$entry.pos());
-                                    serverlevel.getChunkSource().addRegionTicket(LOAD_TICKET, chunkpos, 2, dragon);
+                                    ChunkPos chunkpos = ChunkPos.containing(recallledger$entry.pos());
+                                    RecallTickets.acquire(serverlevel, chunkpos);
                                     WAITING.put(
                                         dragon,
                                         new RecallService.Pending(
-                                            player.server,
+                                            player.level().getServer(),
                                             player.getUUID(),
                                             player.level().dimension(),
                                             altar.immutable(),
@@ -388,7 +389,7 @@ public final class RecallService {
                                             i,
                                             serverlevel,
                                             chunkpos,
-                                            player.server.getTickCount() + (Integer)RecallConfig.LOAD_TIMEOUT_TICKS.get(),
+                                            player.level().getServer().getTickCount() + (Integer)RecallConfig.LOAD_TIMEOUT_TICKS.get(),
                                             recallledger$transfer,
                                             null,
                                             null
@@ -428,7 +429,7 @@ public final class RecallService {
 
 
                     try {
-                        if (serverplayer != null && serverlevel != null && serverplayer.serverLevel() == serverlevel) {
+                        if (serverplayer != null && serverlevel != null && serverplayer.level() == serverlevel) {
                             recallservice$requestresult = checkAltar(serverplayer, serverlevel, recallservice$pending.altar());
                         } else {
                             recallservice$requestresult = fail("too_far");
@@ -520,7 +521,7 @@ public final class RecallService {
                                     );
                                 } else if (flag) {
                                     boolean flag1 = recallservice$pending.source().isPositionEntityTicking(recallledger$entry.pos())
-                                        && recallservice$pending.source().areEntitiesLoaded(recallservice$pending.chunk().toLong());
+                                        && recallservice$pending.source().areEntitiesLoaded(recallservice$pending.chunk().pack());
                                     boolean flag2 = recallledger$entry.state() == RecallLedger.State.STONE || recallservice$pending.recovery() != null;
                                     recallservice$requestresult = flag1 && flag2
                                         ? execute(
@@ -543,7 +544,7 @@ public final class RecallService {
                     if (recallservice$requestresult != null) {
                         finishPending(recallservice$pending);
                         if (serverplayer != null) {
-                            serverplayer.displayClientMessage(recallservice$requestresult.message(), false);
+                            serverplayer.sendSystemMessage(recallservice$requestresult.message());
 
                             try {
                                 completion.accept(serverplayer, recallservice$requestresult);
@@ -568,9 +569,9 @@ public final class RecallService {
 
     private static void finishPending(RecallService.Pending pending) {
         WAITING.remove(pending.dragon());
-        pending.source().getChunkSource().removeRegionTicket(LOAD_TICKET, pending.chunk(), 2, pending.dragon());
+        RecallTickets.release(pending.source(), pending.chunk());
         if (pending.target() != null) {
-            pending.target().getChunkSource().removeRegionTicket(LOAD_TICKET, pending.targetChunk(), 2, pending.dragon());
+            RecallTickets.release(pending.target(), pending.targetChunk());
         }
 
         RecallLedger.get(pending.source()).release(pending.dragon());
@@ -582,7 +583,7 @@ public final class RecallService {
         RecallService.RequestResult recallservice$requestresult = executeTransfer(player, altar, entry, source, quotedCost, recovery);
         if (recallservice$requestresult.status() == RecallService.Status.SUCCESS) {
             try {
-                player.serverLevel().playSound(null, altar, SoundEvents.ZOMBIE_VILLAGER_CONVERTED, SoundSource.NEUTRAL, 3.0F, 0.75F);
+                player.level().playSound(null, altar, SoundEvents.ZOMBIE_VILLAGER_CONVERTED, SoundSource.NEUTRAL, 3.0F, 0.75F);
             } catch (RuntimeException runtimeexception) {
                 LOGGER.warn("Recall completed but its sound could not be played", runtimeexception);
             }
@@ -594,7 +595,7 @@ public final class RecallService {
     private static RecallService.RequestResult executeTransfer(
         ServerPlayer player, BlockPos altar, RecallLedger.Entry entry, Entity source, int quotedCost, RecallLedger.Transfer recovery
     ) {
-        ServerLevel serverlevel = player.serverLevel();
+        ServerLevel serverlevel = player.level();
         RecallLedger recallledger = RecallLedger.get(serverlevel);
         if (!owned(player, entry)) {
             return fail("not_owned");
@@ -753,7 +754,7 @@ public final class RecallService {
                                     );
                                 }
 
-                                CompoundTag compoundtag2 = entity.saveWithoutId(new CompoundTag());
+                                CompoundTag compoundtag2 = WorldData.snapshot(entity);
                                 compoundtag2.putString("id", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
                                 compoundtag2.remove("Passengers");
                                 if (entity instanceof DragonBaseEntity) {
@@ -764,7 +765,7 @@ public final class RecallService {
                                     compoundtag2.putBoolean("Tackle", false);
                                     compoundtag2.putBoolean("Flying", false);
                                     compoundtag2.putBoolean("Hovering", false);
-                                    CompoundTag compoundtag3 = compoundtag2.getCompound("DragonMaid");
+                                    CompoundTag compoundtag3 = compoundtag2.getCompoundOrEmpty("DragonMaid");
                                     compoundtag3.putBoolean("CombatInterruptedRest", false);
                                     compoundtag2.put("DragonMaid", compoundtag3);
                                 }
@@ -776,7 +777,7 @@ public final class RecallService {
                                     recallledger$transfer = recallledger.prepareTransfer(
                                         entry.dragon(),
                                         recallledger$state,
-                                        serverlevel.dimension().location().toString(),
+                                        serverlevel.dimension().identifier().toString(),
                                         BlockPos.containing(vec3),
                                         entity.getUUID(),
                                         compoundtag2
@@ -784,14 +785,14 @@ public final class RecallService {
                                 } else if (entity instanceof DragonBaseEntity) {
                                     recallledger$transfer = recallledger.retargetRecovery(
                                         recallledger$transfer,
-                                        serverlevel.dimension().location().toString(),
+                                        serverlevel.dimension().identifier().toString(),
                                         BlockPos.containing(vec3),
                                         entity.getUUID(),
                                         compoundtag2
                                     );
                                 } else {
                                     recallledger$transfer = recallledger.retargetRecovery(
-                                        recallledger$transfer, serverlevel.dimension().location().toString(), BlockPos.containing(vec3), entity.getUUID()
+                                        recallledger$transfer, serverlevel.dimension().identifier().toString(), BlockPos.containing(vec3), entity.getUUID()
                                     );
                                 }
 
@@ -799,7 +800,7 @@ public final class RecallService {
                                 entity.stopRiding();
                                 final float f2 = player.getYRot() + 180.0F;
                                 if (source == null) {
-                                    entity.moveTo(vec3.x, vec3.y, vec3.z, f2, 0.0F);
+                                    entity.snapTo(vec3.x, vec3.y, vec3.z, f2, 0.0F);
                                     stamp(entity, recallledger$transfer.after());
                                     settle(entity);
                                     aentity[0] = entity;
@@ -817,14 +818,14 @@ public final class RecallService {
                                     settle(source);
                                 } else {
                                     final RecallLedger.Entry recallledger$entry = recallledger$transfer.after();
-                                    Entity entity2 = source.getType().create(serverlevel);
+                                    Entity entity2 = source.getType().create(serverlevel, net.minecraft.world.entity.EntitySpawnReason.LOAD);
                                     if (entity2 == null) {
                                         throw new IllegalStateException("Unable to construct transfer target");
                                     }
 
                                     entity2.restoreFrom(source);
                                     RecallService.stamp(entity2, recallledger$entry);
-                                    entity2.moveTo(vec3.x, vec3.y, vec3.z, f2, 0.0F);
+                                    entity2.snapTo(vec3.x, vec3.y, vec3.z, f2, 0.0F);
                                     RecallService.settle(entity2);
                                     aentity[0] = entity2;
                                     source.remove(Entity.RemovalReason.CHANGED_DIMENSION);
@@ -907,7 +908,7 @@ public final class RecallService {
                                 }
 
                                 if (source != null && !source.isRemoved()) {
-                                    source.moveTo(vec31.x, vec31.y, vec31.z, f, f1);
+                                    source.snapTo(vec31.x, vec31.y, vec31.z, f, f1);
                                     if (source instanceof DragonBaseEntity entitydragonbase14) {
                                         entitydragonbase14.setHunger(j);
                                         entitydragonbase14.setCommand(k);
@@ -961,12 +962,12 @@ public final class RecallService {
             return RecallDragonPetrification.createRecallStatue(level, entry);
         } else {
             EntityType<?> entitytype = (EntityType<?>)EntityType.byString(entry.type()).orElse(null);
-            if ((entitytype == null ? null : entitytype.create(level)) instanceof DragonBaseEntity entitydragonbase) {
+            if ((entitytype == null ? null : entitytype.create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD)) instanceof DragonBaseEntity entitydragonbase) {
                 CompoundTag compoundtag = entry.snapshot().copy();
                 compoundtag.remove("Passengers");
-                entitydragonbase.load(compoundtag);
+                WorldData.load(entitydragonbase, compoundtag);
                 RecallTracking.stamp(entitydragonbase, entry);
-                entitydragonbase.setHealth(Math.min(entitydragonbase.getMaxHealth(), compoundtag.getFloat("Health")));
+                entitydragonbase.setHealth(Math.min(entitydragonbase.getMaxHealth(), compoundtag.getFloatOr("Health", 0F)));
                 entitydragonbase.refreshDimensions();
                 return entitydragonbase;
             } else {
@@ -980,7 +981,7 @@ public final class RecallService {
             return false;
         } else if (entity instanceof DragonBaseEntity entitydragonbase) {
             return entry.dragon().equals(entitydragonbase.getUUID())
-                && player.getUUID().equals(entitydragonbase.getOwnerUUID())
+                && player.getUUID().equals(WorldData.ownerId(entitydragonbase))
                 && RecallTracking.supported(entitydragonbase)
                 && !DragonForms.state(entitydragonbase).dragonmaid$isExecuted()
                 && (entitydragonbase.isAlive() || HumanoidLife.isInjured(entitydragonbase));
@@ -1056,7 +1057,7 @@ public final class RecallService {
     }
 
     private static ResourceKey<Level> dimension(String key) {
-        ResourceLocation resourcelocation = ResourceLocation.tryParse(key);
+        Identifier resourcelocation = Identifier.tryParse(key);
         return resourcelocation == null ? null : ResourceKey.create(Registries.DIMENSION, resourcelocation);
     }
 
@@ -1065,7 +1066,7 @@ public final class RecallService {
     }
 
     private static RecallService.RequestResult checkAltar(ServerPlayer player, ServerLevel level, BlockPos altar) {
-        if (player.isSpectator() || !player.isAlive() || player.serverLevel() != level || player.distanceToSqr(Vec3.atCenterOf(altar)) > 64.0) {
+        if (player.isSpectator() || !player.isAlive() || player.level() != level || player.distanceToSqr(Vec3.atCenterOf(altar)) > 64.0) {
             return fail("too_far");
         } else {
             return level.hasChunkAt(altar)
@@ -1093,10 +1094,10 @@ public final class RecallService {
 
                     for (int l : aint1) {
                         double d3 = (double)(altar.getY() + l);
-                        if (level.areEntitiesLoaded(new ChunkPos(BlockPos.containing(d1, d3, d2)).toLong())) {
+                        if (level.areEntitiesLoaded(ChunkPos.containing(BlockPos.containing(d1, d3, d2)).pack())) {
                             AABB aabb = new AABB(d1 - d5, d3, d2 - d5, d1 + d5, d3 + d4, d2 + d5);
-                            if (!(aabb.minY <= (double)level.getMinBuildHeight())
-                                && !(aabb.maxY >= (double)level.getMaxBuildHeight())
+                            if (!(aabb.minY <= (double)level.getMinY())
+                                && !(aabb.maxY >= (double)level.getMaxY() + 1)
                                 && level.getWorldBorder().isWithinBounds(aabb)
                                 && level.hasChunksAt(
                                     BlockPos.containing(aabb.minX, aabb.minY - 1.0, aabb.minZ),
@@ -1137,7 +1138,7 @@ public final class RecallService {
     }
 
     private static boolean dangerous(BlockState state) {
-        ResourceLocation resourcelocation = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        Identifier resourcelocation = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         return state.is(BlockTags.FIRE)
             || state.is(Blocks.CACTUS)
             || state.is(Blocks.MAGMA_BLOCK)

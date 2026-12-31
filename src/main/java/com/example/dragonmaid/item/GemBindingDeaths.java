@@ -1,5 +1,9 @@
 package com.example.dragonmaid.item;
 
+import net.minecraft.world.level.saveddata.SavedDataType;
+
+import net.minecraft.resources.Identifier;
+
 import com.example.dragonmaid.data.HumanoidLife;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import java.util.HashSet;
@@ -25,6 +29,9 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 @EventBusSubscriber(modid = "dragonmaid")
 public final class GemBindingDeaths extends SavedData {
     private static final String NAME = "dragonmaid_gem_deaths";
+    private static final SavedDataType<GemBindingDeaths> TYPE = new SavedDataType<>(
+        Identifier.fromNamespaceAndPath("dragonmaid", NAME), GemBindingDeaths::new,
+        CompoundTag.CODEC.xmap(tag -> load(tag, null), data -> data.save(new CompoundTag(), null)));
     private final Set<UUID> dead = new HashSet<>();
 
     private GemBindingDeaths() {
@@ -32,31 +39,29 @@ public final class GemBindingDeaths extends SavedData {
 
     public static GemBindingDeaths get(ServerLevel level) {
         return level.getServer()
-            .overworld()
             .getDataStorage()
-            .computeIfAbsent(new SavedData.Factory<>(GemBindingDeaths::new, GemBindingDeaths::load), NAME);
+            .computeIfAbsent(TYPE);
     }
 
     private static GemBindingDeaths load(CompoundTag tag, HolderLookup.Provider registries) {
         GemBindingDeaths data = new GemBindingDeaths();
 
-        for (Tag entry : tag.getList("Dead", 10)) {
+        for (Tag entry : tag.getListOrEmpty("Dead")) {
             CompoundTag value = (CompoundTag)entry;
-            if (value.hasUUID("Id")) {
-                data.dead.add(value.getUUID("Id"));
+            if (value.read("Id", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                data.dead.add(value.read("Id", net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
             }
         }
 
         return data;
     }
 
-    @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
 
         for (UUID id : this.dead) {
             CompoundTag entry = new CompoundTag();
-            entry.putUUID("Id", id);
+            entry.store("Id", net.minecraft.core.UUIDUtil.CODEC, id);
             list.add(entry);
         }
 

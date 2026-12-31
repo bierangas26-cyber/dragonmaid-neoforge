@@ -109,7 +109,7 @@ final class HumanoidWingThrust {
                      if (HumanoidArmedSweep.supported(this.dragon, this.dragon.position().add(delta), this.dragon.getY())
                         && HumanoidArmedSweep.clear(this.dragon, this.dragon.getBoundingBox().expandTowards(delta).deflate(0.01))) {
                         this.dragon.setDeltaMovement(delta.x, this.dragon.getDeltaMovement().y, delta.z);
-                        this.dragon.hasImpulse = true;
+                        this.dragon.needsSync = true;
                         this.remaining -= step;
                      }
                   }

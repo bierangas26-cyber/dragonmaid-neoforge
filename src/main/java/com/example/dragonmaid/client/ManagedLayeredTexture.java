@@ -1,174 +1,68 @@
 package com.example.dragonmaid.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.platform.TextureUtil;
-import com.mojang.blaze3d.systems.RenderSystem;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.texture.ReloadableTexture;
+import net.minecraft.client.renderer.texture.TextureContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.ARGB;
 
-final class ManagedLayeredTexture extends AbstractTexture {
-    private final List<ResourceLocation> layers;
-    private ManagedLayeredTexture.PendingImage pending;
-    private boolean closed;
+/** Compose the dragon's armor as a reloadable texture. The texture manager owns the GPU lifetime. */
+final class ManagedLayeredTexture extends ReloadableTexture {
+    record Layer(Identifier texture, int color) { }
+    private final List<Layer> layers;
 
-    ManagedLayeredTexture(List<String> layers) {
-        if (layers.isEmpty()) {
-            throw new IllegalArgumentException("A layered texture needs a base image");
-        } else {
-            // 1.21.1: ResourceLocation's constructor is private -> use the parse factory
-            this.layers = layers.stream().<ResourceLocation>map(ResourceLocation::parse).toList();
-        }
+    ManagedLayeredTexture(Identifier id, List<Layer> layers) {
+        super(id);
+        if (layers.isEmpty()) throw new IllegalArgumentException("Empty armor layer list");
+        this.layers = List.copyOf(layers);
     }
 
-    public void load(ResourceManager resources) throws IOException {
-        ManagedLayeredTexture.PendingImage managedlayeredtexture$pendingimage = new ManagedLayeredTexture.PendingImage(this.compose(resources));
-        ManagedLayeredTexture.PendingImage managedlayeredtexture$pendingimage1;
-        synchronized (this) {
-            if (this.closed) {
-                managedlayeredtexture$pendingimage.close();
-                throw new IOException("Service layered texture already closed");
-            }
-
-            managedlayeredtexture$pendingimage1 = this.pending;
-            this.pending = managedlayeredtexture$pendingimage;
-        }
-
-        if (managedlayeredtexture$pendingimage1 != null) {
-            managedlayeredtexture$pendingimage1.close();
-        }
-
+    @Override public TextureContents loadContents(ResourceManager resources) throws IOException {
+        NativeImage target = readLayer(resources, layers.getFirst());
         try {
-            if (RenderSystem.isOnRenderThreadOrInit()) {
-                this.upload(managedlayeredtexture$pendingimage);
-            } else {
-                RenderSystem.recordRenderCall(() -> this.upload(managedlayeredtexture$pendingimage));
-            }
-        } catch (Error | RuntimeException runtimeexception) {
-            synchronized (this) {
-                if (this.pending == managedlayeredtexture$pendingimage) {
-                    this.pending = null;
-                }
-            }
-
-            managedlayeredtexture$pendingimage.close();
-            throw runtimeexception;
-        }
-    }
-
-    private NativeImage compose(ResourceManager resources) throws IOException {
-        NativeImage nativeimage = read(resources, this.layers.get(0));
-        boolean flag = false;
-
-        NativeImage nativeimage2;
-        try {
-            for (int i = 1; i < this.layers.size(); i++) {
-                NativeImage nativeimage1 = read(resources, this.layers.get(i));
-
-                try {
-                    for (int j = 0; j < Math.min(nativeimage1.getHeight(), nativeimage.getHeight()); j++) {
-                        for (int k = 0; k < Math.min(nativeimage1.getWidth(), nativeimage.getWidth()); k++) {
-                            nativeimage.blendPixel(k, j, nativeimage1.getPixelRGBA(k, j));
+            for (int i = 1; i < layers.size(); i++) {
+                try (NativeImage layer = readLayer(resources, layers.get(i))) {
+                    int width = Math.min(target.getWidth(), layer.getWidth());
+                    int height = Math.min(target.getHeight(), layer.getHeight());
+                    for (int y = 0; y < height; y++) {
+                        for (int x = 0; x < width; x++) {
+                            int pixel = layer.getPixel(x, y);
+                            if (ARGB.alpha(pixel) != 0) target.setPixel(x, y, over(pixel, target.getPixel(x, y)));
                         }
                     }
-                } catch (Throwable throwable1) {
-                    if (nativeimage1 != null) {
-                        try {
-                            nativeimage1.close();
-                        } catch (Throwable throwable) {
-                            throwable1.addSuppressed(throwable);
-                        }
-                    }
-
-                    throw throwable1;
-                }
-
-                if (nativeimage1 != null) {
-                    nativeimage1.close();
                 }
             }
-
-            flag = true;
-            nativeimage2 = nativeimage;
-        } finally {
-            if (!flag) {
-                nativeimage.close();
-            }
-        }
-
-        return nativeimage2;
-    }
-
-    private static NativeImage read(ResourceManager resources, ResourceLocation location) throws IOException {
-        NativeImage nativeimage = null;
-
-        try {
-            try (InputStream inputstream = resources.getResourceOrThrow(location).open()) {
-                nativeimage = NativeImage.read(inputstream);
-            }
-
-            return nativeimage;
-        } catch (RuntimeException | Error | IOException ioexception) {
-            if (nativeimage != null) {
-                nativeimage.close();
-            }
-
-            throw ioexception;
+            return new TextureContents(target, null);
+        } catch (IOException | RuntimeException | Error failure) {
+            target.close();
+            throw failure;
         }
     }
 
-    private void upload(ManagedLayeredTexture.PendingImage next) {
-        NativeImage nativeimage = next.take();
-        if (nativeimage != null) {
-            synchronized (this) {
-                try {
-                    if (!this.closed && this.pending == next) {
-                        this.pending = null;
-                        RenderSystem.assertOnRenderThreadOrInit();
-                        TextureUtil.prepareImage(this.getId(), nativeimage.getWidth(), nativeimage.getHeight());
-                        nativeimage.upload(0, 0, 0, false);
-                        return;
-                    }
-                } finally {
-                    nativeimage.close();
-                }
-            }
-        }
+    private static int over(int foreground, int background) {
+        int fg = ARGB.alpha(foreground);
+        if (fg == 255 || ARGB.alpha(background) == 0) return foreground;
+        int bg = (ARGB.alpha(background) * (255 - fg) + 127) / 255;
+        int alpha = fg + bg;
+        return ARGB.color(alpha,
+                (ARGB.red(foreground) * fg + ARGB.red(background) * bg) / alpha,
+                (ARGB.green(foreground) * fg + ARGB.green(background) * bg) / alpha,
+                (ARGB.blue(foreground) * fg + ARGB.blue(background) * bg) / alpha);
     }
 
-    public void close() {
-        ManagedLayeredTexture.PendingImage managedlayeredtexture$pendingimage;
-        synchronized (this) {
-            this.closed = true;
-            managedlayeredtexture$pendingimage = this.pending;
-            this.pending = null;
-        }
-
-        if (managedlayeredtexture$pendingimage != null) {
-            managedlayeredtexture$pendingimage.close();
-        }
-    }
-
-    private static final class PendingImage {
-        private NativeImage image;
-
-        PendingImage(NativeImage image) {
-            this.image = image;
-        }
-
-        synchronized NativeImage take() {
-            NativeImage nativeimage = this.image;
-            this.image = null;
-            return nativeimage;
-        }
-
-        void close() {
-            NativeImage nativeimage = this.take();
-            if (nativeimage != null) {
-                nativeimage.close();
+    private static NativeImage readLayer(ResourceManager resources, Layer layer) throws IOException {
+        try (InputStream stream = resources.open(layer.texture())) {
+            NativeImage image = NativeImage.read(stream);
+            if (layer.color() == 0xFFFFFF) return image;
+            try (image) {
+                return image.mappedCopy(pixel -> {
+                    if (ARGB.alpha(pixel) == 0 || Math.min(ARGB.red(pixel), Math.min(ARGB.green(pixel), ARGB.blue(pixel))) < 112) return pixel;
+                    return ARGB.multiply(pixel, layer.color() | 0xFF000000);
+                });
             }
         }
     }

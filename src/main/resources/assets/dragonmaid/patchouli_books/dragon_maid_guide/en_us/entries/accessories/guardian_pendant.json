@@ -10,7 +10,7 @@
       "title": "Armor and Protection",
       "item": "dragonmaid:guardian_pendant",
       "link_recipe": false,
-      "text": "Armor and protection from its owner's attacks, in either form. Armor stacks; owner-damage protection does not."
+      "text": "In either form, this pendant grants the $(l:dragonmaid:accessories/warding_emblem)Warding Emblem$(/l)'s armor and toughness and protects against the owner's attacks.$(br2)Armor and toughness stack with other accessories. Owner protection applies once."
     },
     {
       "type": "patchouli:crafting",

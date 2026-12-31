@@ -1,7 +1,7 @@
 package com.example.dragonmaid.compat;
 
 import java.util.function.Supplier;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
 public final class RO<T> implements Supplier<T> {
@@ -13,7 +13,7 @@ public final class RO<T> implements Supplier<T> {
     @SuppressWarnings("unchecked")
     public T get() { return (T) ((Supplier<?>) holder).get(); }
 
-    public ResourceLocation getId() { return holder.getId(); }
+    public Identifier getId() { return holder.getId(); }
 
     public boolean isPresent() { return holder.isBound(); }
 }

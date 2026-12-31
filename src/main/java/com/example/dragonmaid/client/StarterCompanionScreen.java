@@ -1,14 +1,11 @@
 package com.example.dragonmaid.client;
 
 import com.example.dragonmaid.accessory.DragonAccessories;
+import com.example.dragonmaid.appearance.Appearance;
 import com.example.dragonmaid.data.DragonForms;
-import com.example.dragonmaid.item.DragonAccessoryItem;
 import com.example.dragonmaid.starter.StarterConfig;
 import com.example.dragonmaid.starter.StarterSettings;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
-import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -16,18 +13,19 @@ import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.core.registries.BuiltInRegistries;
-import org.joml.Matrix4f;
 
 public final class StarterCompanionScreen extends Screen {
    private final CreateWorldScreen parent;
@@ -55,6 +53,7 @@ public final class StarterCompanionScreen extends Screen {
    private int gridY;
    private int rowHeight;
    private Button form;
+   private final WardrobeControls.Camera wardrobeCamera = new WardrobeControls.Camera();
 
    public StarterCompanionScreen(CreateWorldScreen parent) {
       super(text("title"));
@@ -87,6 +86,11 @@ public final class StarterCompanionScreen extends Screen {
       this.rowHeight = Math.max(34, Math.min(58, (this.height - 128) / 3));
       int half = (this.contentWidth - 10) / 2;
       boolean egg = this.draft.isEgg();
+      if (this.category == 1 && !egg) {
+         this.gridY = this.height < 260 ? 83 : 90;
+         this.rowHeight = Math.min(46, Math.max(33, (this.height - 176) / 2));
+      }
+
       this.addRenderableWidget(Button.builder(text("attributes"), b -> {
          this.commitInputs();
          this.category = 0;
@@ -158,9 +162,52 @@ public final class StarterCompanionScreen extends Screen {
             this.previewDirty = true;
          });
          this.addRenderableWidget(this.name);
+         if (!egg) {
+            if (this.draft.species != -1) {
+               this.previewSpecies = this.draft.species;
+            }
+
+            if (this.draft.color != -1) {
+               this.previewColor = this.draft.color;
+            }
+
+            int y = this.gridY + this.rowHeight + 36;
+            if (this.height - y > 122) {
+               this.labels.add(WardrobeControls.text("title"));
+               this.labelPositions.add(new int[]{this.right, y + 3});
+               y += 16;
+            }
+
+            String target = Appearance.key(this.previewSpecies, this.draft.male, StarterSettings.stage(this.draft.days), this.previewColor);
+            WardrobeControls.grid(this::addRenderableWidget, this.right, y, this.contentWidth, this.height - 31 - y, target, this.draft.appearance, (slotx, id) -> {
+               this.commitInputs();
+               this.draft.appearance = this.draft.appearance.with(slotx, id);
+               if (!this.wardrobeCamera.manual) {
+                  this.wardrobeCamera.aim(slotx);
+               }
+
+               this.rebuildWidgets();
+            }, slotx -> {
+               this.commitInputs();
+               this.rebuildPreview();
+               if (this.preview != null) {
+                  this.minecraft.setScreen(WardrobeScreen.choose(this, this.preview, slotx, this.wardrobeCamera));
+               }
+            });
+         }
       }
 
       int footer = this.height - 28;
+      if (this.category == 1 && !egg) {
+         int w = Math.min(116, this.previewWidth);
+         this.addRenderableWidget(
+            new WardrobeControls.PartButton(this.left + (this.previewWidth - w) / 2, footer, w, 20, WardrobeControls.text("thanks"), null, b -> {
+               this.commitInputs();
+               this.minecraft.setScreen(new WardrobeThanksScreen(this));
+            })
+         );
+      }
+
       Button previous = (Button)this.addRenderableWidget(Button.builder(Component.literal("<"), b -> {
          this.commitInputs();
          this.page--;
@@ -323,8 +370,7 @@ public final class StarterCompanionScreen extends Screen {
             } else {
                this.previewEgg = ItemStack.EMPTY;
                if (this.previewLevel == null) {
-                  // 1.21.1: CreateWorldScreen 重构，getUiState() 返回 WorldCreationUiState，注册表从 getSettings().worldgenLoadContext() 取。
-                   this.previewLevel = new StarterPreviewLevel(this.parent.getUiState().getSettings().worldgenLoadContext());
+                  this.previewLevel = new StarterPreviewLevel(this.parent.getUiState().getSettings().worldgenLoadContext());
                }
 
                this.preview = appearance.create(this.previewLevel, this.minecraft.getUser().getProfileId());
@@ -367,97 +413,99 @@ public final class StarterCompanionScreen extends Screen {
       }
    }
 
-   public boolean keyPressed(int key, int scan, int modifiers) {
-      if (key != 257 && key != 335) {
-         return super.keyPressed(key, scan, modifiers);
-      } else {
+   @Override
+   public boolean keyPressed(KeyEvent event) {
+      int key = event.key();
+      if ((key == 257 || key == 335) && this.getFocused() instanceof EditBox) {
          this.commitInputs();
          this.changed();
          this.setFocused(null);
          return true;
+      } else {
+         return super.keyPressed(event);
       }
    }
 
-   private void renderPreview(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+   @Override
+   public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+      double y = event.y();
+      double x = event.x();
+      int button = event.button();
+      if (this.category == 1 && !this.draft.isEgg() && button == 0 && this.wardrobeCamera.contains(x, y)) {
+         this.wardrobeCamera.drag(dx, dy);
+         return true;
+      } else {
+         return super.mouseDragged(event, dx, dy);
+      }
+   }
+
+   @Override
+   public boolean mouseScrolled(double x, double y, double horizontal, double delta) {
+      if (this.category == 1 && !this.draft.isEgg() && this.wardrobeCamera.contains(x, y)) {
+         this.wardrobeCamera.wheel(delta);
+         return true;
+      } else {
+         return super.mouseScrolled(x, y, horizontal, delta);
+      }
+   }
+
+   private void renderPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partial) {
       this.rebuildPreview();
       int top = 61;
       int bottom = this.height - 34;
-      if (bottom > top) {
-         double centerX = (double)this.left + (double)this.previewWidth / 2.0;
-         double centerY = (double)(top + bottom) / 2.0;
-         if (!this.previewEgg.isEmpty()) {
-            float size = Math.min(5.0F, (float)Math.min(this.previewWidth - 10, bottom - top - 10) / 16.0F);
-            if (!(size <= 0.0F)) {
-               PoseStack pose = graphics.pose();
-               pose.pushPose();
-
-               try {
-                  pose.translate(centerX, centerY, 0.0);
-                  pose.scale(size, size, 1.0F);
-                  graphics.renderItem(this.previewEgg, -8, -8);
-               } finally {
-                  pose.popPose();
-               }
-            }
-         } else if (this.preview != null) {
-            float turn = (float)Math.atan((centerX - (double)mouseX) / 40.0);
-            float pitch = (float)Math.atan((centerY - (double)mouseY) / 40.0) * 20.0F;
-            float bodyYaw = 180.0F + turn * 20.0F;
-            float size;
-            float pivotHeight;
-            if (this.draft.form == StarterSettings.Form.HUMANOID) {
-               float modelScale = DragonForms.modelScale(this.preview);
-               size = (float)Math.min((double)(this.previewWidth - 12) / (2.7 * (double)modelScale), (double)(bottom - top - 16) / (2.8 * (double)modelScale));
-               pivotHeight = 1.25F * modelScale;
-            } else {
-               double bodyWidth = Math.max((double)this.preview.getBbWidth() * 2.5, (double)this.preview.getRenderSize() * 1.6);
-               size = (float)Math.min(
-                  (double)(this.previewWidth - 10) / Math.max(1.0, bodyWidth), (double)((float)(bottom - top - 16) / Math.max(1.0F, this.preview.getBbHeight()))
-               );
-               pivotHeight = this.preview.getBbHeight() * 0.5F;
-            }
-
-            if (!(size <= 0.0F)) {
-               PoseStack pose = new PoseStack();
-               pose.last().pose().set(graphics.pose().last().pose());
-               pose.last().normal().set(graphics.pose().last().normal());
-               pose.translate(centerX, centerY, 50.0);
-               pose.mulPose(new Matrix4f().scaling(size, size, -size));
-               pose.mulPose(Axis.ZP.rotationDegrees(180.0F));
-               pose.mulPose(Axis.XP.rotationDegrees(pitch));
-               pose.translate(0.0F, -pivotHeight, 0.0F);
-               graphics.enableScissor(this.left, top, this.left + this.previewWidth, bottom);
-               graphics.flush();
-               Lighting.setupForEntityInInventory();
-
-               try {
-                  if (this.draft.form == StarterSettings.Form.HUMANOID) {
-                     IceFemaleRenderer[] stages = ClientRegistration.dragonRenderers.get(FemaleDragonAssets.of(this.preview));
-                     stages[FemaleDragonAssets.stageIndex(this.preview.getDragonStage())]
-                        .renderMenuPreview(this.preview, bodyYaw, pose, graphics.bufferSource(), 15728880, partial);
-                  } else {
-                     this.preview.yBodyRotO = this.preview.yBodyRot = bodyYaw;
-                     this.preview.yHeadRotO = this.preview.yHeadRot = 180.0F + turn * 40.0F;
-                     this.preview.setYRot(this.preview.yHeadRot);
-                     this.preview.setXRot(-pitch);
-                     this.preview.xRotO = -pitch;
-                     this.minecraft.getEntityRenderDispatcher().getRenderer(this.preview).render(this.preview, bodyYaw, partial, pose, graphics.bufferSource(), 15728880);
-                  }
-
-                  graphics.flush();
-               } finally {
-                  Lighting.setupFor3DItems();
-                  graphics.disableScissor();
-               }
+      if (bottom <= top) {
+         return;
+      }
+      float centerX = this.left + this.previewWidth * 0.5F;
+      float centerY = (top + bottom) * 0.5F;
+      if (!this.previewEgg.isEmpty()) {
+         float size = Math.min(5.0F, Math.min(this.previewWidth - 10, bottom - top - 10) / 16.0F);
+         if (size > 0.0F) {
+            var pose = graphics.pose();
+            pose.pushMatrix();
+            try {
+               pose.translate(centerX, centerY);
+               pose.scale(size, size);
+               graphics.item(this.previewEgg, -8, -8);
+            } finally {
+               pose.popMatrix();
             }
          }
+      } else if (this.preview != null) {
+         if (this.category == 1) {
+            this.wardrobeCamera.render(graphics, this.preview, this.draft.appearance, this.left, top, this.previewWidth, bottom - top, partial);
+            return;
+         }
+
+         float turn = (float)Math.atan((centerX - mouseX) / 40.0);
+         float pitch = (float)Math.atan((centerY - mouseY) / 40.0) * 20.0F;
+         float bodyYaw = 180.0F + turn * 20.0F;
+         boolean humanoid = this.draft.form == StarterSettings.Form.HUMANOID;
+         float size;
+         float pivotHeight;
+         if (humanoid) {
+            float modelScale = DragonForms.modelScale(this.preview);
+            size = Math.min((this.previewWidth - 12) / (2.7F * modelScale), (bottom - top - 16) / (2.8F * modelScale));
+            pivotHeight = 1.25F * modelScale;
+         } else {
+            float bodyWidth = Math.max(this.preview.getBbWidth() * 2.5F, this.preview.getRenderSize() * 1.6F);
+            size = Math.min((this.previewWidth - 10) / Math.max(1.0F, bodyWidth), (bottom - top - 16) / Math.max(1.0F, this.preview.getBbHeight()));
+            pivotHeight = this.preview.getBbHeight() * 0.5F;
+            this.preview.yBodyRotO = this.preview.yBodyRot = bodyYaw;
+            this.preview.yHeadRotO = this.preview.yHeadRot = 180.0F + turn * 40.0F;
+            this.preview.setYRot(this.preview.yHeadRot);
+            this.preview.setXRot(-pitch);
+            this.preview.xRotO = -pitch;
+         }
+         WardrobeControls.preview(graphics, this.preview, this.draft.appearance, humanoid, this.left, top, this.previewWidth,
+                                  bottom - top, size, pivotHeight, bodyYaw, pitch, partial);
       }
    }
 
-   public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
-      // Screen.render draws the panorama and blur in 1.21. Draw the preview and labels afterwards.
-      super.render(g, mouseX, mouseY, partial);
-      g.drawCenteredString(this.font, this.title, this.width / 2, 12, 16777215);
+   @Override
+   public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+      super.extractRenderState(g, mouseX, mouseY, partial);
+      g.centeredText(this.font, this.title, this.width / 2, 12, 0xFFFFFFFF);
       this.renderPreview(g, mouseX, mouseY, partial);
 
       for (int i = 0; i < this.labels.size(); i++) {
@@ -467,14 +515,14 @@ public final class StarterCompanionScreen extends Screen {
             value = text("stage", StarterSettings.stage(this.draft.days));
          }
 
-         g.drawString(this.font, value, pos[0], pos[1], 16777215);
+         g.text(this.font, value, pos[0], pos[1], 0xFFFFFFFF);
       }
 
       if (this.category == 0 && this.page == 0 && !this.draft.isEgg()) {
          for (int i = 0; i < 2; i++) {
             int[] p = this.labelPositions.get(i);
             if (mouseX >= p[0] && mouseX < p[0] + (this.contentWidth - 10) / 2 && mouseY >= p[1] - 2 && mouseY < p[1] + 10) {
-               g.renderTooltip(
+               g.setTooltipForNextFrame(
                   this.font,
                   text(
                      i == 0 ? "days_range" : "knowledge_range",
@@ -488,7 +536,7 @@ public final class StarterCompanionScreen extends Screen {
          }
       }
 
-      g.drawCenteredString(this.font, Component.literal(Integer.toString(this.page + 1)), this.right + 50, this.height - 22, 16777215);
+      g.centeredText(this.font, Component.literal(Integer.toString(this.page + 1)), this.right + 50, this.height - 22, 0xFFFFFFFF);
 
       for (int ix = 0; ix < this.accessoryButtons.size(); ix++) {
          Button b = this.accessoryButtons.get(ix);
@@ -496,12 +544,12 @@ public final class StarterCompanionScreen extends Screen {
          if (ix >= this.draft.slots()) {
             DragonPanel.lockedSlot(g, b.getX() + 3, b.getY() + 3);
          } else if (!stack.isEmpty()) {
-            g.renderItem(stack, b.getX() + 3, b.getY() + 3);
+            g.item(stack, b.getX() + 3, b.getY() + 3);
             if (b.isHoveredOrFocused()) {
-               g.renderTooltip(this.font, stack, mouseX, mouseY);
+               g.setTooltipForNextFrame(this.font, stack, mouseX, mouseY);
             }
          } else {
-            g.drawCenteredString(this.font, Component.literal("+"), b.getX() + 11, b.getY() + 7, -4473925);
+            g.centeredText(this.font, Component.literal("+"), b.getX() + 11, b.getY() + 7, -4473925);
          }
       }
    }
@@ -527,7 +575,7 @@ public final class StarterCompanionScreen extends Screen {
          this.slot = slot;
          this.items = BuiltInRegistries.ITEM
             .stream()
-            .filter(i -> i instanceof DragonAccessoryItem && "dragonmaid".equals(BuiltInRegistries.ITEM.getKey(i).getNamespace()))
+            .filter(i -> StarterSettings.isStarterAccessory(i) && "dragonmaid".equals(BuiltInRegistries.ITEM.getKey(i).getNamespace()))
             .<ItemStack>map(ItemStack::new)
             .sorted(Comparator.comparing(i -> BuiltInRegistries.ITEM.getKey(i.getItem()).toString()))
             .toList();
@@ -564,18 +612,19 @@ public final class StarterCompanionScreen extends Screen {
          this.minecraft.setScreen(this.parent);
       }
 
-      public void render(GuiGraphics g, int x, int y, float partial) {
-         super.render(g, x, y, partial);
-         g.drawCenteredString(this.font, this.title, this.width / 2, 20, 16777215);
+      @Override
+      public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float partial) {
+         super.extractRenderState(g, x, y, partial);
+         g.centeredText(this.font, this.title, this.width / 2, 20, 0xFFFFFFFF);
 
          for (int i = 0; i < this.cells.size(); i++) {
             Button b = this.cells.get(i);
-            g.renderItem(this.items.get(i), b.getX() + 4, b.getY() + 4);
+            g.item(this.items.get(i), b.getX() + 4, b.getY() + 4);
             if (b.isHoveredOrFocused()) {
                if (b.active) {
-                  g.renderTooltip(this.font, this.items.get(i), x, y);
+                  g.setTooltipForNextFrame(this.font, this.items.get(i), x, y);
                } else {
-                  g.renderTooltip(
+                  g.setTooltipForNextFrame(
                      this.font, this.items.get(i).getHoverName().copy().append("\n").append(StarterCompanionScreen.text("accessory_unavailable")), x, y
                   );
                }

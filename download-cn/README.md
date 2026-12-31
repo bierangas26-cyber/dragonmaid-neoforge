@@ -1,13 +1,15 @@
-# Dragon Maid Companion · Minecraft 1.21.1
+# 龙女仆 · Minecraft 26.1.2
 
-[下载 dragonmaid-neoforge-1.21.1-1.2.7-neoforge.1.jar](https://github.com/bierangas26-cyber/dragonmaid-neoforge/raw/refs/heads/main/download-cn/dragonmaid-neoforge-1.21.1-1.2.7-neoforge.1.jar) · [SHA-256 校验值](sha256.txt) · [前置和安装步骤](../README.md)
+[下载 dragonmaid-neoforge-26.1.2-1.2.95_hotfix1-neoforge.1.jar](https://github.com/bierangas26-cyber/dragonmaid-neoforge/raw/refs/heads/mc-26.1.2/download-cn/dragonmaid-neoforge-26.1.2-1.2.95_hotfix1-neoforge.1.jar) · [SHA-256](sha256.txt) · [安装及依赖](../README.md) · [实测记录](../docs/VERIFICATION.md)
 
-本文件为 **别思丶 / EvenFlowInShipGirl** 的 Dragon Maid Companion 1.2.7 非官方社区移植版，仅限免费、非商业使用。请只保留一份与实例版本匹配的 JAR。安装前请备份存档。
+适用环境为 Java 25、NeoForge 26.1.2.130 和 [Ice and Fire Community Edition 2.2.4](https://www.curseforge.com/minecraft/mc-mods/iceandfire-ce/files/10680274)。还需要 Uranus 3.0、Jupiter 2.4.3、GeckoLib 5.5.3、Patchouli 26.1-94。
 
-下载后可在 PowerShell 的下载目录执行以下命令，逐位核对结果与校验文件中同名一行的值。
+同一实例只保留一个 `dragonmaid`。升级前备份世界，在客户端和服务端都替换 JAR。请勿在原存档上直接跨 Minecraft 大版本切换。
+
+在下载目录下用 PowerShell 执行以下命令，结果应与 `sha256.txt` 里文件名对应的摘要一致。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\dragonmaid-neoforge-1.21.1-1.2.7-neoforge.1.jar
+Get-FileHash -Algorithm SHA256 -LiteralPath .\dragonmaid-neoforge-26.1.2-1.2.95_hotfix1-neoforge.1.jar
 ```
 
-需要回退时可使用 [1.2.0-beta.4 旧版发布页](https://github.com/bierangas26-cyber/dragonmaid-neoforge/releases/tag/v1.2.0-beta.4-neoforge.1)，建议配合升级前的备份使用。
+原作者为别思丶 / EvenFlowInShipGirl。非官方、免费、非商业社区移植。

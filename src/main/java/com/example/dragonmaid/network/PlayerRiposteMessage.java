@@ -45,7 +45,7 @@ public record PlayerRiposteMessage(int slot, int itemId, int useSequence, int re
 
         DragonNetwork.CHANNEL.send(
             PacketDistributor.PLAYER.with(() -> player),
-            new PlayerRiposteMessage(player.getInventory().selected, Item.getId(item), useSequence, recoveryTicks)
+            new PlayerRiposteMessage(player.getInventory().getSelectedSlot(), Item.getId(item), useSequence, recoveryTicks)
         );
     }
 

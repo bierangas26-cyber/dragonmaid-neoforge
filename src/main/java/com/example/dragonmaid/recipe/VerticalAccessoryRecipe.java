@@ -11,13 +11,13 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
 
-public final class VerticalAccessoryRecipe extends ShapedRecipe {
+public final class VerticalAccessoryRecipe extends CompanionRecipe {
     private final ShapedRecipe base;
 
     private VerticalAccessoryRecipe(ShapedRecipe recipe) {
-        super(recipe.getGroup(), recipe.category(), recipe.pattern, recipe.getResultItem(RegistryAccess.EMPTY).copy(), recipe.showNotification());
+        super(recipe);
         this.base = recipe;
-        if (recipe.getWidth() != 1 || recipe.getHeight() != 3 || recipe.getIngredients().stream().anyMatch(Ingredient::isEmpty)) {
+        if (recipe.getWidth() != 1 || recipe.getHeight() != 3 || recipe.getIngredients().stream().anyMatch(java.util.Optional::isEmpty)) {
             throw new IllegalArgumentException("A vertical accessory recipe requires three nonempty rows in one column");
         }
     }
@@ -28,7 +28,7 @@ public final class VerticalAccessoryRecipe extends ShapedRecipe {
 
     @Override
     public boolean matches(CraftingInput grid, Level level) {
-        if (!this.canCraftInDimensions(grid.width(), grid.height())) {
+        if (grid.height() != 3 || grid.width() < 1) {
             return false;
         } else {
             int i = -1;
@@ -58,7 +58,7 @@ public final class VerticalAccessoryRecipe extends ShapedRecipe {
 
             for (int i = 0; i < 3; i++) {
                 int j = 1 << i;
-                if ((used & j) == 0 && ((Ingredient)this.getIngredients().get(i)).test(itemstack) && this.matchesIngredients(grid, first, row + 1, used | j)) {
+                if ((used & j) == 0 && base.getIngredients().get(i).orElseThrow().test(itemstack) && this.matchesIngredients(grid, first, row + 1, used | j)) {
                     return true;
                 }
             }
@@ -68,27 +68,13 @@ public final class VerticalAccessoryRecipe extends ShapedRecipe {
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<VerticalAccessoryRecipe> getSerializer() {
         return ModRecipes.VERTICAL_ACCESSORY.get();
     }
 
-    public static final class Serializer implements RecipeSerializer<VerticalAccessoryRecipe> {
-        public static final MapCodec<VerticalAccessoryRecipe> CODEC =
-            RecipeSerializer.SHAPED_RECIPE.codec().xmap(VerticalAccessoryRecipe::new, VerticalAccessoryRecipe::base);
-        public static final StreamCodec<RegistryFriendlyByteBuf, VerticalAccessoryRecipe> STREAM_CODEC =
-            RecipeSerializer.SHAPED_RECIPE.streamCodec().map(VerticalAccessoryRecipe::new, VerticalAccessoryRecipe::base);
-
-        public Serializer() {
-        }
-
-        @Override
-        public MapCodec<VerticalAccessoryRecipe> codec() {
-            return CODEC;
-        }
-
-        @Override
-        public StreamCodec<RegistryFriendlyByteBuf, VerticalAccessoryRecipe> streamCodec() {
-            return STREAM_CODEC;
-        }
+    public static RecipeSerializer<VerticalAccessoryRecipe> serializer() {
+        return new RecipeSerializer<>(
+            ShapedRecipe.MAP_CODEC.xmap(VerticalAccessoryRecipe::new, VerticalAccessoryRecipe::base),
+            ShapedRecipe.STREAM_CODEC.map(VerticalAccessoryRecipe::new, VerticalAccessoryRecipe::base));
     }
 }

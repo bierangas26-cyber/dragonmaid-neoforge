@@ -1,5 +1,7 @@
 package com.example.dragonmaid.combat;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.compat.CompanionRelations;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import net.minecraft.world.damagesource.DamageSource;
@@ -12,7 +14,7 @@ public final class DragonThorns {
    }
 
    public static void onHealthLoss(DragonBaseEntity dragon, DamageSource source, float oldHealth) {
-      if (!dragon.level().isClientSide
+      if (!dragon.level().isClientSide()
          && !source.is(DamageTypes.THORNS)
          && source.getEntity() instanceof LivingEntity attacker
          && attacker != dragon
@@ -24,8 +26,8 @@ public final class DragonThorns {
             && (
                player.isCreative()
                   || player.isSpectator()
-                  || dragon.getServer() == null
-                  || !dragon.getServer().isPvpAllowed()
+                  || dragon.level().getServer() == null
+                  || !WorldData.pvp(dragon)
                   || dragon.getOwner() instanceof Player owner && !owner.canHarmPlayer(player)
             )) {
             return;
@@ -33,7 +35,7 @@ public final class DragonThorns {
 
          float lost = oldHealth - dragon.getHealth();
          if (Float.isFinite(lost) && lost > 0.0F) {
-            attacker.hurt(dragon.damageSources().thorns(dragon), Math.min(8.0F, lost * 0.25F));
+            attacker.hurtOrSimulate(dragon.damageSources().thorns(dragon), Math.min(8.0F, lost * 0.25F));
          }
       }
    }

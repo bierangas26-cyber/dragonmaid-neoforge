@@ -1,5 +1,7 @@
 package com.example.dragonmaid.combat;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.DragonMaidConfig;
 import com.example.dragonmaid.compat.CompanionRelations;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
@@ -30,7 +32,7 @@ public final class TamedDragonResistance {
             && entitydragonbase.level() instanceof ServerLevel
             && !(event.getNewDamage() <= 0.0F)
             && Float.isFinite(event.getNewDamage())) {
-            double d0 = multiplier(entitydragonbase, event.getSource());
+            double d0 = multiplier(entitydragonbase, event.getSource()) * BoneSealCombat.incoming(entitydragonbase, event.getSource());
             if (d0 < 1.0) {
                 event.setNewDamage((float)((double)event.getNewDamage() * d0));
             }
@@ -40,13 +42,13 @@ public final class TamedDragonResistance {
     }
 
     public static double multiplier(DragonBaseEntity defender, DamageSource source) {
-        UUID uuid = defender.getOwnerUUID();
+        UUID uuid = WorldData.ownerId(defender);
         if (!defender.isTame()
             || uuid == null
             || NIL_UUID.equals(uuid)
             || !(source.getEntity() instanceof DragonBaseEntity entitydragonbase)
             || entitydragonbase.isTame()
-            || entitydragonbase.getOwnerUUID() != null
+            || WorldData.ownerId(entitydragonbase) != null
             || entitydragonbase.level() != defender.level()
             || CompanionRelations.isAlly(defender, entitydragonbase)) {
             return 1.0;
@@ -55,7 +57,8 @@ public final class TamedDragonResistance {
             && !source.is(IafDamageTypes.DRAGON_LIGHTNING_TYPE)) {
             return source.is(DamageTypes.MOB_ATTACK) ? (Double)DragonMaidConfig.WILD_DRAGON_MELEE_DAMAGE_MULTIPLIER.get() : 1.0;
         } else {
-            return (Double)DragonMaidConfig.WILD_DRAGON_BREATH_DAMAGE_MULTIPLIER.get();
+            double sameSpecies = (Double)DragonMaidConfig.SAME_SPECIES_WILD_BREATH_DAMAGE_MULTIPLIER.get();
+            return defender.getType() == entitydragonbase.getType() ? sameSpecies : (1.0 + sameSpecies) / 2.0;
         }
     }
 }

@@ -5,10 +5,10 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.ParticleStatus;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
@@ -36,7 +36,7 @@ final class BreathVisuals {
     }
 
     static int quality() {
-        return ((ParticleStatus)Minecraft.getInstance().options.particles().get()).getId();
+        return ((ParticleStatus)Minecraft.getInstance().options.particles().get()).ordinal();
     }
 
     static void begin(ClientLevel level) {
@@ -92,7 +92,7 @@ final class BreathVisuals {
             }
 
             double d0 = distanceSquared(point);
-            if (!(d0 > 4096.0) && (impact || !(d0 > 1024.0) || level.random.nextInt(3) == 0) && BUDGET.particle(impact)) {
+            if (!(d0 > 4096.0) && (impact || !(d0 > 1024.0) || level.getRandom().nextInt(3) == 0) && BUDGET.particle(impact)) {
                 Particle particle = Minecraft.getInstance()
                     .particleEngine
                     .createParticle(type, point.x, point.y, point.z, velocity.x, velocity.y, velocity.z);
@@ -100,7 +100,7 @@ final class BreathVisuals {
                     if (particle != null) {
                         if (particle instanceof FadingBreathParticle fadingbreathparticle1) {
                             fadingbreathparticle1.visualScale(scale);
-                        } else if (particle instanceof TextureSheetParticle texturesheetparticle) {
+                        } else if (particle instanceof SingleQuadParticle texturesheetparticle) {
                             particle.scale(BreathFxTuning.fireCoreCappedScale(texturesheetparticle.getQuadSize(0.0F), scale));
                         } else {
                             particle.scale(scale);
@@ -129,7 +129,7 @@ final class BreathVisuals {
 
     static Vec3 scatter(ClientLevel level, double size) {
         return new Vec3(
-            (level.random.nextDouble() * 2.0 - 1.0) * size, (level.random.nextDouble() * 2.0 - 1.0) * size, (level.random.nextDouble() * 2.0 - 1.0) * size
+            (level.getRandom().nextDouble() * 2.0 - 1.0) * size, (level.getRandom().nextDouble() * 2.0 - 1.0) * size, (level.getRandom().nextDouble() * 2.0 - 1.0) * size
         );
     }
 
@@ -178,7 +178,7 @@ final class BreathVisuals {
                     level,
                     hit.ice ? (ParticleOptions)ModParticles.ICE_SHARD.get() : (ParticleOptions)ModParticles.FIRE_EMBER.get(),
                     vec33,
-                    vec32.scale((0.24 + level.random.nextDouble() * 0.22) * (double)f).add(0.0, hit.ice ? 0.035 : 0.14, 0.0),
+                    vec32.scale((0.24 + level.getRandom().nextDouble() * 0.22) * (double)f).add(0.0, hit.ice ? 0.035 : 0.14, 0.0),
                     true,
                     f
                 );
@@ -242,7 +242,7 @@ final class BreathVisuals {
                 }
 
                 if (breathvisuals$remnant.ground != null) {
-                    Vec3 vec3 = breathvisuals$remnant.ground.add((level.random.nextDouble() - 0.5) * 1.1, 0.0, (level.random.nextDouble() - 0.5) * 1.1);
+                    Vec3 vec3 = breathvisuals$remnant.ground.add((level.getRandom().nextDouble() - 0.5) * 1.1, 0.0, (level.getRandom().nextDouble() - 0.5) * 1.1);
                     emit(
                         level,
                         breathvisuals$remnant.ice ? (ParticleOptions)ModParticles.ICE_MIST.get() : (ParticleOptions)ModParticles.FIRE_BREATH.get(),

@@ -12,7 +12,7 @@ public final class CompanionTeleport {
     }
 
     public static boolean enabled(Player player) {
-        return !player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getBoolean(KEY);
+        return !player.getPersistentData().getCompoundOrEmpty(Player.PERSISTED_NBT_TAG).getBooleanOr(KEY, false);
     }
 
     public static boolean allowed(DragonBaseEntity dragon) {
@@ -24,7 +24,7 @@ public final class CompanionTeleport {
     }
 
     public static void set(Player player, boolean enabled) {
-        CompoundTag data = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        CompoundTag data = player.getPersistentData().getCompoundOrEmpty(Player.PERSISTED_NBT_TAG);
         if (enabled) {
             data.remove(KEY);
         } else {

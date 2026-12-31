@@ -112,7 +112,7 @@ public final class RecallMenu extends AbstractContainerMenu {
 
     private void refresh(boolean force) {
         if (this.owner instanceof ServerPlayer serverplayer && this.stillValid(serverplayer)) {
-            List<RecallLedger.Entry> list1 = RecallLedger.get(serverplayer.serverLevel()).owned(serverplayer.getUUID());
+            List<RecallLedger.Entry> list1 = RecallLedger.get(serverplayer.level()).owned(serverplayer.getUUID());
             int i = Math.max(1, (list1.size() + 6 - 1) / 6);
             this.page = Math.max(0, Math.min(this.page, i - 1));
             List<RecallRosterMessage.Row> list = list1.stream()

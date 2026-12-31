@@ -1,5 +1,7 @@
 package com.example.dragonmaid.accessory;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.compat.net.PacketDistributor;
 import com.example.dragonmaid.config.CompanionBalanceConfig;
 import com.example.dragonmaid.data.DragonForms;
@@ -11,7 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Plane;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -40,8 +42,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
     modid = "dragonmaid"
 )
 public final class MiniatureForm {
-    // 1.21.1 的 AttributeModifier 用 ResourceLocation 作 id（1.20.1 是 UUID）
-    private static final ResourceLocation MOVEMENT_MODIFIER = ResourceLocation.fromNamespaceAndPath("dragonmaid", "miniature_movement");
+    // 1.21.1 的 AttributeModifier 用 Identifier 作 id（1.20.1 是 UUID）
+    private static final Identifier MOVEMENT_MODIFIER = Identifier.fromNamespaceAndPath("dragonmaid", "miniature_movement");
 
     private MiniatureForm() {
     }
@@ -57,7 +59,7 @@ public final class MiniatureForm {
     }
 
     public static void refreshMovement(DragonBaseEntity dragon) {
-        if (!dragon.level().isClientSide) {
+        if (!dragon.level().isClientSide()) {
             AttributeInstance attributeinstance = dragon.getAttribute(Attributes.MOVEMENT_SPEED);
             if (attributeinstance != null) {
                 double d0 = hasDragonEffect(dragon) ? Math.min(0.0, movementLimit(dragon) - attributeinstance.getBaseValue()) : 0.0;
@@ -81,7 +83,7 @@ public final class MiniatureForm {
             && ((MiniatureForm.Holder)dragon).dragonmaid$miniWorn()
             && !DragonForms.isHumanoid(dragon)
             && dragon.isTame()
-            && dragon.getOwnerUUID() != null
+            && WorldData.ownerId(dragon) != null
             && dragon.isAlive()
             && !dragon.isModelDead();
     }
@@ -107,15 +109,15 @@ public final class MiniatureForm {
 
     public static void equipmentChanged(DragonBaseEntity dragon, boolean effect) {
         MiniatureForm.Holder miniatureform$holder = (MiniatureForm.Holder)dragon;
-        if (!dragon.level().isClientSide && !miniatureform$holder.dragonmaid$readingSize()) {
-            boolean flag = effect && dragon.isTame() && dragon.getOwnerUUID() != null;
+        if (!dragon.level().isClientSide() && !miniatureform$holder.dragonmaid$readingSize()) {
+            boolean flag = effect && dragon.isTame() && WorldData.ownerId(dragon) != null;
             boolean flag1 = miniatureform$holder.dragonmaid$miniWorn();
             if (flag1 == flag && isSmall(dragon) == flag) {
                 refreshMovement(dragon);
             } else {
                 apply(dragon, flag);
                 if (flag1 && !flag && isSmall(dragon) && dragon.getOwner() instanceof ServerPlayer serverplayer) {
-                    serverplayer.displayClientMessage(Component.translatable("message.dragonmaid.miniature_waiting"), true);
+                    serverplayer.sendOverlayMessage(Component.translatable("message.dragonmaid.miniature_waiting"));
                 }
             }
         }
@@ -199,7 +201,7 @@ public final class MiniatureForm {
                             return false;
                         }
 
-                        dragon.moveTo(vec3.x, vec3.y, vec3.z, dragon.getYRot(), dragon.getXRot());
+                        dragon.snapTo(vec3.x, vec3.y, vec3.z, dragon.getYRot(), dragon.getXRot());
                         return true;
                     }
                 }

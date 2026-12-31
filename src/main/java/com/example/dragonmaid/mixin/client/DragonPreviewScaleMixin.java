@@ -29,21 +29,20 @@ public abstract class DragonPreviewScaleMixin extends AbstractContainerScreen<Dr
 
     @ModifyArg(
         remap = false,
-        method = {"renderBg"},
+        method = {"extractBackground"},
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/screens/inventory/InventoryScreen;renderEntityInInventory(Lnet/minecraft/client/gui/GuiGraphics;FFFLorg/joml/Vector3f;Lorg/joml/Quaternionf;Lorg/joml/Quaternionf;Lnet/minecraft/world/entity/LivingEntity;)V"
+            target = "Lnet/minecraft/client/gui/screens/inventory/InventoryScreen;extractEntityInInventoryFollowsMouse(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIIIIFFFLnet/minecraft/world/entity/LivingEntity;)V"
         ),
-        index = 3
+        index = 5
     )
-    private float dragonmaid$scaleHumanoidPreview(float scale) {
+    private int dragonmaid$scaleHumanoidPreview(int scale) {
         DragonBaseEntity dragon = this.menu == null ? null : this.menu.getDragon();
         if (dragon != null && DragonForms.isHumanoid(dragon)) {
             // Measured on the live build: IAF's dragon-tuned preview scale renders the humanoid model at
             // roughly 10x20 px. Humanoid models are ~7x shorter than the dragon models this scale targets,
             // so multiply by 7 (height ratio keeps the per-species adaptivity).
-            float factor = Mth.clamp(dragon.getBbHeight() / 1.9F, 1.0F, 1.6F) * 7.0F;
-            return scale * factor;
+            return Math.round(22.0F / Math.max(0.2F, DragonForms.modelScale(dragon)));
         }
         return scale;
     }

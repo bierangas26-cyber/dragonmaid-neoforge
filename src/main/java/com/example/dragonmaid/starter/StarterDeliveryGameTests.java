@@ -9,25 +9,19 @@ import com.example.dragonmaid.gametest.GameTestSupport;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import com.iafenvoy.iceandfire.registry.IafItems;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder("dragonmaid")
-@PrefixGameTestTemplate(false)
 public final class StarterDeliveryGameTests {
-    @GameTest(template = GameTestSupport.TEMPLATE)
     public static void guideGrantedOnlyOnFirstLogin(GameTestHelper helper) {
         var player = GameTestSupport.mockPlayer(helper);
         try {
             var guide = ModItems.DRAGON_MAID_GUIDE.get();
-            var welcome = player.server.getAdvancements().get(DragonAdvancements.WELCOME);
+            var welcome = player.level().getServer().getAdvancements().get(DragonAdvancements.WELCOME);
             helper.assertTrue(welcome != null, "missing welcome advancement");
             // A mock login can already have been dispatched by the game test server.
             player.getAdvancements().revoke(welcome, "completed");
@@ -44,7 +38,6 @@ public final class StarterDeliveryGameTests {
         }
     }
 
-    @GameTest(template = GameTestSupport.TEMPLATE)
     public static void starterHornReleasesOnceForOwner(GameTestHelper helper) {
         var owner = GameTestSupport.mockPlayer(helper);
         var stranger = GameTestSupport.mockPlayer(helper);
@@ -60,12 +53,12 @@ public final class StarterDeliveryGameTests {
             data.deliverIfEligible(owner);
             helper.assertTrue(owner.getInventory().countItem(horn) == 1, "owner missing horn");
             var inventory = owner.getInventory();
-            inventory.selected = inventory.findSlotMatchingItem(inventory.items.stream()
-                .filter(stack -> stack.is(horn)).findFirst().orElseThrow());
+            inventory.setSelectedSlot(inventory.findSlotMatchingItem(inventory.getNonEquipmentItems().stream()
+                .filter(stack -> stack.is(horn)).findFirst().orElseThrow()));
             var held = owner.getMainHandItem();
             var tag = StackNbt.getTag(held);
-            var id = tag.getCompound("EntityTag").getUUID("UUID");
-            helper.assertTrue(id.equals(tag.getCompound("DragonMaidRecall").getUUID("Dragon")), "receipt missing");
+            var id = tag.getCompoundOrEmpty("EntityTag").read("UUID", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+            helper.assertTrue(id.equals(tag.getCompoundOrEmpty("DragonMaidRecall").read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow()), "receipt missing");
             var pos = helper.absolutePos(GameTestSupport.CENTRE.below());
             helper.setBlock(GameTestSupport.CENTRE.below(), Blocks.STONE);
             var hit = new BlockHitResult(Vec3.atCenterOf(pos.above()), Direction.UP, pos, false);

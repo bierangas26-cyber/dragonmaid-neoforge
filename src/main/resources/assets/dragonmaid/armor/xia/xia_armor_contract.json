@@ -4,12 +4,12 @@
   "tail_mode": "existing_dynamic_overlay",
   "human": {
     "female": {
-      "model": "dragonmaid:geo/xia_female_armor.geo.json",
+      "model": "dragonmaid:geckolib/models/xia_female_armor.geo.json",
       "texture": "dragonmaid:textures/armor/xia/xia_female_armor_128.png",
       "translucent_head_cubes": 8
     },
     "male": {
-      "model": "dragonmaid:geo/xia_male_armor.geo.json",
+      "model": "dragonmaid:geckolib/models/xia_male_armor.geo.json",
       "texture": "dragonmaid:textures/armor/xia/xia_male_armor_128.png"
     }
   },
@@ -44,7 +44,7 @@
       "body": "dragonmaid:textures/armor/xia/fire/xia_fire_body_512.png",
       "tail": "dragonmaid:textures/armor/xia/fire/xia_fire_tail_512.png",
       "ornaments": {
-        "model": "dragonmaid:geo/xia_fire_ornaments.geo.json",
+        "model": "dragonmaid:geckolib/models/xia_fire_ornaments.geo.json",
         "texture": "dragonmaid:textures/armor/xia/fire/xia_fire_ornaments_128.png"
       }
     },
@@ -54,7 +54,7 @@
       "body": "dragonmaid:textures/armor/xia/ice/xia_ice_body_512.png",
       "tail": "dragonmaid:textures/armor/xia/ice/xia_ice_tail_512.png",
       "ornaments": {
-        "model": "dragonmaid:geo/xia_ice_ornaments.geo.json",
+        "model": "dragonmaid:geckolib/models/xia_ice_ornaments.geo.json",
         "texture": "dragonmaid:textures/armor/xia/ice/xia_ice_ornaments_128.png"
       }
     },
@@ -64,7 +64,7 @@
       "body": "dragonmaid:textures/armor/xia/lightning/xia_lightning_body_512.png",
       "tail": "dragonmaid:textures/armor/xia/lightning/xia_lightning_tail_512.png",
       "ornaments": {
-        "model": "dragonmaid:geo/xia_lightning_ornaments.geo.json",
+        "model": "dragonmaid:geckolib/models/xia_lightning_ornaments.geo.json",
         "texture": "dragonmaid:textures/armor/xia/lightning/xia_lightning_ornaments_128.png"
       }
     }

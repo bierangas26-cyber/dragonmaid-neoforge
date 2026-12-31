@@ -7,10 +7,10 @@
     " N "
   ],
   "key": {
-    "S": { "item": "iceandfire:silver_ingot" },
-    "P": { "item": "iceandfire:pixie_dust" },
-    "B": { "item": "iceandfire:dragonbone" },
-    "N": { "item": "minecraft:name_tag" }
+    "S": "iceandfire:silver_ingot",
+    "P": "iceandfire:pixie_dust",
+    "B": "iceandfire:dragonbone",
+    "N": "minecraft:name_tag"
   },
   "result": {
     "id": "dragonmaid:miniaturization_charm",

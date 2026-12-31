@@ -1,10 +1,13 @@
 package com.example.dragonmaid.accessory;
 
+import com.example.dragonmaid.compat.WorldData;
+
+import com.example.dragonmaid.compat.StackCodec;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 
@@ -79,9 +82,9 @@ public final class DragonAccessoryInventory extends SimpleContainer {
             this.clearContent();
 
             for (int i = 0; i < entries.size(); i++) {
-                CompoundTag compoundtag = entries.getCompound(i);
-                int j = compoundtag.getInt("Slot");
-                if (j >= 0 && j < 5 && compoundtag.contains("Slot", 99)) {
+                CompoundTag compoundtag = entries.getCompoundOrEmpty(i);
+                int j = compoundtag.getIntOr("Slot", 0);
+                if (j >= 0 && j < 5 && WorldData.contains(compoundtag, "Slot", 99)) {
                     this.setItem(j, com.example.dragonmaid.compat.StackCodec.load(compoundtag));
                 }
             }
@@ -99,13 +102,16 @@ public final class DragonAccessoryInventory extends SimpleContainer {
         int adapters = -1;
         boolean eligible;
         double armor;
+        double armorToughness;
         boolean regenerates;
         boolean enhancesBreath;
         double breathDamageBonus;
+        BoneSealBonuses boneSeal = BoneSealBonuses.EMPTY;
+        int livingSeal;
         int storageSlots;
         int healingTicks;
         // 1.2: 饰品的激活效果集合（供 DragonAccessories.hasEffect 查询）
-        Set<ResourceLocation> activeEffects = Set.of();
+        Set<Identifier> activeEffects = Set.of();
 
         Effects() {
         }

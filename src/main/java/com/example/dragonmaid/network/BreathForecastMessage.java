@@ -3,15 +3,15 @@ package com.example.dragonmaid.network;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import com.example.dragonmaid.compat.DistExecutor;
 import com.example.dragonmaid.compat.net.NetworkEvent.Context;
 import com.example.dragonmaid.compat.NetBuf;
 
-public record BreathForecastMessage(ResourceLocation dimension, int entityId, UUID uuid, long round, int revision, int sequence, long fireAt) {
+public record BreathForecastMessage(Identifier dimension, int entityId, UUID uuid, long round, int revision, int sequence, long fireAt) {
     public static void encode(BreathForecastMessage m, FriendlyByteBuf b) {
-        b.writeResourceLocation(m.dimension);
+        b.writeIdentifier(m.dimension);
         b.writeVarInt(m.entityId);
         b.writeUUID(m.uuid);
         b.writeLong(m.round);
@@ -21,7 +21,7 @@ public record BreathForecastMessage(ResourceLocation dimension, int entityId, UU
     }
 
     public static BreathForecastMessage decode(FriendlyByteBuf b) {
-        return new BreathForecastMessage(b.readResourceLocation(), b.readVarInt(), b.readUUID(), b.readLong(), b.readVarInt(), b.readVarInt(), b.readLong());
+        return new BreathForecastMessage(b.readIdentifier(), b.readVarInt(), b.readUUID(), b.readLong(), b.readVarInt(), b.readVarInt(), b.readLong());
     }
 
     public static void handle(BreathForecastMessage m, Supplier<Context> supplier) {

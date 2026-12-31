@@ -8,20 +8,12 @@
   ],
   "key": {
     "P": {
-      "type": "dragonmaid:strength_potion"
+      "neoforge:ingredient_type": "dragonmaid:strength_potion"
     },
-    "D": {
-      "item": "iceandfire:dragonbone"
-    },
-    "H": {
-      "tag": "iceandfire:dragon_hearts"
-    },
-    "S": {
-      "item": "minecraft:netherite_scrap"
-    },
-    "N": {
-      "item": "minecraft:name_tag"
-    }
+    "D": "iceandfire:dragonbone",
+    "H": "#iceandfire:dragon_hearts",
+    "S": "minecraft:netherite_scrap",
+    "N": "minecraft:name_tag"
   },
   "result": {
     "id": "dragonmaid:wild_pendant",

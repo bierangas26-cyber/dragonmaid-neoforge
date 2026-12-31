@@ -3,19 +3,19 @@ package com.example.dragonmaid.client;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.BlockPos.MutableBlockPos;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.ClipContext.Block;
 import net.minecraft.world.level.ClipContext.Fluid;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.HitResult.Type;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 
 public final class HumanoidWallOcclusion {
@@ -29,12 +29,12 @@ public final class HumanoidWallOcclusion {
       Minecraft minecraft = Minecraft.getInstance();
       ClientLevel level = minecraft.level;
       Camera camera = minecraft.gameRenderer.getMainCamera();
-      Vec3 eye = camera.getPosition();
-      if (level != null && camera.isInitialized() && camera.getEntity() != null && !(eye.distanceToSqr(x, y, z) > 1.0E-6) && !bounds.contains(eye) && !inShadowPass()) {
+      Vec3 eye = camera.position();
+      if (level != null && camera.isInitialized() && camera.entity() != null && !(eye.distanceToSqr(x, y, z) > 1.0E-6) && !bounds.contains(eye) && !inShadowPass()) {
          Vec3 center = bounds.getCenter();
          double distance = eye.distanceToSqr(center);
          if (!(distance < 36.0) && !(distance > 2304.0)) {
-            BlockHitResult hit = level.clip(new ClipContext(eye, center, Block.VISUAL, Fluid.NONE, camera.getEntity()));
+            BlockHitResult hit = level.clip(new ClipContext(eye, center, Block.VISUAL, Fluid.NONE, camera.entity()));
             if (hit.getType() == Type.BLOCK && !hit.isInside()) {
                BlockPos pos = hit.getBlockPos();
                Axis axis = hit.getDirection().getAxis();
@@ -71,8 +71,8 @@ public final class HumanoidWallOcclusion {
                            BlockState state = level.getBlockState(block);
                            if (state.getRenderShape() != RenderShape.MODEL
                               || state.hasBlockEntity()
-                              || state.getLightBlock(level, block) != level.getMaxLightLevel()
-                              || !state.isSolidRender(level, block)
+                              || state.getLightDampening() != 15
+                              || !state.isSolidRender()
                               || !state.isCollisionShapeFullBlock(level, block)) {
                               return false;
                            }
@@ -109,7 +109,7 @@ public final class HumanoidWallOcclusion {
       } else {
          if (shadowApiAvailable) {
             try {
-               // 1.21.1 本仓不直接依赖 Iris（libs 无 iris/oculus），这里用反射调同名的 IrisApi 入口。
+               // 本仓不直接依赖 Iris（libs 无 iris/oculus），这里用反射调同名的 IrisApi 入口。
                Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
                Object instance = api.getMethod("getInstance").invoke(null);
                return (Boolean)api.getMethod("isRenderingShadowPass").invoke(instance);

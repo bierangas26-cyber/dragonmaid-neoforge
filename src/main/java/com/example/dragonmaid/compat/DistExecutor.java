@@ -9,7 +9,7 @@ public final class DistExecutor {
     private DistExecutor() { }
 
     public static void unsafeRunWhenOn(Dist dist, Supplier<Runnable> runnable) {
-        if (FMLEnvironment.dist == dist) {
+        if (FMLEnvironment.getDist() == dist) {
             runnable.get().run();
         }
     }

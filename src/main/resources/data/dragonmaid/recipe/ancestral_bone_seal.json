@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CSG",
+    "BNB",
+    "LAE"
+  ],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "S": "iceandfire:silver_ingot",
+    "G": "minecraft:gold_ingot",
+    "B": "iceandfire:dragonbone",
+    "N": "minecraft:name_tag",
+    "L": "iceandfire:sapphire_gem",
+    "A": "#c:gems/amethyst",
+    "E": "minecraft:emerald"
+  },
+  "result": {
+    "id": "dragonmaid:ancestral_bone_seal"
+  }
+}

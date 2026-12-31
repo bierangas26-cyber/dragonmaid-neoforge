@@ -13,6 +13,10 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import com.example.dragonmaid.data.DragonForms;
+import com.iafenvoy.uranus.animation.Animation;
+import com.iafenvoy.uranus.animation.AnimationHandler;
+import com.iafenvoy.uranus.animation.IAnimatedEntity;
 
 public final class DragonCombatAccessories {
    private static final float FANG_LIFE_STEAL = 0.2F;
@@ -41,6 +45,21 @@ public final class DragonCombatAccessories {
       return DragonAccessories.hasEffect(dragon, DragonAccessoryBehavior.CLAW_SWEEP) ? base * 1.2 : base;
    }
 
+   public static void nativeMeleeRecovery(IAnimatedEntity entity, Animation animation, int tick) {
+      if (animation == DragonBaseEntity.ANIMATION_BITE || animation == DragonBaseEntity.ANIMATION_TAILWHACK) {
+         int endOfHits = animation == DragonBaseEntity.ANIMATION_BITE ? 25 : 30;
+         int shortened = endOfHits + (int)Math.ceil((double)(animation.getDuration() - endOfHits) * 0.8);
+         if (tick >= shortened
+            && entity instanceof DragonBaseEntity dragon
+            && !dragon.level().isClientSide()
+            && !DragonForms.isHumanoid(dragon)
+            && wild(dragon)) {
+            AnimationHandler.INSTANCE.sendAnimationMessage(dragon, DragonBaseEntity.NO_ANIMATION);
+            dragon.setAnimationTick(0);
+         }
+      }
+   }
+
    public static void onActualHealthLoss(LivingEntity victim, DamageSource source, float previous) {
       DragonCombatAccessories.MeleeAttempt attempt = MELEE.get();
       if (attempt != null && attempt.lifeStealRate != 0.0F && attempt.victim == victim && attempt.source == source) {
@@ -67,8 +86,14 @@ public final class DragonCombatAccessories {
    }
 
    static boolean melee(DragonBaseEntity dragon, Entity victim, DamageSource source, float base, boolean tail, boolean fireAxe, boolean primaryHit) {
-      if (victim instanceof LivingEntity living && !dragon.level().isClientSide) {
-         boolean own = dragon.isTame() && !CompanionRelations.isAlly(dragon, living);
+      if (!(victim instanceof LivingEntity living) || dragon.level().isClientSide()) {
+         return victim.hurtOrSimulate(source, base);
+      }
+
+      if (CombatLists.protectedFrom(dragon, living)) {
+         return false;
+      } else {
+         boolean own = dragon.isTame();
          boolean fang = own && dragon instanceof FireDragonEntity && DragonAccessories.hasEffect(dragon, DragonAccessoryBehavior.FIRE_FANG);
          float amount = own ? base * meleeMultiplier(dragon) * (tail ? tailMultiplier(dragon) : 1.0F) : base;
          DragonCombatAccessories.MeleeAttempt previous = MELEE.get();
@@ -78,11 +103,11 @@ public final class DragonCombatAccessories {
          boolean success;
          try {
             if (tail) {
-               success = TailShieldBreak.hurt(dragon, living, source, () -> victim.hurt(source, amount));
+               success = TailShieldBreak.hurt(dragon, living, source, () -> victim.hurtOrSimulate(source, amount));
             } else if (own && fireAxe) {
-               success = TailShieldBreak.fireAxeHit(dragon, living, source, () -> victim.hurt(source, amount));
+               success = TailShieldBreak.fireAxeHit(dragon, living, source, () -> victim.hurtOrSimulate(source, amount));
             } else {
-               success = victim.hurt(source, amount);
+               success = victim.hurtOrSimulate(source, amount);
             }
          } finally {
             if (previous == null) {
@@ -99,15 +124,13 @@ public final class DragonCombatAccessories {
 
             if (tail && dragon instanceof IceDragonEntity && DragonAccessories.hasEffect(dragon, DragonAccessoryBehavior.ICE_TAIL)) {
                freezeTail(living);
-               living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 2), dragon);
-               living.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 2), dragon);
+               living.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 2), dragon);
+               living.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 100, 2), dragon);
             }
          }
 
          return success;
       }
-
-      return victim.hurt(source, base);
    }
 
    public static boolean humanoidTail(DragonBaseEntity dragon, LivingEntity victim, DamageSource source, float base) {
@@ -150,8 +173,8 @@ public final class DragonCombatAccessories {
 
          if (dragon instanceof IceDragonEntity && DragonAccessories.hasEffect(dragon, DragonAccessoryBehavior.ICE_TAIL)) {
             freezeTail(victim);
-            victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 2), dragon);
-            victim.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 2), dragon);
+            victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 2), dragon);
+            victim.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 100, 2), dragon);
          }
       }
 

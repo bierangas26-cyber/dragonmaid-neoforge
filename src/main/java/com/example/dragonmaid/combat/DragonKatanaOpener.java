@@ -69,7 +69,7 @@ final class DragonKatanaOpener {
    boolean tryStart(LivingEntity enemy, boolean visible, double distance) {
       if (this.opening && visible && this.dragon.onGround() && HumanoidTailSweep.canAct(this.dragon) && !HumanoidRoar.isRoaring(this.dragon)) {
          ItemStack held = BladeCompat.availableMainHand(this.dragon);
-         if (!SpecialWeapons.isKatana(held)) {
+         if (!SpecialWeapons.isDragonKatana(held)) {
             return false;
          } else {
             long now = this.dragon.level().getGameTime();

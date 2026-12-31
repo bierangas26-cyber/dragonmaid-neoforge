@@ -1,0 +1,26 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "dragonmaid:seal_stage",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "dragonmaid:item/living_bone_seal"
+    },
+    "entries": [
+      {
+        "threshold": 0.5,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonmaid:item/living_bone_seal_echo"
+        }
+      },
+      {
+        "threshold": 1,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonmaid:item/living_bone_seal_awakened"
+        }
+      }
+    ]
+  }
+}

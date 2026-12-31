@@ -10,7 +10,7 @@
       "title": "Heart and Claw",
       "item": "dragonmaid:hunter_king_pendant",
       "link_recipe": false,
-      "text": "The heart sustains the potions' power, lending force to close combat. Joined with the claw charm, it also grants faster claw strikes and greater reach in human form."
+      "text": "The heart sustains the potions' power. Joined with the claw charm, it lets a dragon reach farther with claws and bites."
     },
     {
       "type": "patchouli:crafting",
@@ -21,7 +21,7 @@
     {
       "type": "patchouli:text",
       "title": "Combined Effects",
-      "text": "Melee damage increases by 15%% in either form, not 25%%. In human form, it combines the Wild Pendant's faster claws and shorter tail-sweep cooldown with Rending Claw's wider ordinary claw attacks. It uses one accessory slot and cannot be worn with either component."
+      "text": "Melee damage increases by 15%% in both forms. It combines the Wild Pendant’s faster attacks with the extra reach from Rending Claw. It uses one accessory slot and cannot be worn with either component."
     },
     {
       "type": "patchouli:text",

@@ -11,23 +11,27 @@ import com.example.dragonmaid.compat.Reg;
 public final class ModRecipes {
     private static final Reg<RecipeSerializer<?>> SERIALIZERS = Reg.create(BuiltInRegistries.RECIPE_SERIALIZER, "dragonmaid");
     public static final RO<RecipeSerializer<KaishakuBladeRecipe>> KAISHAKU_BLADE = SERIALIZERS.register(
-        "kaishaku_blade", KaishakuBladeRecipe.Serializer::new
+        "kaishaku_blade", KaishakuBladeRecipe::serializer
     );
     public static final RO<RecipeSerializer<DragonBreathEmblemRecipe>> DRAGON_BREATH_EMBLEM = SERIALIZERS.register(
-        "dragon_breath_emblem", DragonBreathEmblemRecipe.Serializer::new
+        "dragon_breath_emblem", DragonBreathEmblemRecipe::serializer
     );
     public static final RO<RecipeSerializer<VerticalAccessoryRecipe>> VERTICAL_ACCESSORY = SERIALIZERS.register(
-        "vertical_accessory", VerticalAccessoryRecipe.Serializer::new
+        "vertical_accessory", VerticalAccessoryRecipe::serializer
     );
     public static final RO<RecipeSerializer<UltimateDragonBreathRecipe>> ULTIMATE_DRAGON_BREATH = SERIALIZERS.register(
-        "ultimate_dragon_breath", UltimateDragonBreathRecipe.Serializer::new
+        "ultimate_dragon_breath", UltimateDragonBreathRecipe::serializer
     );
     public static final RO<RecipeSerializer<ReinforcedDragonHornRecipe>> REINFORCED_DRAGON_HORN = SERIALIZERS.register(
-        "reinforced_dragon_horn", ReinforcedDragonHornRecipe.Serializer::new
+        "reinforced_dragon_horn", ReinforcedDragonHornRecipe::serializer
     );
     /** 1.2.7: 龙血太刀/长刀（把原刀剑的 NBT 复制到同材质龙血版本上）。 */
     public static final RO<RecipeSerializer<DragonBloodBladeRecipe>> DRAGON_BLOOD_BLADE = SERIALIZERS.register(
-        "dragon_blood_blade", DragonBloodBladeRecipe.Serializer::new
+        "dragon_blood_blade", DragonBloodBladeRecipe::serializer
+    );
+
+    public static final RO<RecipeSerializer<LivingMemorySealRecipe>> LIVING_MEMORY_SEAL = SERIALIZERS.register(
+        "living_bone_seal", LivingMemorySealRecipe::serializer
     );
 
     private ModRecipes() {

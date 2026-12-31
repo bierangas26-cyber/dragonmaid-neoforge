@@ -1,15 +1,13 @@
 package com.example.dragonmaid.client;
 
 import com.iafenvoy.iceandfire.data.DragonArmorMaterial;
-import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import com.iafenvoy.iceandfire.item.DragonArmorItem;
-import com.iafenvoy.iceandfire.render.model.armor.CopperArmorModel;
 import com.iafenvoy.iceandfire.render.model.armor.SilverArmorModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -33,16 +31,14 @@ enum NativeMetalArmor {
     SILVER("silver"),
     COPPER("copper");
 
-    private final ResourceLocation outerTexture;
-    private final ResourceLocation innerTexture;
+    private final Identifier outerTexture;
+    private final Identifier innerTexture;
 
     private NativeMetalArmor(String material) {
-        // IAF CE 2.0 renamed the player-style metal armor textures:
-        //   iae 1.20.1: textures/models/armor/armor_<material>_metal_layer_N.png
-        //   CE 2.0   : textures/models/armor/<material>_layer_N.png
-        // (verified against iceandfire-2.0.jar; the legacy names no longer exist -> missing texture)
-        this.outerTexture = ResourceLocation.fromNamespaceAndPath("iceandfire", "textures/models/armor/" + material + "_layer_1.png");
-        this.innerTexture = ResourceLocation.fromNamespaceAndPath("iceandfire", "textures/models/armor/" + material + "_layer_2.png");
+        // Copper uses the vanilla 64x32 sheet. CE keeps its own 64x64 silver UVs.
+        String namespace = material.equals("silver") ? "iceandfire" : "minecraft";
+        this.outerTexture = Identifier.fromNamespaceAndPath(namespace, "textures/entity/equipment/humanoid/" + material + ".png");
+        this.innerTexture = Identifier.fromNamespaceAndPath(namespace, "textures/entity/equipment/humanoid_leggings/" + material + ".png");
     }
 
     static NativeMetalArmor of(ItemStack stack) {
@@ -57,19 +53,19 @@ enum NativeMetalArmor {
         return null;
     }
 
-    ResourceLocation texture(int slot) {
+    Identifier texture(int slot) {
         return slot == 4 ? this.innerTexture : this.outerTexture;
     }
 
-    ResourceLocation texture(int slot, String bone) {
+    Identifier texture(int slot, String bone) {
         return slot == 4 && LegArmorMesh.textureLayer(bone) == 1 ? this.outerTexture : this.texture(slot);
     }
 
-    HumanoidModel<DragonBaseEntity> model(boolean inner) {
+    HumanoidModel<net.minecraft.client.renderer.entity.state.HumanoidRenderState> model(boolean inner) {
         CubeDeformation cubedeformation = new CubeDeformation(inner ? 0.38F : 0.45F);
         MeshDefinition meshdefinition = this == SILVER
             ? SilverArmorModel.createMesh(cubedeformation, 0.0F)
-            : CopperArmorModel.createMesh(cubedeformation, 0.0F);
-        return new HumanoidModel(LayerDefinition.create(meshdefinition, 64, 64).bakeRoot());
+            : HumanoidModel.createMesh(cubedeformation, 0.0F);
+        return new HumanoidModel(LayerDefinition.create(meshdefinition, 64, this == SILVER ? 64 : 32).bakeRoot());
     }
 }

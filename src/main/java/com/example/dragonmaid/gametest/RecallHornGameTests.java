@@ -8,7 +8,6 @@ import com.iafenvoy.iceandfire.registry.IafDataComponents;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,15 +18,11 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Reinforced dragon horn round trip: capture a tamed dragon into the horn's DRAGON_HORN data
  * component, then release it again and check the UUID survived.
  */
-@GameTestHolder("dragonmaid")
-@PrefixGameTestTemplate(false)
 public final class RecallHornGameTests {
     private static final BlockPos DRAGON_POS = new BlockPos(2, 2, 2);
     private static final BlockPos GROUND_POS = new BlockPos(1, 1, 1);
@@ -35,7 +30,6 @@ public final class RecallHornGameTests {
     private RecallHornGameTests() {
     }
 
-    @GameTest(template = GameTestSupport.TEMPLATE, timeoutTicks = 300)
     public static void captureAndReleaseKeepsUuid(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer owner = GameTestSupport.mockPlayer(helper);

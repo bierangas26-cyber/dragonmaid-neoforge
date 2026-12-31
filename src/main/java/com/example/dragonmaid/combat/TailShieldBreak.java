@@ -1,5 +1,7 @@
 package com.example.dragonmaid.combat;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.accessory.DragonHands;
 import com.example.dragonmaid.compat.CompanionRelations;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
@@ -34,7 +36,7 @@ public final class TailShieldBreak {
    }
 
    private static boolean hurt(DragonBaseEntity dragon, LivingEntity target, DamageSource source, BooleanSupplier hit, boolean fireAxe) {
-      if (!dragon.level().isClientSide && canBreakShield(dragon, target)) {
+      if (!dragon.level().isClientSide() && canBreakShield(dragon, target)) {
          TailShieldBreak.Attempt previous = ATTEMPT.get();
          TailShieldBreak.Attempt attempt = new TailShieldBreak.Attempt(target, source, fireAxe);
          ATTEMPT.set(attempt);
@@ -51,14 +53,17 @@ public final class TailShieldBreak {
          }
 
          if (attempt.block != null
-            && !attempt.block.isCanceled()
+
             && attempt.block.getBlockedDamage() > 0.0F
             && target.isBlocking()
             && target.getUseItem() == attempt.shield) {
             if (fireAxe) {
                disableOrdinaryShield(target);
             } else if (target instanceof Player player) {
-               player.disableShield();
+               var blocks = attempt.shield.get(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS);
+               if (blocks != null && player.level() instanceof net.minecraft.server.level.ServerLevel level) {
+                  blocks.disable(level, player, 5F, attempt.shield);
+               }
             } else if (target instanceof DragonBaseEntity defendingDragon) {
                DragonShield.disable(defendingDragon);
             }
@@ -72,7 +77,7 @@ public final class TailShieldBreak {
 
    private static void disableOrdinaryShield(LivingEntity target) {
       if (target instanceof Player player) {
-         player.getCooldowns().addCooldown(Items.SHIELD, 40);
+         player.getCooldowns().addCooldown(player.getUseItem(), 40);
          player.stopUsingItem();
          player.level().broadcastEntityEvent(player, (byte)30);
       } else if (target instanceof DragonBaseEntity dragon) {
@@ -87,7 +92,7 @@ public final class TailShieldBreak {
          && attempt.defender == defender
          && attempt.source.getDirectEntity() == attacker
          && attempt.block != null
-         && !attempt.block.isCanceled()
+
          && attempt.block.getBlockedDamage() > 0.0F
          && defender.getUseItem() == attempt.shield;
    }
@@ -98,7 +103,7 @@ public final class TailShieldBreak {
             return false;
          }
 
-         if (attacker.getOwner() instanceof Player owner && (attacker.getServer() == null || !attacker.getServer().isPvpAllowed() || !owner.canHarmPlayer(player))) {
+         if (attacker.getOwner() instanceof Player owner && (attacker.level().getServer() == null || !WorldData.pvp(attacker) || !owner.canHarmPlayer(player))) {
             return false;
          }
       } else if (!(target instanceof DragonBaseEntity dragon) || !DragonShield.isRaised(dragon)) {
@@ -120,12 +125,12 @@ public final class TailShieldBreak {
             if (shield.is(Items.SHIELD)) {
                attempt.block = event;
                attempt.shield = shield;
-               if (!event.isCanceled() && event.getBlockedDamage() > 0.0F) {
-                  event.setShieldDamage(0.0F);
+               if (event.getBlockedDamage() > 0.0F) {
+                  event.setShieldDamage(0);
                }
             }
          } else {
-            if (attempt.defender instanceof Player ? shield.canPerformAction(ItemAbilities.SHIELD_BLOCK) : DragonHands.accepts(1, shield)) {
+            if (attempt.defender instanceof Player ? shield.has(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS) : DragonHands.accepts(1, shield)) {
                attempt.block = event;
                attempt.shield = shield;
             }

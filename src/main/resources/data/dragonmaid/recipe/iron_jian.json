@@ -2,20 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    " B ",
-    "GBG",
-    " H "
+    "  B",
+    "GB ",
+    "HG "
   ],
   "key": {
-    "B": {
-      "tag": "forge:ingots/iron"
-    },
-    "G": {
-      "item": "minecraft:iron_nugget"
-    },
-    "H": {
-      "item": "minecraft:stick"
-    }
+    "B": "#c:ingots/iron",
+    "G": "minecraft:iron_nugget",
+    "H": "minecraft:stick"
   },
   "result": {
     "id": "dragonmaid:iron_jian"

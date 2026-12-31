@@ -21,7 +21,7 @@ final class HumanoidMotion {
 
     static boolean groundMotion(DragonBaseEntity dragon) {
         return dragon.onGround()
-            && !dragon.isInWaterOrBubble()
+            && !dragon.isInWater()
             && !dragon.isInLava()
             && !dragon.isPassenger()
             && !DragonForms.isSeated(dragon)
@@ -62,7 +62,7 @@ final class HumanoidMotion {
             && !dragon.isSleeping()
             && !dragon.isModelDead()
             && !HumanoidLife.isInjured(dragon)
-            && !dragon.isInWaterOrBubble()
+            && !dragon.isInWater()
             && !dragon.isInLava()
             && !dragon.onClimbable()
             && !dragon.isNoGravity()

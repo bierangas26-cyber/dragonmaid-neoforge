@@ -48,6 +48,7 @@ public final class HumanoidArmedSweep {
    private boolean swung;
    private boolean weaponUsed;
    private boolean fireAxeUsed;
+   private LivingSealCombat.Attack sealAttack;
    private ItemStack waterfowlWeapon = ItemStack.EMPTY;
    private ItemStack waterfowlDamageWeapon = ItemStack.EMPTY;
    private WaterfowlLeap waterfowlLeap;
@@ -153,7 +154,7 @@ public final class HumanoidArmedSweep {
 
    private boolean canUseArmedSweep(ItemStack weapon) {
       return !weapon.isEmpty()
-         && (!(this.dragon instanceof LightningDragonEntity) || !SpecialWeapons.isKatana(weapon))
+         && (!(this.dragon instanceof LightningDragonEntity) || !SpecialWeapons.isDragonKatana(weapon))
          && (this.dragon.getDragonStage() >= 4 || SpecialWeapons.wingGuard(this.dragon));
    }
 
@@ -171,7 +172,7 @@ public final class HumanoidArmedSweep {
          && !this.dragon.isVehicle()
          && !HumanoidRoar.isRoaring(this.dragon)
          && SpecialWeapons.wingGuard(this.dragon)
-         && SpecialWeapons.isKatana(BladeCompat.availableMainHand(this.dragon))) {
+         && SpecialWeapons.isDragonKatana(BladeCompat.availableMainHand(this.dragon))) {
          Vec3 toward = enemy.position().subtract(this.dragon.position());
          double distance = toward.horizontalDistance();
          return distance <= 12.0
@@ -270,7 +271,7 @@ public final class HumanoidArmedSweep {
                   this.takeoffOrigin = this.dragon.position();
                   this.dragon.setOnGround(false);
                   this.dragon.setDeltaMovement(waterfowl ? this.waterfowlLeap.velocity() : new Vec3(0.0, 0.36, 0.0));
-                  this.dragon.hasImpulse = true;
+                  this.dragon.needsSync = true;
                }
 
                if (this.jumped) {
@@ -297,6 +298,7 @@ public final class HumanoidArmedSweep {
 
                hold(this.dragon, this.yaw);
                if (!this.swung && (!waterfowl || this.landed) && elapsed >= this.timeline.swingTick() && elapsed <= this.timeline.hitEnd()) {
+                  this.sealAttack = LivingSealCombat.beginAttack(this.dragon);
                   this.dragon.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.6F, 0.7F);
                   this.swung = true;
                }
@@ -361,7 +363,7 @@ public final class HumanoidArmedSweep {
       }
 
       this.dragon.setDeltaMovement(delta.x, velocity.y + lift, delta.z);
-      this.dragon.hasImpulse = true;
+      this.dragon.needsSync = true;
    }
 
    private boolean safeCorridor(Vec3 move) {
@@ -455,8 +457,13 @@ public final class HumanoidArmedSweep {
                   hitDamage = (float)((double)hitDamage * SpecialWeapons.fireAxeDamageMultiplier(e.getMaxHealth()));
                }
 
-               if (DragonCombatAccessories.humanoidTail(
-                  this.dragon, e, level.damageSources().mobAttack(this.dragon), hitDamage, e == this.target, true, waterfowl ? 2.0F : 1.75F
+               float amount = hitDamage;
+               if (LivingSealCombat.hit(
+                  this.dragon,
+                  this.sealAttack,
+                  () -> DragonCombatAccessories.humanoidTail(
+                        this.dragon, e, level.damageSources().mobAttack(this.dragon), amount, e == this.target, true, waterfowl ? 2.0F : 1.75F
+                     )
                )) {
                   if (!this.weaponUsed && (weaponTarget == null || e == this.target)) {
                      weaponTarget = e;
@@ -483,6 +490,7 @@ public final class HumanoidArmedSweep {
          this.target = null;
          this.previousImpact = null;
          this.attempted.clear();
+         this.sealAttack = null;
          this.waterfowlWeapon = ItemStack.EMPTY;
          this.waterfowlDamageWeapon = ItemStack.EMPTY;
          this.waterfowlLeap = null;

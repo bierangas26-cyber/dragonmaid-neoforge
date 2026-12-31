@@ -8,16 +8,16 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 
 final class FemaleChestplateResources extends SimplePreparableReloadListener<FemaleChestplateMesh> {
     static final FemaleChestplateResources INSTANCE = new FemaleChestplateResources();
-    static final ResourceLocation CONTRACT = ResourceLocation.fromNamespaceAndPath("dragonmaid", "armor/female_chestplate_male_base_front_contract.json");
-    static final ResourceLocation GEOMETRY = ResourceLocation.fromNamespaceAndPath("dragonmaid", "geo/female_chestplate_male_base_front.geo.json");
-    static final ResourceLocation UV_PROFILES = ResourceLocation.fromNamespaceAndPath("dragonmaid", "armor/female_chestplate_male_base_front_uv.json");
+    static final Identifier CONTRACT = Identifier.fromNamespaceAndPath("dragonmaid", "armor/female_chestplate_male_base_front_contract.json");
+    static final Identifier GEOMETRY = Identifier.fromNamespaceAndPath("dragonmaid", "geckolib/models/female_chestplate_male_base_front.geo.json");
+    static final Identifier UV_PROFILES = Identifier.fromNamespaceAndPath("dragonmaid", "armor/female_chestplate_male_base_front_uv.json");
     private volatile FemaleChestplateMesh current;
 
     FemaleChestplateResources() {
@@ -62,7 +62,7 @@ final class FemaleChestplateResources extends SimplePreparableReloadListener<Fem
         }
     }
 
-    private static JsonObject read(ResourceManager resources, ResourceLocation location, String expectedHash) {
+    private static JsonObject read(ResourceManager resources, Identifier location, String expectedHash) {
         try {
             JsonObject jsonobject;
             try (InputStream inputstream = resources.getResourceOrThrow(location).open()) {

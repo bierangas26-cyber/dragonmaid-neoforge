@@ -37,7 +37,7 @@ public final class GemModeInput {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void click(ScreenEvent.MouseButtonPressed.Pre event) {
-        if (event.getButton() == 1 && Screen.hasShiftDown() && event.getScreen() instanceof AbstractContainerScreen<?> screen) {
+        if (event.getButton() == 1 && net.minecraft.client.Minecraft.getInstance().hasShiftDown() && event.getScreen() instanceof AbstractContainerScreen<?> screen) {
             if (toggle(screen, event.getMouseX(), event.getMouseY())) {
                 consumed = screen;
                 event.setCanceled(true);
@@ -77,10 +77,10 @@ public final class GemModeInput {
 
         for (Slot candidate : menu.slots) {
             if (candidate.isActive()
-                && x >= (double)(screen.getGuiLeft() + candidate.x - 1)
-                && x < (double)(screen.getGuiLeft() + candidate.x + 17)
-                && y >= (double)(screen.getGuiTop() + candidate.y - 1)
-                && y < (double)(screen.getGuiTop() + candidate.y + 17)) {
+                && x >= (double)(screen.getLeftPos() + candidate.x - 1)
+                && x < (double)(screen.getLeftPos() + candidate.x + 17)
+                && y >= (double)(screen.getTopPos() + candidate.y - 1)
+                && y < (double)(screen.getTopPos() + candidate.y + 17)) {
                 slot = candidate;
                 break;
             }

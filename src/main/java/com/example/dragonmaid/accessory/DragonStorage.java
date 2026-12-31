@@ -1,5 +1,7 @@
 package com.example.dragonmaid.accessory;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.data.DragonForms;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import net.minecraft.world.item.ItemStack;
@@ -12,7 +14,7 @@ public final class DragonStorage {
 
     // 1.2: 背包槽位 = 知识等级解锁的行数 * 9 + 饰品提供的额外槽位（上限 27）
     public static int unlockedSlots(DragonBaseEntity dragon) {
-        if (dragon != null && dragon.isTame() && dragon.getOwnerUUID() != null) {
+        if (dragon != null && dragon.isTame() && WorldData.ownerId(dragon) != null) {
             int rows = Math.min(3, DragonAccessories.knowledgeLevel(dragon));
             int basic = Math.max(0, rows) * 9;
             return basic == 27 ? 27 : Math.min(27, basic + DragonAccessories.bonusStorageSlots(dragon));
@@ -27,7 +29,7 @@ public final class DragonStorage {
 
     public static void cyclePickupMode(DragonBaseEntity dragon) {
         DragonStorageInventory dragonstorageinventory = DragonForms.state(dragon).dragonmaid$getStorage();
-        if (!dragon.level().isClientSide && unlockedSlots(dragon) > 0) {
+        if (!dragon.level().isClientSide() && unlockedSlots(dragon) > 0) {
             dragonstorageinventory.setPickupMode(dragonstorageinventory.pickupMode().next());
         }
     }
@@ -91,7 +93,7 @@ public final class DragonStorage {
     }
 
     public static ItemStack insert(DragonBaseEntity dragon, ItemStack incoming) {
-        if (!incoming.isEmpty() && !dragon.level().isClientSide) {
+        if (!incoming.isEmpty() && !dragon.level().isClientSide()) {
             int i = unlockedSlots(dragon);
             if (i == 0) {
                 return incoming;

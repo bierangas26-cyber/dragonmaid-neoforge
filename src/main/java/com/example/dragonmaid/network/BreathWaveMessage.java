@@ -4,20 +4,20 @@ import com.example.dragonmaid.combat.BreathFan;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import com.example.dragonmaid.compat.DistExecutor;
 import com.example.dragonmaid.compat.net.NetworkEvent.Context;
 import com.example.dragonmaid.compat.NetBuf;
 
-public record BreathWaveMessage(ResourceLocation dimension, BreathFan fan, boolean ice, long gameTime, int sourceId, UUID sourceUuid) {
-    public BreathWaveMessage(ResourceLocation dimension, BreathFan fan, boolean ice, long gameTime) {
+public record BreathWaveMessage(Identifier dimension, BreathFan fan, boolean ice, long gameTime, int sourceId, UUID sourceUuid) {
+    public BreathWaveMessage(Identifier dimension, BreathFan fan, boolean ice, long gameTime) {
         this(dimension, fan, ice, gameTime, -1, null);
     }
 
     public static void encode(BreathWaveMessage message, FriendlyByteBuf buffer) {
-        buffer.writeResourceLocation(message.dimension);
+        buffer.writeIdentifier(message.dimension);
         writeVector(buffer, message.fan.origin());
         writeVector(buffer, message.fan.forward());
         buffer.writeDouble(message.fan.range());
@@ -33,7 +33,7 @@ public record BreathWaveMessage(ResourceLocation dimension, BreathFan fan, boole
     }
 
     public static BreathWaveMessage decode(FriendlyByteBuf buffer) {
-        ResourceLocation resourcelocation = buffer.readResourceLocation();
+        Identifier resourcelocation = buffer.readIdentifier();
         BreathFan breathfan = new BreathFan(readVector(buffer), readVector(buffer), buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
         boolean flag = buffer.readBoolean();
         long i = buffer.readLong();

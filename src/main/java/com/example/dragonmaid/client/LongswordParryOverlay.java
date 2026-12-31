@@ -1,13 +1,14 @@
 package com.example.dragonmaid.client;
 
 import com.example.dragonmaid.combat.BladeMotion;
+import com.example.dragonmaid.combat.DragonShield;
 import com.example.dragonmaid.combat.LongswordParry;
 import com.example.dragonmaid.combat.SpecialWeapons;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.movement.HumanoidFlight;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.prediction.BlockStatePredictionHandler;
 import net.minecraft.client.player.LocalPlayer;
@@ -15,12 +16,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Post;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
-import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Start;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Post;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Start;
 
 @EventBusSubscriber(
    modid = "dragonmaid",
@@ -88,7 +89,7 @@ public final class LongswordParryOverlay {
             && minecraft.screen == null
             && minecraft.getCameraEntity() == player
             && !minecraft.options.hideGui) {
-            GuiGraphics gui = event.getGuiGraphics();
+            GuiGraphicsExtractor gui = event.getGuiGraphics();
             float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
             int age = playerGuardAge(player);
             if (age < 0 && player.getVehicle() instanceof DragonBaseEntity dragon && HumanoidFlight.validRider(dragon, player)) {
@@ -98,8 +99,8 @@ public final class LongswordParryOverlay {
                   return;
                }
 
-               if (dragon.isUsingItem() && dragon.getUsedItemHand() == InteractionHand.MAIN_HAND && SpecialWeapons.isLongsword(dragon.getUseItem())) {
-                  drawWindow(gui, dragon.getUseItem(), dragon.getTicksUsingItem(), partialTick);
+               if (dragon.isUsingItem() && dragon.getUsedItemHand() == InteractionHand.MAIN_HAND && SpecialWeapons.isDragonLongsword(dragon.getUseItem())) {
+                  drawWindow(gui, dragon.getUseItem(), DragonShield.of(dragon).guardAge(dragon), partialTick);
                   return;
                }
             }
@@ -113,7 +114,7 @@ public final class LongswordParryOverlay {
       }
    }
 
-   private static void drawWindow(GuiGraphics gui, ItemStack blade, int age, float partialTick) {
+   private static void drawWindow(GuiGraphicsExtractor gui, ItemStack blade, int age, float partialTick) {
       int window = LongswordParry.windowTicks(blade);
       int windup = LongswordParry.windupTicks();
       int activeTicks = age - windup;
@@ -125,7 +126,7 @@ public final class LongswordParryOverlay {
       }
    }
 
-   private static void drawSuccess(GuiGraphics gui, float age) {
+   private static void drawSuccess(GuiGraphicsExtractor gui, float age) {
       int alpha = LongswordParryFeedback.fadeAlpha(age);
       if (alpha > 0) {
          draw(gui, 15, alpha << 24 | 16752695, alpha << 24 | 16752695);
@@ -136,7 +137,7 @@ public final class LongswordParryOverlay {
       return player.isUsingItem() && player.getUsedItemHand() == InteractionHand.MAIN_HAND && SpecialWeapons.isLongsword(player.getUseItem()) ? player.getTicksUsingItem() : -1;
    }
 
-   private static void draw(GuiGraphics gui, int filled, int border, int color) {
+   private static void draw(GuiGraphicsExtractor gui, int filled, int border, int color) {
       int x = gui.guiWidth() / 2;
       int y = gui.guiHeight() / 2;
       int top = y - 7;

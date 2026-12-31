@@ -18,7 +18,7 @@
       "conditions": {
         "items": [
           {
-            "tag": "iceandfire:scales/dragon"
+            "items": "#iceandfire:scales/dragon"
           }
         ]
       }

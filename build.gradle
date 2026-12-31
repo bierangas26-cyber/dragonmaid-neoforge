@@ -1,17 +1,17 @@
 plugins {
     id 'java'
-    id 'net.neoforged.moddev' version '2.0.141'
+    id 'net.neoforged.moddev' version '2.0.152'
 }
 
 version = project.mod_version
 group = 'com.example.dragonmaid'
 
 base {
-    archivesName = 'dragonmaid-neoforge-1.21.1'
+    archivesName = 'dragonmaid-neoforge-26.1.2'
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
 }
 
 neoForge {
@@ -29,7 +29,12 @@ neoForge {
         client {
             client()
             gameDirectory = file('run/client')
-            programArguments.addAll '--quickPlayMultiplayer', 'localhost:25615'
+            providers.gradleProperty('quickPlaySingleplayer').getOrNull()?.with { save ->
+                programArguments.addAll '--quickPlaySingleplayer', save
+            }
+            providers.gradleProperty('quickPlayMultiplayer').getOrNull()?.with { address ->
+                programArguments.addAll '--quickPlayMultiplayer', address
+            }
             jvmArguments.addAll '-Xms1G', '-Xmx2G', '-Dfile.encoding=UTF-8'
         }
 
@@ -56,26 +61,21 @@ repositories {
 }
 
 dependencies {
-    // External mod APIs compiled against (runtime provided by the live-server mods folder)
+    // Local ModDev compile classpath. Jade and JEI are optional at runtime.
     compileOnly fileTree(dir: 'libs', include: ['*.jar'])
 
-    // Headless GameTest runtime: the mod declares iceandfire / geckolib / patchouli as
-    // *required* dependencies, so the game-test server has to see those mods on its
-    // classpath or FML refuses to load dragonmaid at all.  The jars are only read here
-    // (never copied or modified); anything missing from both roots is reported and skipped.
+    // Provide required mods for the client, dedicated server and GameTest runs.
     gametestModJars().each { runtimeOnly files(it) }
 }
 
-// Resolve the runtime jars needed by the game-test server.  Lookup order: libs/ first,
-// then the live test-server mods folder (read-only) for jars that are not vendored here.
+// Resolve ModDev runtime dependencies from libs/ or -PgametestModsDir.
 List<File> gametestModJars() {
     def names = [
-        'geckolib-neoforge-1.21.1-4.9.2.jar',
-        'iceandfire-2.2.jar',
-        'uranus-2.4.1-1.21.1-neoforge.jar',
-        'jupiter-2.3.7-1.21.1-neoforge.jar',
-        'architectury-13.0.11-neoforge.jar',
-        'Patchouli-1.21.1-93-NEOFORGE.jar',
+        'geckolib-neoforge-26.1.2-5.5.3.jar',
+        'IceAndFireCE-26.1.2-neoforge-2.2.4.jar',
+        'uranus-3.0-26.1.2-neoforge.jar',
+        'jupiter-2.4.3-26.1.2-universal.jar',
+        'patchouli-neoforge-26.1-94.jar',
     ]
     def roots = [file('libs')]
     providers.gradleProperty('gametestModsDir').getOrNull()?.with { roots.add(file(it)) }
@@ -93,7 +93,7 @@ List<File> gametestModJars() {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 21
+    options.release = 25
     options.compilerArgs << '-Xmaxerrs' << '5000'
 }
 
@@ -118,92 +118,9 @@ tasks.register('jarInfo') {
     }
 }
 
-// ---------------------------------------------------------------------------
-// P0: 1.21 data-pack folder aliases.
-// 1.20.1 used plural data/<ns>/advancements|recipes|loot_tables|tags/items|...
-// 1.21 renamed those folders to singular.  The original files stay byte for
-// byte; we additionally emit byte-identical copies under the 1.21 names so the
-// mod data actually loads on 1.21.1.
-// ---------------------------------------------------------------------------
-def DATA_DIR_RENAMES = ['advancements':'advancement', 'recipes':'recipe', 'loot_tables':'loot_table',
-                        'predicates':'predicate', 'item_modifiers':'item_modifier', 'functions':'function',
-                        'structures':'structure']
-def TAG_DIR_RENAMES = ['blocks':'block', 'items':'item', 'entity_types':'entity_type', 'fluids':'fluid',
-                       'game_events':'game_event', 'functions':'function']
-
 tasks.named('processResources', ProcessResources) {
     filesMatching('META-INF/neoforge.mods.toml') {
         expand 'version': project.version
-    }
-    doLast {
-        def dataRoot = new File(destinationDir, 'data')
-        if (!dataRoot.exists()) {
-            return
-        }
-        int copied = 0
-        dataRoot.eachDir { nsDir ->
-            DATA_DIR_RENAMES.each { oldName, newName ->
-                def src = new File(nsDir, oldName)
-                def dst = new File(nsDir, newName)
-                if (src.isDirectory()) {
-                    project.copy { from src; into dst }
-                    copied += src.listFiles().size()
-                }
-            }
-            def tagsRoot = new File(nsDir, 'tags')
-            if (tagsRoot.isDirectory()) {
-                TAG_DIR_RENAMES.each { oldName, newName ->
-                    def src = new File(tagsRoot, oldName)
-                    def dst = new File(tagsRoot, newName)
-                    if (src.isDirectory()) {
-                        project.copy { from src; into dst }
-                        copied += src.listFiles().size()
-                    }
-                }
-            }
-        }
-        // 1.21.1 serialises ItemStacks with "id" instead of 1.20.1 "item" inside result/icon objects.
-        // Only the generated 1.21 alias copies are rewritten; the original 1.20.1 files stay byte identical.
-        int rewritten = 0
-        dataRoot.eachDir { nsDir ->
-            ['recipe', 'advancement'].each { dirName ->
-                def dir = new File(nsDir, dirName)
-                if (!dir.isDirectory()) {
-                    return
-                }
-                dir.eachFileRecurse { f ->
-                    if (f.isFile() && f.name.endsWith('.json')) {
-                        def text = f.getText('UTF-8')
-                        def newText = text.replaceAll(/(?s)("result"\s*:\s*\{\s*)"item"/, '$1"id"')
-                                          .replaceAll(/(?s)("icon"\s*:\s*\{\s*)"item"/, '$1"id"')
-                        if (newText != text) {
-                            f.setText(newText, 'UTF-8')
-                            rewritten++
-                        }
-                    }
-                }
-            }
-        }
-        println "[dragonmaid] rewrote " + rewritten + " 1.21 alias json files (item->id)"
-        println "[dragonmaid] emitted " + copied + " 1.21 data-pack alias entries"
-    }
-}
-
-// Exclusions are maintained in excluded.txt so the build owner can progressively
-// re-enable ported sources without editing this file.
-sourceSets {
-    main {
-        java {
-            def exclFile = file('excluded.txt')
-            if (exclFile.exists()) {
-                exclFile.readLines().each { line ->
-                    def name = line.trim()
-                    if (name) {
-                        exclude name
-                    }
-                }
-            }
-        }
     }
 }
 

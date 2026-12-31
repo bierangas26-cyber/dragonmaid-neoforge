@@ -21,11 +21,16 @@ public final class StackCodec {
         if (stack.isEmpty()) {
             return tag;
         }
-        Tag saved = stack.save(provider(), tag);
-        return saved instanceof CompoundTag compound ? compound : tag;
+        Tag saved = ItemStack.CODEC.encodeStart(provider().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack).getOrThrow();
+        return saved instanceof CompoundTag compound ? tag.merge(compound) : tag;
     }
 
     public static ItemStack load(CompoundTag tag) {
-        return ItemStack.parseOptional(provider(), tag);
+        return load(provider(), tag);
+    }
+
+    public static ItemStack load(HolderLookup.Provider registries, CompoundTag tag) {
+        return ItemStack.OPTIONAL_CODEC.parse(registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag)
+            .result().orElse(ItemStack.EMPTY);
     }
 }

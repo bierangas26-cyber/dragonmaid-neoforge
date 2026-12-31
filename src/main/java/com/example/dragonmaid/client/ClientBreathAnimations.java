@@ -31,7 +31,7 @@ public final class ClientBreathAnimations {
 
     public static void accept(BreathAnimationMessage message) {
         ClientLevel clientlevel = level();
-        if (clientlevel != null && clientlevel.dimension().location().equals(message.dimension())) {
+        if (clientlevel != null && clientlevel.dimension().identifier().equals(message.dimension())) {
             Entity entity = clientlevel.getEntity(message.entityId());
             if (entity == null || entity.getUUID().equals(message.uuid()) && entity instanceof DragonBaseEntity) {
                 ClientBreathAnimations.Entry clientbreathanimations$entry = ENTRIES.computeIfAbsent(
@@ -52,7 +52,7 @@ public final class ClientBreathAnimations {
 
     public static void forecast(BreathForecastMessage message) {
         ClientLevel clientlevel = level();
-        if (clientlevel != null && clientlevel.dimension().location().equals(message.dimension())) {
+        if (clientlevel != null && clientlevel.dimension().identifier().equals(message.dimension())) {
             ClientBreathAnimations.Entry clientbreathanimations$entry = ENTRIES.get(message.uuid());
             if (clientbreathanimations$entry != null && clientbreathanimations$entry.entityId == message.entityId()) {
                 clientbreathanimations$entry.timeline

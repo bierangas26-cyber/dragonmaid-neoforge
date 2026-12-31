@@ -7,15 +7,9 @@
     "HL "
   ],
   "key": {
-    "B": {
-      "tag": "minecraft:stone_tool_materials"
-    },
-    "H": {
-      "item": "minecraft:bamboo"
-    },
-    "L": {
-      "item": "minecraft:string"
-    }
+    "B": "#minecraft:stone_tool_materials",
+    "H": "minecraft:bamboo",
+    "L": "minecraft:string"
   },
   "result": {
     "id": "dragonmaid:stone_katana"

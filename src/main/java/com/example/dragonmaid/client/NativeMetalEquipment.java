@@ -13,8 +13,8 @@ final class NativeMetalEquipment {
     private final Map<String, ArticulatedArmorMesh> pieces = new HashMap<>();
 
     NativeMetalEquipment(NativeMetalArmor material) {
-        HumanoidModel<DragonBaseEntity> humanoidmodel = material.model(true);
-        HumanoidModel<DragonBaseEntity> humanoidmodel1 = material.model(false);
+        HumanoidModel<net.minecraft.client.renderer.entity.state.HumanoidRenderState> humanoidmodel = material.model(true);
+        HumanoidModel<net.minecraft.client.renderer.entity.state.HumanoidRenderState> humanoidmodel1 = material.model(false);
         ArrayList<ArticulatedArmorMesh.Vertex> arraylist = new ArrayList<>(ArticulatedArmorMesh.capture(humanoidmodel.head));
         arraylist.addAll(ArticulatedArmorMesh.capture(humanoidmodel.hat));
         this.pieces.put("Head", ArticulatedArmorMesh.slice(arraylist, -100.0F, 100.0F, 0.0F));

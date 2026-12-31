@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import com.example.dragonmaid.compat.net.NetworkDirection;
 import com.example.dragonmaid.compat.net.NetworkRegistry;
@@ -17,10 +17,9 @@ import com.example.dragonmaid.compat.net.NetworkEvent.Context;
 import com.example.dragonmaid.compat.net.SimpleChannel;
 
 public final class DragonNetwork {
-    /** 1.2.7: 协议版本 21 -> 23（+HumanoidFlightInput / PlayerKatanaDraw / PlayerRiposte，DragonHands 加 tridentAway）。 */
-    private static final String VERSION = "23";
+    private static final String VERSION = "26-combat-lists";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-        ResourceLocation.fromNamespaceAndPath("dragonmaid", "main"), () -> VERSION, VERSION::equals, VERSION::equals
+        Identifier.fromNamespaceAndPath("dragonmaid", "main"), () -> VERSION, VERSION::equals, VERSION::equals
     );
 
     private DragonNetwork() {
@@ -31,10 +30,12 @@ public final class DragonNetwork {
     }
 
     public static void register() {
-        // 1.2.7 新增 3 个包（上游 id 17 + 两个独立子通道 player_katana_draw / player_riposte，
-        // 本移植统一收敛到主通道：17 / 18 / 19）。
+        // NeoForge uses a single stream for the main and auxiliary Forge channels.
+        WardrobeMessages.register(); // 18, 19
+        CombatListMessages.register(); // 20, 21
+        OldWorldEnderActivation.register(); // 24
         CHANNEL.registerMessage(
-            19,
+            23,
             PlayerRiposteMessage.class,
             PlayerRiposteMessage::encode,
             PlayerRiposteMessage::decode,
@@ -42,7 +43,7 @@ public final class DragonNetwork {
             Optional.of(NetworkDirection.PLAY_TO_CLIENT)
         );
         CHANNEL.registerMessage(
-            18,
+            22,
             PlayerKatanaDrawMessage.class,
             PlayerKatanaDrawMessage::encode,
             PlayerKatanaDrawMessage::decode,

@@ -4,11 +4,11 @@
   "tail_mode": "existing_dynamic_overlay",
   "human": {
     "female": {
-      "model": "dragonmaid:geo/kimono_female_armor.geo.json",
+      "model": "dragonmaid:geckolib/models/kimono_female_armor.geo.json",
       "texture": "dragonmaid:textures/armor/kimono/kimono_female_armor_128.png"
     },
     "male": {
-      "model": "dragonmaid:geo/kimono_male_armor.geo.json",
+      "model": "dragonmaid:geckolib/models/kimono_male_armor.geo.json",
       "texture": "dragonmaid:textures/armor/kimono/kimono_male_armor_128.png"
     }
   },
@@ -43,7 +43,7 @@
       "body": "dragonmaid:textures/armor/kimono/fire/kimono_fire_body_512.png",
       "tail": "dragonmaid:textures/armor/kimono/fire/kimono_fire_tail_512.png",
       "ornaments": {
-        "model": "dragonmaid:geo/kimono_fire_ornaments.geo.json",
+        "model": "dragonmaid:geckolib/models/kimono_fire_ornaments.geo.json",
         "texture": "dragonmaid:textures/armor/kimono/fire/kimono_fire_ornaments_128.png"
       }
     },
@@ -53,7 +53,7 @@
       "body": "dragonmaid:textures/armor/kimono/ice/kimono_ice_body_512.png",
       "tail": "dragonmaid:textures/armor/kimono/ice/kimono_ice_tail_512.png",
       "ornaments": {
-        "model": "dragonmaid:geo/kimono_ice_ornaments.geo.json",
+        "model": "dragonmaid:geckolib/models/kimono_ice_ornaments.geo.json",
         "texture": "dragonmaid:textures/armor/kimono/ice/kimono_ice_ornaments_128.png"
       }
     },
@@ -63,7 +63,7 @@
       "body": "dragonmaid:textures/armor/kimono/lightning/kimono_lightning_body_512.png",
       "tail": "dragonmaid:textures/armor/kimono/lightning/kimono_lightning_tail_512.png",
       "ornaments": {
-        "model": "dragonmaid:geo/kimono_lightning_ornaments.geo.json",
+        "model": "dragonmaid:geckolib/models/kimono_lightning_ornaments.geo.json",
         "texture": "dragonmaid:textures/armor/kimono/lightning/kimono_lightning_ornaments_128.png"
       }
     }

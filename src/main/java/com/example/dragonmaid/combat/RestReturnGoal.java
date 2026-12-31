@@ -1,5 +1,7 @@
 package com.example.dragonmaid.combat;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidLife;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
@@ -8,7 +10,7 @@ import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.Goal.Flag;
@@ -55,7 +57,7 @@ public final class RestReturnGoal extends Goal {
    }
 
    public boolean begin() {
-      if (this.dragon.level() instanceof ServerLevel level && this.spot != null && this.spot.dimension.equals(level.dimension().location())) {
+      if (this.dragon.level() instanceof ServerLevel level && this.spot != null && this.spot.dimension.equals(level.dimension().identifier())) {
          BlockPos destination = BlockPos.containing(this.spot.position);
          if (level.isInWorldBounds(destination) && level.getWorldBorder().isWithinBounds(destination) && level.hasChunkAt(destination) && !this.arrived()) {
             this.returning = true;
@@ -155,9 +157,9 @@ public final class RestReturnGoal extends Goal {
       }
    }
 
-   public static record Spot(ResourceLocation dimension, Vec3 position) {
+   public static record Spot(Identifier dimension, Vec3 position) {
       public static RestReturnGoal.Spot at(DragonBaseEntity dragon) {
-         return new RestReturnGoal.Spot(dragon.level().dimension().location(), dragon.position());
+         return new RestReturnGoal.Spot(dragon.level().dimension().identifier(), dragon.position());
       }
 
       public CompoundTag save() {
@@ -170,9 +172,9 @@ public final class RestReturnGoal extends Goal {
       }
 
       public static RestReturnGoal.Spot load(CompoundTag tag) {
-         ResourceLocation dimension = ResourceLocation.tryParse(tag.getString("Dimension"));
-         if (dimension != null && tag.contains("X", 99) && tag.contains("Y", 99) && tag.contains("Z", 99)) {
-            Vec3 pos = new Vec3(tag.getDouble("X"), tag.getDouble("Y"), tag.getDouble("Z"));
+         Identifier dimension = Identifier.tryParse(tag.getStringOr("Dimension", ""));
+         if (dimension != null && WorldData.contains(tag, "X", 99) && WorldData.contains(tag, "Y", 99) && WorldData.contains(tag, "Z", 99)) {
+            Vec3 pos = new Vec3(tag.getDoubleOr("X", 0D), tag.getDoubleOr("Y", 0D), tag.getDoubleOr("Z", 0D));
             return Double.isFinite(pos.lengthSqr()) ? new RestReturnGoal.Spot(dimension, pos) : null;
          } else {
             return null;

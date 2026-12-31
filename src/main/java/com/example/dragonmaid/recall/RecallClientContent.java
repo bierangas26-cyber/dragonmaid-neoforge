@@ -20,8 +20,7 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
  */
 @EventBusSubscriber(
     modid = "dragonmaid",
-    value = {Dist.CLIENT},
-    bus = EventBusSubscriber.Bus.MOD
+    value = {Dist.CLIENT}
 )
 public final class RecallClientContent {
     private RecallClientContent() {

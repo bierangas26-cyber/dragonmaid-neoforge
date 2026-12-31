@@ -6,14 +6,11 @@ import com.example.dragonmaid.data.HumanoidWater;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import com.iafenvoy.iceandfire.entity.IceDragonEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * 1.2 humanoid water handling ({@link HumanoidWater} / HumanoidMoveControl).
@@ -22,18 +19,15 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
  * (breath origin moves off the eye, custom travel takes over), while a dry humanoid
  * dragon falls back to the vanilla path (no active water travel, no dive breath).</p>
  */
-@GameTestHolder("dragonmaid")
-@PrefixGameTestTemplate(false)
 public final class HumanoidWaterGameTests {
     private HumanoidWaterGameTests() {
     }
 
-    @GameTest(template = GameTestSupport.TEMPLATE, timeoutTicks = 200)
     public static void humanoidIceDragonSwimsAndDives(GameTestHelper helper) {
         ServerPlayer owner = GameTestSupport.mockPlayer(helper);
         // IAF CE 2.2 registers synced data attachments; a mock connection must negotiate the channel
         // or the entity tick throws "Payload neoforge:sync_attachments may not be sent to the client".
-        GameTestSupport.allowClientPayload(owner, ResourceLocation.fromNamespaceAndPath("neoforge", "sync_attachments"));
+        GameTestSupport.allowClientPayload(owner, Identifier.fromNamespaceAndPath("neoforge", "sync_attachments"));
         // Flood the whole 5x5x5 template so a hatchling-sized dragon ends up submerged.
         for (int x = 0; x < 5; x++) {
             for (int y = 0; y < 5; y++) {
@@ -73,7 +67,6 @@ public final class HumanoidWaterGameTests {
         });
     }
 
-    @GameTest(template = GameTestSupport.TEMPLATE, timeoutTicks = 200)
     public static void dryHumanoidFallsBackToVanillaTravel(GameTestHelper helper) {
         ServerPlayer owner = GameTestSupport.mockPlayer(helper);
         DragonBaseEntity dragon = null;

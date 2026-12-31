@@ -7,15 +7,9 @@
     "C"
   ],
   "key": {
-    "A": {
-      "item": "minecraft:powder_snow_bucket"
-    },
-    "B": {
-      "item": "minecraft:blue_ice"
-    },
-    "C": {
-      "item": "iceandfire:dragon_ice_spikes"
-    }
+    "A": "minecraft:powder_snow_bucket",
+    "B": "minecraft:blue_ice",
+    "C": "iceandfire:dragon_ice_spikes"
   },
   "result": {
     "id": "dragonmaid:icy_drink",

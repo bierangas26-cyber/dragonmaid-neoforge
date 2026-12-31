@@ -1,5 +1,7 @@
 package com.example.dragonmaid.advancement;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidLife;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
@@ -35,15 +37,15 @@ public final class HumanoidCompanions {
     }
 
     public static void check(ServerPlayer player) {
-        AdvancementHolder advancement = player.server.getAdvancements().get(DragonAdvancements.TRINITY_OF_DRAGONS);
+        AdvancementHolder advancement = player.level().getServer().getAdvancements().get(DragonAdvancements.TRINITY_OF_DRAGONS);
         if (advancement != null && !player.getAdvancements().getOrStartProgress(advancement).isDone()) {
             int i = 0;
 
-            for (ServerLevel serverlevel : player.server.getAllLevels()) {
+            for (ServerLevel serverlevel : player.level().getServer().getAllLevels()) {
                 for (Entity entity : serverlevel.getAllEntities()) {
                     if (entity instanceof DragonBaseEntity) {
                         DragonBaseEntity entitydragonbase = (DragonBaseEntity)entity;
-                        if (player.getUUID().equals(entitydragonbase.getOwnerUUID()) && eligible(entitydragonbase)) {
+                        if (player.getUUID().equals(WorldData.ownerId(entitydragonbase)) && eligible(entitydragonbase)) {
                             if (entitydragonbase instanceof FireDragonEntity) {
                                 i |= 1;
                             } else if (entitydragonbase instanceof IceDragonEntity) {
@@ -66,7 +68,7 @@ public final class HumanoidCompanions {
     private static boolean eligible(DragonBaseEntity dragon) {
         return !dragon.isRemoved()
             && dragon.isTame()
-            && dragon.getOwnerUUID() != null
+            && WorldData.ownerId(dragon) != null
             && DragonForms.isHumanoid(dragon)
             && !DragonForms.state(dragon).dragonmaid$isExecuted()
             && (HumanoidLife.isInjured(dragon) || dragon.isAlive() && !dragon.isModelDead());
@@ -80,7 +82,7 @@ public final class HumanoidCompanions {
             )
          {
             synchronized (PENDING) {
-                PENDING.computeIfAbsent(serverlevel.getServer(), ignored -> new HashSet<>()).add(entitydragonbase.getOwnerUUID());
+                PENDING.computeIfAbsent(serverlevel.getServer(), ignored -> new HashSet<>()).add(WorldData.ownerId(entitydragonbase));
                 return;
             }
         }

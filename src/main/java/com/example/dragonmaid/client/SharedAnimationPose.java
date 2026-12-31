@@ -1,36 +1,33 @@
 package com.example.dragonmaid.client;
 
-import software.bernie.geckolib.loading.math.MathValue;
-import software.bernie.geckolib.loading.math.value.Constant;
+import com.geckolib.loading.math.MathValue;
+import com.geckolib.loading.math.value.Constant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.joml.Quaternionf;
-import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.animation.Animation;
-import software.bernie.geckolib.animation.EasingType;
-import software.bernie.geckolib.animation.keyframe.AnimationPoint;
-import software.bernie.geckolib.animation.keyframe.BoneAnimation;
-import software.bernie.geckolib.animation.keyframe.Keyframe;
-import software.bernie.geckolib.animation.keyframe.KeyframeStack;
-import software.bernie.geckolib.animation.state.BoneSnapshot;
+import com.geckolib.animation.object.EasingType;
+import com.geckolib.animation.state.AnimationPoint;
+import com.geckolib.cache.animation.BoneAnimation;
+import com.geckolib.cache.animation.Keyframe;
+import com.geckolib.cache.animation.KeyframeStack;
 
 final class SharedAnimationPose {
     private static final int CHANNELS = 9;
-    private final GeoBone[] bones;
+    private final PoseBone[] bones;
     private final Map<String, Integer> offsets = new HashMap<>();
     private final float[] bind;
     private final Quaternionf aimedRotation = new Quaternionf();
 
-    SharedAnimationPose(Collection<? extends GeoBone> registered) {
-        this.bones = registered.toArray(GeoBone[]::new);
+    SharedAnimationPose(Collection<? extends PoseBone> registered) {
+        this.bones = registered.toArray(PoseBone[]::new);
         this.bind = new float[this.bones.length * 9];
 
         for (int i = 0; i < this.bones.length; i++) {
             int j = i * 9;
             this.offsets.put(this.bones[i].getName(), j);
-            BoneSnapshot bonesnapshot = this.bones[i].getInitialSnapshot();
+            PoseBone.BindPose bonesnapshot = this.bones[i].getInitialSnapshot();
             this.bind[j] = bonesnapshot.getRotX();
             this.bind[j + 1] = bonesnapshot.getRotY();
             this.bind[j + 2] = bonesnapshot.getRotZ();
@@ -43,7 +40,7 @@ final class SharedAnimationPose {
         }
     }
 
-    boolean matches(Collection<? extends GeoBone> registered) {
+    boolean matches(Collection<? extends PoseBone> registered) {
         return registered.size() == this.bones.length && !registered.isEmpty() && registered.iterator().next() == this.bones[0];
     }
 
@@ -120,7 +117,14 @@ final class SharedAnimationPose {
         }
     }
 
-    private static void writeRotation(Quaternionf rotation, float[] target, int o) {
+    static Quaternionf vanillaRotation(BoneAnimation bone, double tick, Quaternionf target) {
+        KeyframeStack keys = bone.rotationKeyFrames();
+        return target.rotationZYX(
+            value(keys.zKeyframes(), tick, true, 1, 0.0F), -value(keys.yKeyframes(), tick, true, -1, 0.0F), -value(keys.xKeyframes(), tick, true, -1, 0.0F)
+        );
+    }
+
+    static void writeRotation(Quaternionf rotation, float[] target, int o) {
         double d0 = (double)rotation.x;
         double d1 = (double)rotation.y;
         double d2 = (double)rotation.z;
@@ -147,7 +151,7 @@ final class SharedAnimationPose {
     void capture(float[] pose) {
         for (int i = 0; i < this.bones.length; i++) {
             int j = i * 9;
-            GeoBone coregeobone = this.bones[i];
+            PoseBone coregeobone = this.bones[i];
             pose[j] = coregeobone.getRotX();
             pose[j + 1] = coregeobone.getRotY();
             pose[j + 2] = coregeobone.getRotZ();
@@ -163,23 +167,22 @@ final class SharedAnimationPose {
     void apply(float[] pose) {
         for (int i = 0; i < this.bones.length; i++) {
             int j = i * 9;
-            GeoBone coregeobone = this.bones[i];
+            PoseBone coregeobone = this.bones[i];
             coregeobone.updateRotation(pose[j], pose[j + 1], pose[j + 2]);
             coregeobone.updatePosition(pose[j + 3], pose[j + 4], pose[j + 5]);
             coregeobone.updateScale(pose[j + 6], pose[j + 7], pose[j + 8]);
-            coregeobone.resetStateChanges();
         }
     }
 
-    void sample(Animation animation, double time, float[] pose) {
+    void sample(MotionClip animation, double time, float[] pose) {
         this.sample(animation, time, pose, true);
     }
 
-    void sampleOnce(Animation animation, double time, float[] pose) {
+    void sampleOnce(MotionClip animation, double time, float[] pose) {
         this.sample(animation, time, pose, false);
     }
 
-    private void sample(Animation animation, double time, float[] pose, boolean loop) {
+    private void sample(MotionClip animation, double time, float[] pose, boolean loop) {
         this.reset(pose);
         if (animation != null) {
             double d0 = tick(animation, time, loop);
@@ -193,7 +196,7 @@ final class SharedAnimationPose {
         }
     }
 
-    void sampleBone(Animation animation, double time, String name, float[] pose) {
+    void sampleBone(MotionClip animation, double time, String name, float[] pose) {
         Integer integer = this.offsets.get(name);
         if (integer != null) {
             System.arraycopy(this.bind, integer, pose, integer, 9);
@@ -210,16 +213,16 @@ final class SharedAnimationPose {
         }
     }
 
-    private static double tick(Animation animation, double time, boolean loop) {
+    private static double tick(MotionClip animation, double time, boolean loop) {
         return animation.length() <= 0.0
             ? 0.0
             : (loop ? (time % animation.length() + animation.length()) % animation.length() : Math.max(0.0, Math.min(time, animation.length())));
     }
 
     private void sampleTrack(BoneAnimation bone, double tick, int o, float[] pose) {
-        KeyframeStack<Keyframe<MathValue>> keyframestack = bone.rotationKeyFrames();
-        KeyframeStack<Keyframe<MathValue>> keyframestack1 = bone.positionKeyFrames();
-        KeyframeStack<Keyframe<MathValue>> keyframestack2 = bone.scaleKeyFrames();
+        KeyframeStack keyframestack = bone.rotationKeyFrames();
+        KeyframeStack keyframestack1 = bone.positionKeyFrames();
+        KeyframeStack keyframestack2 = bone.scaleKeyFrames();
         pose[o] += value(keyframestack.xKeyframes(), tick, true, -1, 0.0F);
         pose[o + 1] = pose[o + 1] + value(keyframestack.yKeyframes(), tick, true, -1, 0.0F);
         pose[o + 2] = pose[o + 2] + value(keyframestack.zKeyframes(), tick, true, 1, 0.0F);
@@ -231,21 +234,21 @@ final class SharedAnimationPose {
         pose[o + 8] = value(keyframestack2.zKeyframes(), tick, false, 1, this.bind[o + 8]);
     }
 
-    void rotations(Animation animation, float[] layer, float weight, boolean additive, float[] target) {
+    void rotations(MotionClip animation, float[] layer, float weight, boolean additive, float[] target) {
         if (animation != null && !(weight <= 0.0F)) {
             for (BoneAnimation boneanimation : animation.boneAnimations()) {
                 Integer integer = this.offsets.get(boneanimation.boneName());
                 if (integer != null) {
-                    KeyframeStack<Keyframe<MathValue>> keyframestack = boneanimation.rotationKeyFrames();
-                    if (!keyframestack.xKeyframes().isEmpty()) {
+                    KeyframeStack keyframestack = boneanimation.rotationKeyFrames();
+                    if (keyframestack.xKeyframes().length != 0) {
                         this.rotation(integer, layer, weight, additive, target);
                     }
 
-                    if (!keyframestack.yKeyframes().isEmpty()) {
+                    if (keyframestack.yKeyframes().length != 0) {
                         this.rotation(integer + 1, layer, weight, additive, target);
                     }
 
-                    if (!keyframestack.zKeyframes().isEmpty()) {
+                    if (keyframestack.zKeyframes().length != 0) {
                         this.rotation(integer + 2, layer, weight, additive, target);
                     }
                 }
@@ -257,29 +260,31 @@ final class SharedAnimationPose {
         target[offset] += (layer[offset] - (additive ? this.bind[offset] : target[offset])) * weight;
     }
 
-    private static float value(List<Keyframe<MathValue>> keys, double tick, boolean rotation, int sign, float fallback) {
-        if (keys.isEmpty()) {
+    private static float value(Keyframe[] keys, double tick, boolean rotation, int sign, float fallback) {
+        if (keys.length == 0) {
             return fallback;
         } else {
             double d0 = 0.0;
+            tick /= 20D;
 
-            for (Keyframe<MathValue> keyframe : keys) {
+            for (Keyframe keyframe : keys) {
                 double d1 = d0 + keyframe.length();
                 if (d1 > tick) {
                     double d2 = numeric(keyframe.startValue(), rotation, sign);
                     double d3 = numeric(keyframe.endValue(), rotation, sign);
-                    return (float)EasingType.lerpWithOverride(new AnimationPoint(keyframe, tick - d0, keyframe.length(), d2, d3), null);
+                    return (float) new com.geckolib.animation.state.EasingState(keyframe.easingType(), keyframe.easingArgs(),
+                        (tick - d0) / keyframe.length(), d2, d3).interpolate(null);
                 }
 
                 d0 = d1;
             }
 
-            return (float)numeric(keys.get(keys.size() - 1).endValue(), rotation, sign);
+            return (float)numeric(keys[keys.length - 1].endValue(), rotation, sign);
         }
     }
 
     private static double numeric(MathValue value, boolean rotation, int sign) {
-        return rotation && !(value instanceof Constant) ? Math.toRadians(value.get()) * (double)sign : value.get();
+        return value.get(null);
     }
 
     static void mix(float[] from, float[] to, float weight, float[] output) {

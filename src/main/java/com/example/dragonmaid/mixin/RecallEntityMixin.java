@@ -32,8 +32,8 @@ public abstract class RecallEntityMixin {
         cancellable = true)
     private void dragonmaid$escrowVoidDragon(CallbackInfo ci) {
         if (((Object)this) instanceof DragonBaseEntity entitydragonbase
-            && !entitydragonbase.level().isClientSide
-            && entitydragonbase.getY() < (double)(entitydragonbase.level().getMinBuildHeight() - 64)) {
+            && !entitydragonbase.level().isClientSide()
+            && entitydragonbase.getY() < (double)(entitydragonbase.level().getMinY() - 64)) {
             long i = entitydragonbase.level().getGameTime();
             if (i < this.dragonmaid$nextVoidAttempt) {
                 ci.cancel();

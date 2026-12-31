@@ -1,5 +1,11 @@
 package com.example.dragonmaid.starter;
 
+import net.minecraft.world.level.saveddata.SavedDataType;
+
+import net.minecraft.resources.Identifier;
+
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.compat.StackNbt;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.recall.RecallHorn;
@@ -29,23 +35,24 @@ import org.slf4j.LoggerFactory;
  * owner on first login and never twice.
  *
  * <p>1.21.1 port notes: {@code SavedData#save} now takes a {@link Provider}; the storage is read
- * through {@link SavedData.Factory}; item NBT goes through {@code compat/StackNbt}; the dragon horn
+ * through {@link SavedDataType}; item NBT goes through {@code compat/StackNbt}; the dragon horn
  * comes from {@code IafItems} and the entity id from {@code BuiltInRegistries.ENTITY_TYPE}.
  */
 @EventBusSubscriber(modid = "dragonmaid")
 public final class StarterWorldData extends SavedData {
     public static final String ID = "dragonmaid_starting_companion";
+    private static final SavedDataType<StarterWorldData> TYPE = new SavedDataType<>(
+        Identifier.fromNamespaceAndPath("dragonmaid", ID), StarterWorldData::new,
+        CompoundTag.CODEC.xmap(tag -> load(tag, null), data -> data.save(new CompoundTag(), null)));
     private static final String EGG_CLAIM = "DragonMaidStarterEgg";
 
-    private static final SavedData.Factory<StarterWorldData> FACTORY =
-        new SavedData.Factory<>(StarterWorldData::new, StarterWorldData::load);
 
     private StarterSettings settings = new StarterSettings();
     private UUID owner;
     private UUID dragon;
     private boolean delivered;
 
-    /** Required by {@link SavedData.Factory}; an empty instance is replaced by {@link #load}. */
+    /** Required by {@link SavedDataType}; an empty instance is replaced by {@link #load}. */
     public StarterWorldData() {
     }
 
@@ -58,21 +65,20 @@ public final class StarterWorldData extends SavedData {
 
     private static StarterWorldData load(CompoundTag tag, Provider registries) {
         StarterWorldData data = new StarterWorldData();
-        data.settings = StarterSettings.load(tag.getCompound("Settings"));
-        data.owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
-        data.dragon = tag.hasUUID("Dragon") ? tag.getUUID("Dragon") : UUID.randomUUID();
-        data.delivered = tag.getBoolean("Delivered");
+        data.settings = StarterSettings.load(tag.getCompoundOrEmpty("Settings"));
+        data.owner = tag.read("Owner", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("Owner", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : null;
+        data.dragon = tag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : UUID.randomUUID();
+        data.delivered = tag.getBooleanOr("Delivered", false);
         return data;
     }
 
-    @Override
     public CompoundTag save(CompoundTag tag, Provider registries) {
         tag.put("Settings", this.settings.save());
         if (this.owner != null) {
-            tag.putUUID("Owner", this.owner);
+            tag.store("Owner", net.minecraft.core.UUIDUtil.CODEC, this.owner);
         }
 
-        tag.putUUID("Dragon", this.dragon);
+        tag.store("Dragon", net.minecraft.core.UUIDUtil.CODEC, this.dragon);
         tag.putBoolean("Delivered", this.delivered);
         return tag;
     }
@@ -83,16 +89,15 @@ public final class StarterWorldData extends SavedData {
             return;
         }
 
-        Path folder = root.resolve("data");
-        Files.createDirectories(folder);
-        Path path = folder.resolve(ID + ".dat");
+        Path path = TYPE.id().withSuffix(".dat").resolveAgainst(root.resolve("data"));
+        Files.createDirectories(path.getParent());
         if (Files.exists(path)) {
             throw new IOException("Starting companion settings already exist");
         }
 
         CompoundTag envelope = new CompoundTag();
         envelope.put("data", new StarterWorldData(settings, owner).save(new CompoundTag(), null));
-        NbtIo.writeCompressed(envelope, path);
+        NbtIo.writeCompressed(net.minecraft.nbt.NbtUtils.addCurrentDataVersion(envelope), path);
     }
 
     @SubscribeEvent
@@ -101,8 +106,8 @@ public final class StarterWorldData extends SavedData {
             return;
         }
 
-        ServerLevel level = player.server.overworld();
-        StarterWorldData data = level.getDataStorage().get(FACTORY, ID);
+        ServerLevel level = player.level().getServer().overworld();
+        StarterWorldData data = level.getServer().getDataStorage().get(TYPE);
         if (data == null) {
             return;
         }
@@ -125,22 +130,22 @@ public final class StarterWorldData extends SavedData {
             return;
         }
 
-        for (ServerLevel level : player.server.getAllLevels()) {
+        for (ServerLevel level : player.level().getServer().getAllLevels()) {
             if (level.getEntity(this.dragon) != null) {
                 this.complete();
                 return;
             }
         }
 
-        for (ItemStack stack : player.getInventory().items) {
+        for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
             CompoundTag snapshot = StackNbt.getTagElement(stack, "EntityTag");
-            if (snapshot != null && snapshot.hasUUID("UUID") && this.dragon.equals(snapshot.getUUID("UUID"))) {
+            if (snapshot != null && snapshot.read("UUID", net.minecraft.core.UUIDUtil.CODEC).isPresent() && this.dragon.equals(snapshot.read("UUID", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())) {
                 this.complete();
                 return;
             }
         }
 
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         DragonBaseEntity companion = this.settings.create(level, this.owner);
         companion.setUUID(this.dragon);
         boolean useHorn = this.settings.horn;
@@ -155,7 +160,7 @@ public final class StarterWorldData extends SavedData {
             }
 
             CompoundTag snapshot = new CompoundTag();
-            if (!companion.save(snapshot)) {
+            if (!WorldData.save(companion, snapshot)) {
                 throw new IllegalStateException("Starting companion snapshot failed");
             }
 
@@ -218,13 +223,13 @@ public final class StarterWorldData extends SavedData {
 
     private void deliverEgg(ServerPlayer player) {
         CompoundTag claims = player.getPersistentData();
-        if (claims.hasUUID(EGG_CLAIM) && this.dragon.equals(claims.getUUID(EGG_CLAIM))) {
+        if (claims.read(EGG_CLAIM, net.minecraft.core.UUIDUtil.CODEC).isPresent() && this.dragon.equals(claims.read(EGG_CLAIM, net.minecraft.core.UUIDUtil.CODEC).orElseThrow())) {
             this.complete();
             return;
         }
 
         if (player.getInventory().getFreeSlot() >= 0 && player.getInventory().add(this.settings.createEgg())) {
-            claims.putUUID(EGG_CLAIM, this.dragon);
+            claims.store(EGG_CLAIM, net.minecraft.core.UUIDUtil.CODEC, this.dragon);
             this.complete();
             player.inventoryMenu.broadcastChanges();
             player.sendSystemMessage(Component.translatable("starter.dragonmaid.egg_arrived"));

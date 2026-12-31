@@ -10,7 +10,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.config.ModConfig.Type;
 import net.neoforged.fml.event.config.ModConfigEvent.Loading;
@@ -177,7 +176,7 @@ public final class GlobalBalanceConfig {
     }
 
     /** Keeps a fresh per-world file in sync with the global file until it is first used. */
-    @EventBusSubscriber(modid = "dragonmaid", bus = Bus.MOD)
+    @EventBusSubscriber(modid = "dragonmaid")
     public static final class WorldConfigLoading {
         @SubscribeEvent
         public static void loading(Loading event) {

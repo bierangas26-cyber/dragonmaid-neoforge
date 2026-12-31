@@ -18,19 +18,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.Map.Entry;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.cache.object.GeoCube;
-import software.bernie.geckolib.animation.state.BoneSnapshot;
+import com.geckolib.cache.model.cuboid.GeoCube;
 
 final class ContinuousWingMesh {
    final String id;
    final String modelHash;
-   final ResourceLocation model;
+   final Identifier model;
    final ContinuousWingMesh.Rig[] rig;
    final ContinuousWingMesh.Wing[] wings;
    final Map<String, int[]> hidden;
@@ -38,7 +35,7 @@ final class ContinuousWingMesh {
 
    private ContinuousWingMesh(
       String id,
-      ResourceLocation model,
+      Identifier model,
       String hash,
       ContinuousWingMesh.Rig[] rig,
       ContinuousWingMesh.Wing[] wings,
@@ -55,6 +52,10 @@ final class ContinuousWingMesh {
    }
 
    static ContinuousWingMesh parse(JsonObject json) {
+      return parse(json, false);
+   }
+
+   static ContinuousWingMesh parse(JsonObject json, boolean sharedSurface) {
       require("dragonmaid.continuous_wing.v1".equals(json.get("schema").getAsString()), "schema");
       float[] tex = floats(json.getAsJsonArray("texture_size"), 2);
       require(tex[0] == 128.0F && tex[1] == 128.0F, "texture dimensions");
@@ -114,7 +115,8 @@ final class ContinuousWingMesh {
             JsonObject j = t.getAsJsonObject();
             int[] v = ints(j.getAsJsonArray("v"), 3, points.size());
             require(v[0] != v[1] && v[0] != v[2] && v[1] != v[2], "degenerate topology");
-            faces.add(new ContinuousWingMesh.Face(v, uv(j.getAsJsonArray("uv_front")), uv(j.getAsJsonArray("uv_back"))));
+            float[] back = uv(j.getAsJsonArray("uv_back"));
+            faces.add(new ContinuousWingMesh.Face(v, sharedSurface ? back : uv(j.getAsJsonArray("uv_front")), back));
          }
 
          require(!faces.isEmpty() && faces.size() <= 8192, "face count");
@@ -149,7 +151,7 @@ final class ContinuousWingMesh {
       require(hidden.size() == 10, "membrane mapping");
       return new ContinuousWingMesh(
          json.get("profile").getAsString(),
-         ResourceLocation.parse(json.get("model").getAsString()),
+         Identifier.parse(json.get("model").getAsString()),
          json.get("model_sha256").getAsString(),
          rig.toArray(ContinuousWingMesh.Rig[]::new),
          wings.toArray(ContinuousWingMesh.Wing[]::new),
@@ -204,30 +206,30 @@ final class ContinuousWingMesh {
       return out;
    }
 
-   ContinuousWingMesh.Bound bind(BakedGeoModel baked) {
-      ArrayList<GeoBone> bones = new ArrayList<>();
+   ContinuousWingMesh.Bound bind(PoseGeometry baked) {
+      ArrayList<PoseBone> bones = new ArrayList<>();
 
-      for (GeoBone b : baked.topLevelBones()) {
+      for (PoseBone b : baked.topLevelBones()) {
          flatten(b, bones);
       }
 
       require(baked.topLevelBones().size() == 1, "one complete root");
       require(bones.size() == this.rig.length, "rig bone count");
-      HashMap<String, GeoBone> names = new HashMap<>();
+      HashMap<String, PoseBone> names = new HashMap<>();
 
-      for (GeoBone b : bones) {
+      for (PoseBone b : bones) {
          require(names.put(b.getName(), b) == null, "duplicate baked bone");
       }
 
       for (ContinuousWingMesh.Rig expected : this.rig) {
-         GeoBone bone = names.get(expected.name);
+         PoseBone bone = names.get(expected.name);
          require(bone != null, "missing bone " + expected.name);
          require(Objects.equals(expected.parent, bone.getParent() == null ? null : bone.getParent().getName()), "parent " + expected.name);
          require(
             near(bone.getPivotX(), expected.pivot[0]) && near(bone.getPivotY(), expected.pivot[1]) && near(bone.getPivotZ(), expected.pivot[2]),
             "pivot " + expected.name
          );
-         BoneSnapshot bind = bone.getInitialSnapshot();
+         PoseBone.BindPose bind = bone.getInitialSnapshot();
          require(bind != null, "missing bind pose " + expected.name);
          require(
             near(bind.getRotX(), (float)Math.toRadians((double)expected.rotation[0]))
@@ -240,7 +242,7 @@ final class ContinuousWingMesh {
       Set<GeoCube> cubes = Collections.newSetFromMap(new IdentityHashMap<>());
 
       for (Entry<String, int[]> e : this.hidden.entrySet()) {
-         GeoBone bone = names.get(e.getKey());
+         PoseBone bone = names.get(e.getKey());
          require(bone.getCubes().size() == this.counts.get(e.getKey()), "cube count " + e.getKey());
 
          for (int i : e.getValue()) {
@@ -251,10 +253,10 @@ final class ContinuousWingMesh {
       return new ContinuousWingMesh.Bound(this, bones, names, cubes);
    }
 
-   private static void flatten(GeoBone b, List<GeoBone> out) {
+   private static void flatten(PoseBone b, List<PoseBone> out) {
       out.add(b);
 
-      for (GeoBone c : b.getChildBones()) {
+      for (PoseBone c : b.getChildBones()) {
          flatten(c, out);
       }
    }
@@ -263,12 +265,32 @@ final class ContinuousWingMesh {
       return (double)Math.abs(a - b) < 1.0E-4;
    }
 
+   static int previewWinding(Matrix4f projection, Matrix4f view) {
+      if (flat(projection) && flat(view)) {
+         float sign = projection.m00() * projection.m11() * view.m00() * view.m11();
+         return sign < 0.0F ? -1 : (sign > 0.0F ? 1 : 0);
+      } else {
+         return 0;
+      }
+   }
+
+   private static boolean flat(Matrix4f m) {
+      return m.m03() == 0.0F
+         && m.m13() == 0.0F
+         && m.m23() == 0.0F
+         && m.m33() == 1.0F
+         && m.m01() == 0.0F
+         && m.m10() == 0.0F
+         && m.m20() == 0.0F
+         && m.m21() == 0.0F;
+   }
+
    static record Anchor(String bone, float[] local) {
    }
 
    static final class Bound {
       final ContinuousWingMesh mesh;
-      final GeoBone[] bones;
+      final PoseBone[] bones;
       final int[] parents;
       final int[] usedBones;
       final Matrix4f[] matrices;
@@ -277,19 +299,19 @@ final class ContinuousWingMesh {
       final float[][] positions;
       private final float[][] drawPositions;
       final Set<GeoCube> hiddenCubes;
-      final GeoBone[] membraneBones;
+      final PoseBone[] membraneBones;
       private final Vector3f temp = new Vector3f();
       private final Vector4f drawPosition = new Vector4f();
       private final float[] previousTransforms;
       private final float[][] faceNormals;
       private boolean positionsValid;
 
-      Bound(ContinuousWingMesh mesh, List<GeoBone> bones, Map<String, GeoBone> names, Set<GeoCube> cubes) {
+      Bound(ContinuousWingMesh mesh, List<PoseBone> bones, Map<String, PoseBone> names, Set<GeoCube> cubes) {
          this.mesh = mesh;
-         this.bones = bones.toArray(GeoBone[]::new);
+         this.bones = bones.toArray(PoseBone[]::new);
          this.hiddenCubes = cubes;
-         this.membraneBones = mesh.hidden.keySet().stream().map(names::get).toArray(GeoBone[]::new);
-         IdentityHashMap<GeoBone, Integer> indices = new IdentityHashMap<>();
+         this.membraneBones = mesh.hidden.keySet().stream().map(names::get).toArray(PoseBone[]::new);
+         IdentityHashMap<PoseBone, Integer> indices = new IdentityHashMap<>();
 
          for (int i = 0; i < this.bones.length; i++) {
             indices.put(this.bones[i], i);
@@ -337,12 +359,12 @@ final class ContinuousWingMesh {
       }
 
       boolean update() {
-         for (GeoBone bone : this.membraneBones) {
+         for (PoseBone bone : this.membraneBones) {
             if (bone.isHidden()) {
                return false;
             }
 
-            for (GeoBone parent = bone.getParent(); parent != null; parent = parent.getParent()) {
+            for (PoseBone parent = bone.getParent(); parent != null; parent = parent.getParent()) {
                if (parent.isHidingChildren()) {
                   return false;
                }
@@ -353,7 +375,7 @@ final class ContinuousWingMesh {
          int cursor = 0;
 
          for (int i : this.usedBones) {
-            GeoBone bone = this.bones[i];
+            PoseBone bone = this.bones[i];
             changed |= this.remember(cursor++, bone.getPosX());
             changed |= this.remember(cursor++, bone.getPosY());
             changed |= this.remember(cursor++, bone.getPosZ());
@@ -371,7 +393,7 @@ final class ContinuousWingMesh {
             this.positionsValid = false;
 
             for (int i : this.usedBones) {
-               GeoBone b = this.bones[i];
+               PoseBone b = this.bones[i];
                Matrix4f m = this.matrices[i];
                if (this.parents[i] < 0) {
                   m.identity();
@@ -396,7 +418,7 @@ final class ContinuousWingMesh {
 
                for (int i = 0; i < wing.anchors.length; i++) {
                   ContinuousWingMesh.Anchor anchor = wing.anchors[i];
-                  GeoBone bone = this.bones[this.anchorBones[w][i]];
+                  PoseBone bone = this.bones[this.anchorBones[w][i]];
                   this.matrices[this.anchorBones[w][i]]
                      .transformPosition(
                         (bone.getPivotX() + anchor.local[0]) / 16.0F,
@@ -474,7 +496,7 @@ final class ContinuousWingMesh {
          }
       }
 
-      void draw(PoseStack pose, VertexConsumer out, int light, int overlay, float red, float green, float blue, float alpha) {
+      void draw(PoseStack pose, VertexConsumer out, int light, int overlay, float red, float green, float blue, float alpha, int winding) {
          Pose matrix = pose.last();
          BufferBuilder batch = DragonVertexBatch.target(out);
          int color = DragonVertexBatch.color(red, green, blue, alpha);
@@ -506,16 +528,22 @@ final class ContinuousWingMesh {
                   ny = this.temp.y;
                   nz = this.temp.z;
                   if (batch != null) {
+                     int side = winding == 0 ? 0 : visibleSide(draw, a, b, c, winding);
+                     if (side >= 0) {
                      int back = DragonVertexBatch.normal(nx, ny, nz);
-                     int front = DragonVertexBatch.normal(-nx, -ny, -nz);
                      emitBatch(batch, draw, a, face.back, 0, color, overlay, light, back);
                      emitBatch(batch, draw, b, face.back, 2, color, overlay, light, back);
                      emitBatch(batch, draw, c, face.back, 4, color, overlay, light, back);
                      emitBatch(batch, draw, c, face.back, 4, color, overlay, light, back);
+                     }
+
+                     if (side <= 0) {
+                        int front = DragonVertexBatch.normal(-nx, -ny, -nz);
                      emitBatch(batch, draw, a, face.front, 0, color, overlay, light, front);
                      emitBatch(batch, draw, c, face.front, 4, color, overlay, light, front);
                      emitBatch(batch, draw, b, face.front, 2, color, overlay, light, front);
                      emitBatch(batch, draw, b, face.front, 2, color, overlay, light, front);
+                     }
                   } else {
                      emit(out, draw, a, face.back, 0, nx, ny, nz, light, overlay, red, green, blue, alpha);
                      emit(out, draw, b, face.back, 2, nx, ny, nz, light, overlay, red, green, blue, alpha);
@@ -533,6 +561,16 @@ final class ContinuousWingMesh {
          if (batch != null) {
             DragonVertexBatch.flush(batch);
          }
+      }
+
+      private static int visibleSide(float[] p, int a, int b, int c, int winding) {
+         float x = p[b] - p[a];
+         float y = p[b + 1] - p[a + 1];
+         float u = p[c] - p[a];
+         float v = p[c + 1] - p[a + 1];
+         float area = (x * v - y * u) * (float)winding;
+         float margin = (Math.abs(x) + Math.abs(y) + Math.abs(u) + Math.abs(v) + 0.02F) * 0.01F;
+         return area > margin ? 1 : (area < -margin ? -1 : 0);
       }
 
       private static void emitBatch(BufferBuilder batch, float[] p, int index, float[] uv, int corner, int color, int overlay, int light, int normal) {

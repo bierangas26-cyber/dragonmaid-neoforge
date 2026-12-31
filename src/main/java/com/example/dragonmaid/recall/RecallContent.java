@@ -35,7 +35,7 @@ public final class RecallContent {
     /** 1.2.7: recall altar block entity (registered lazily so the block is already registered). */
     public static final RO<BlockEntityType<?>> ALTAR_ENTITY = BLOCK_ENTITIES.register(
         "dragon_recall_altar",
-        () -> BlockEntityType.Builder.of(RecallAltarBlockEntity::new, (Block) DragonMaid.DRAGON_RECALL_ALTAR.get()).build(null)
+        () -> new BlockEntityType<>(RecallAltarBlockEntity::new, DragonMaid.DRAGON_RECALL_ALTAR.get())
     );
 
     private RecallContent() {
@@ -50,7 +50,14 @@ public final class RecallContent {
     }
 
     public static RO<Item> item() {
-        return ModItems.ITEMS.register("dragon_recall_altar", () -> new BlockItem((Block)DragonMaid.DRAGON_RECALL_ALTAR.get(), new Properties()));
+        return ModItems.ITEMS.register("dragon_recall_altar", () -> new BlockItem(DragonMaid.DRAGON_RECALL_ALTAR.get(), new Properties().useBlockDescriptionPrefix()) {
+            @Override
+            public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext context,
+                    net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<net.minecraft.network.chat.Component> tooltip,
+                    net.minecraft.world.item.TooltipFlag flag) {
+                tooltip.accept(net.minecraft.network.chat.Component.translatable("tooltip.dragonmaid.dragon_recall_altar"));
+            }
+        });
     }
 
     public static RO<MenuType<?>> menu() {
@@ -60,6 +67,7 @@ public final class RecallContent {
     public static void setup(ModContainer modContainer) {
         // 1.2.7: the altar block entity needs the mod event bus; DragonMaid.setup() only hands us the container.
         BLOCK_ENTITIES.register(modContainer.getEventBus());
+        RecallTickets.register(modContainer.getEventBus());
         // 1.2.7: back-fill altars that already exist in old saves (chunk load attaches the block entity).
         NeoForge.EVENT_BUS.addListener(RecallContent::attachExistingAltars);
         RecallCommandArchive.setup();

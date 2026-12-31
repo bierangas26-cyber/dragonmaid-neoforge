@@ -7,15 +7,9 @@
     "CBC"
   ],
   "key": {
-    "A": {
-      "item": "dragonmaid:service_dragon_armor_neck"
-    },
-    "B": {
-      "item": "minecraft:iron_nugget"
-    },
-    "C": {
-      "item": "minecraft:snow_block"
-    }
+    "A": "dragonmaid:service_dragon_armor_neck",
+    "B": "minecraft:iron_nugget",
+    "C": "minecraft:snow_block"
   },
   "result": {
     "id": "dragonmaid:frostsilver_dragon_armor_neck",

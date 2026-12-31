@@ -10,7 +10,7 @@ import com.example.dragonmaid.recall.RecallTracking;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.SimpleContainer;
@@ -19,9 +19,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.ShieldItem;
-import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.TridentItem;
-import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.ItemAbilities;
@@ -40,8 +39,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 public final class DragonHands extends SimpleContainer {
     public static final int MAIN = 0;
     public static final int OFF = 1;
-    private static final TagKey<Item> WEAPONS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("dragonmaid", "hand_weapons"));
-    private static final TagKey<Item> SHIELDS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("dragonmaid", "hand_shields"));
+    private static final TagKey<Item> WEAPONS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("dragonmaid", "hand_weapons"));
+    private static final TagKey<Item> SHIELDS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("dragonmaid", "hand_shields"));
     private final DragonBaseEntity dragon;
     private boolean loading;
     private ItemStack lastMain = ItemStack.EMPTY;
@@ -80,7 +79,7 @@ public final class DragonHands extends SimpleContainer {
     }
 
     public boolean tridentAway() {
-        return this.dragon.level().isClientSide ? this.clientTridentAway : this.flight != null;
+        return this.dragon.level().isClientSide() ? this.clientTridentAway : this.flight != null;
     }
 
     /** Client-side mirror of the server's trident state (driven by DragonHandsMessage). */
@@ -93,7 +92,7 @@ public final class DragonHands extends SimpleContainer {
     }
 
     public boolean trackFlight(DragonTridentFlight candidate) {
-        if (!this.dragon.level().isClientSide && this.flight == null && !candidate.isRemoved() && candidate.validFor(this.dragon)) {
+        if (!this.dragon.level().isClientSide() && this.flight == null && !candidate.isRemoved() && candidate.validFor(this.dragon)) {
             this.flight = candidate;
             this.setChanged();
             return this.flight == candidate;
@@ -128,20 +127,20 @@ public final class DragonHands extends SimpleContainer {
             return false;
         } else {
             return hand == 1
-                ? stack.canPerformAction(ItemAbilities.SHIELD_BLOCK) || stack.is(SHIELDS) || stack.getItem() instanceof ShieldItem
+                ? stack.has(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS) || stack.is(SHIELDS) || stack.getItem() instanceof ShieldItem
                 : hand == 0 && isMeleeWeapon(stack);
         }
     }
 
     private static boolean isMeleeWeapon(ItemStack stack) {
         if (!stack.isEmpty() && !(stack.getItem() instanceof ProjectileWeaponItem)) {
-            UseAnim useanim = stack.getUseAnimation();
-            return useanim != UseAnim.BOW && useanim != UseAnim.CROSSBOW
-                ? stack.getItem() instanceof SwordItem
+            ItemUseAnimation useanim = stack.getUseAnimation();
+            return useanim != ItemUseAnimation.BOW && useanim != ItemUseAnimation.CROSSBOW
+                ? stack.is(net.minecraft.tags.ItemTags.SWORDS)
                     || stack.getItem() instanceof AxeItem
-                    || SpecialWeapons.isTrident(stack)
                     || stack.is(net.minecraft.tags.ItemTags.SWORDS)
                     || stack.is(net.minecraft.tags.ItemTags.AXES)
+                    || SpecialWeapons.companionKind(stack) != SpecialWeapons.Kind.GENERIC
                     || stack.is(WEAPONS)
                     || stack.canPerformAction(ItemAbilities.SWORD_SWEEP)
                 : false;
@@ -151,7 +150,7 @@ public final class DragonHands extends SimpleContainer {
     }
 
     public static void stowOldWeapon(DragonBaseEntity dragon) {
-        if (!dragon.level().isClientSide) {
+        if (!dragon.level().isClientSide()) {
             DragonHands dragonhands = inventory(dragon);
             ItemStack itemstack = dragonhands.getItem(0);
             if (!itemstack.isEmpty() && !isMeleeWeapon(itemstack)) {
@@ -165,7 +164,7 @@ public final class DragonHands extends SimpleContainer {
 
     @SubscribeEvent
     public static void join(EntityJoinLevelEvent event) {
-        if (!event.getLevel().isClientSide && event.getEntity() instanceof DragonBaseEntity entitydragonbase) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof DragonBaseEntity entitydragonbase) {
             stowOldWeapon(entitydragonbase);
         }
     }
@@ -181,7 +180,7 @@ public final class DragonHands extends SimpleContainer {
 
         super.setChanged();
         // 1.20.1 Forge 的 isAddedToWorld() 在 1.21.1 更名为 isAddedToLevel()
-        if (!this.loading && !this.dragon.level().isClientSide && this.dragon.isAddedToLevel()) {
+        if (!this.loading && !this.dragon.level().isClientSide() && this.dragon.isAddedToLevel()) {
             boolean away = this.tridentAway();
             boolean equipmentChanged = !ItemStack.matches(this.lastMain, this.getItem(0)) || !ItemStack.matches(this.lastOff, this.getItem(1));
             if (equipmentChanged || this.lastTridentAway != away) {
@@ -214,8 +213,8 @@ public final class DragonHands extends SimpleContainer {
         this.loading = true;
 
         try {
-            this.setItem(0, handItems.contains("Main") ? StackCodec.load(handItems.getCompound("Main")) : ItemStack.EMPTY);
-            this.setItem(1, handItems.contains("Off") ? StackCodec.load(handItems.getCompound("Off")) : ItemStack.EMPTY);
+            this.setItem(0, handItems.contains("Main") ? StackCodec.load(handItems.getCompoundOrEmpty("Main")) : ItemStack.EMPTY);
+            this.setItem(1, handItems.contains("Off") ? StackCodec.load(handItems.getCompoundOrEmpty("Off")) : ItemStack.EMPTY);
         } finally {
             this.loading = false;
         }
@@ -229,14 +228,14 @@ public final class DragonHands extends SimpleContainer {
     }
 
     public static void dropAll(DragonBaseEntity dragon) {
-        if (!dragon.level().isClientSide) {
+        if (!dragon.level().isClientSide()) {
             DragonHands dragonhands = inventory(dragon);
             dragonhands.clearFlight();
             if (!dragonhands.isEmpty()) {
                 for (int i = 0; i < dragonhands.getContainerSize(); i++) {
                     ItemStack itemstack = dragonhands.removeItemNoUpdate(i);
                     if (!itemstack.isEmpty()) {
-                        dragon.spawnAtLocation(itemstack);
+                        dragon.spawnAtLocation((net.minecraft.server.level.ServerLevel)dragon.level(), itemstack);
                     }
                 }
 

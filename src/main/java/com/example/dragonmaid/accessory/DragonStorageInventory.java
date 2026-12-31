@@ -1,5 +1,7 @@
 package com.example.dragonmaid.accessory;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.SimpleContainer;
@@ -70,9 +72,9 @@ public final class DragonStorageInventory extends SimpleContainer {
         this.clearContent();
 
         for (int i = 0; i < entries.size(); i++) {
-            CompoundTag compoundtag = entries.getCompound(i);
-            int j = compoundtag.getInt("Slot");
-            if (compoundtag.contains("Slot", 99) && j >= 0 && j < this.getContainerSize()) {
+            CompoundTag compoundtag = entries.getCompoundOrEmpty(i);
+            int j = compoundtag.getIntOr("Slot", 0);
+            if (WorldData.contains(compoundtag, "Slot", 99) && j >= 0 && j < this.getContainerSize()) {
                 this.setItem(j, com.example.dragonmaid.compat.StackCodec.load(compoundtag));
             }
         }

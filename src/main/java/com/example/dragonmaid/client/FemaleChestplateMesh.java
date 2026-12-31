@@ -12,16 +12,11 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Vector3f;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.cache.object.GeoCube;
-import software.bernie.geckolib.cache.object.GeoQuad;
-import software.bernie.geckolib.cache.object.GeoVertex;
-import software.bernie.geckolib.loading.json.raw.Model;
-import software.bernie.geckolib.loading.object.BakedModelFactory;
-import software.bernie.geckolib.loading.object.GeometryTree;
-import software.bernie.geckolib.util.JsonUtil;
-import software.bernie.geckolib.util.RenderUtil;
+import com.geckolib.cache.model.cuboid.GeoCube;
+import com.geckolib.cache.model.GeoQuad;
+import com.geckolib.cache.model.GeoVertex;
+import com.geckolib.util.JsonUtil;
+import com.geckolib.util.RenderUtil;
 
 
 final class FemaleChestplateMesh {
@@ -102,33 +97,31 @@ final class FemaleChestplateMesh {
                 }
 
                 if (s1.equals("iaf_metal_64x64")) {
-                    require(jsonarray3.get(k).getAsJsonObject().get("uv").equals(jsonobject5), "geo/default UV order " + k);
+                    require(jsonarray3.get(k).getAsJsonObject().get("uv").equals(jsonobject5), "geckolib/models/default UV order " + k);
                 }
 
                 jsonarray2.get(k).getAsJsonObject().add("uv", jsonobject5.deepCopy());
             }
 
-            BakedGeoModel bakedgeomodel = BakedModelFactory.getForNamespace("dragonmaid")
-                // GeckoLib 4.9: Model has its own deserializer (format_version / minecraft:geometry keys)
-                .constructGeoModel(GeometryTree.fromModel((Model)GeoModelJson.GSON.fromJson(jsonobject2, Model.class)));
-            List<GeoCube> list = ((GeoBone)bakedgeomodel.topLevelBones().get(0)).getCubes();
+            PoseGeometry bakedgeomodel = PoseGeometry.bake(jsonobject2);
+            List<GeoCube> list = ((PoseBone)bakedgeomodel.topLevelBones().get(0)).getCubes();
             float[] afloat1 = new float[jsonarray3.size() * 6 * 4 * 6];
             float[] afloat2 = new float[jsonarray3.size() * 6 * 4 * 2];
             int i1 = 0;
 
             for (GeoCube geocube : list) {
                 PoseStack posestack = new PoseStack();
-                RenderUtil.translateToPivotPoint(posestack, geocube);
-                RenderUtil.rotateMatrixAroundCube(posestack, geocube);
-                RenderUtil.translateAwayFromPivotPoint(posestack, geocube);
+                geocube.translateToPivotPoint(posestack);
+                geocube.rotate(posestack);
+                geocube.translateAwayFromPivotPoint(posestack);
 
                 for (GeoQuad geoquad : geocube.quads()) {
                     require(geoquad != null && geoquad.vertices().length == 4, "complete quad");
-                    Vector3f vector3f = posestack.last().normal().transform(new Vector3f(geoquad.normal()));
+                    Vector3f vector3f = posestack.last().normal().transform(new Vector3f(geoquad.normalVec()));
                     RenderUtil.fixInvertedFlatCube(geocube, vector3f);
 
                     for (GeoVertex geovertex : geoquad.vertices()) {
-                        Vector3f vector3f1 = posestack.last().pose().transformPosition(new Vector3f(geovertex.position()));
+                        Vector3f vector3f1 = posestack.last().pose().transformPosition(new Vector3f(PoseGeometry.position(geovertex)));
                         int l = i1 * 6;
                         afloat1[l] = vector3f1.x;
                         afloat1[l + 1] = vector3f1.y;

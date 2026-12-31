@@ -9,7 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.network.ConnectionProtocol;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.registration.ChannelAttributes;
@@ -43,7 +43,7 @@ public final class GameTestSupport {
     public static ServerPlayer mockPlayer(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos pos = helper.absolutePos(CENTRE);
-        player.teleportTo(helper.getLevel(), pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+        player.teleportTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
         return player;
     }
 
@@ -57,14 +57,14 @@ public final class GameTestSupport {
     /** Spawn a tamed ice dragon owned by {@code owner} at a position relative to the template. */
     public static DragonBaseEntity spawnTamedDragon(GameTestHelper helper, ServerPlayer owner, BlockPos relative) {
         ServerLevel level = helper.getLevel();
-        DragonBaseEntity dragon = IafEntities.ICE_DRAGON.get().create(level);
+        DragonBaseEntity dragon = IafEntities.ICE_DRAGON.get().create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
         if (dragon == null) {
             throw new IllegalStateException("could not create an ice dragon");
         }
         BlockPos pos = helper.absolutePos(relative);
-        dragon.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+        dragon.snapTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
         dragon.setTame(true, false);
-        dragon.setOwnerUUID(owner.getUUID());
+        dragon.setOwner(owner);
         if (!level.addFreshEntity(dragon)) {
             throw new IllegalStateException("the level refused the dragon entity");
         }
@@ -87,15 +87,15 @@ public final class GameTestSupport {
      * call works on a real client.  Seeding the connection's payload setup with the channel makes
      * menu-opening paths ({@code NetworkHooks.openScreen}) behave like they do in production.</p>
      */
-    public static void allowClientPayload(ServerPlayer player, ResourceLocation payloadId) {
+    public static void allowClientPayload(ServerPlayer player, Identifier payloadId) {
         var connection = player.connection.getConnection();
         NetworkPayloadSetup previous = ChannelAttributes.getPayloadSetup(connection);
-        Map<ConnectionProtocol, Map<ResourceLocation, NetworkChannel>> channels = new LinkedHashMap<>();
+        Map<ConnectionProtocol, Map<Identifier, NetworkChannel>> channels = new LinkedHashMap<>();
         if (previous != null) {
             channels.putAll(previous.channels());
         }
         channels.computeIfAbsent(ConnectionProtocol.PLAY, protocol -> new LinkedHashMap<>())
-            .put(payloadId, new NetworkChannel(payloadId, "1"));
+            .put(payloadId, new NetworkChannel(payloadId, com.example.dragonmaid.network.DragonNetwork.protocolVersion()));
         ChannelAttributes.setPayloadSetup(connection, new NetworkPayloadSetup(channels));
     }
 

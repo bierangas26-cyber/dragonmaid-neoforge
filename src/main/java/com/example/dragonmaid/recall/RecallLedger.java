@@ -1,5 +1,11 @@
 package com.example.dragonmaid.recall;
 
+import net.minecraft.world.level.saveddata.SavedDataType;
+
+import net.minecraft.resources.Identifier;
+
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.DragonState;
 import com.example.dragonmaid.data.HumanoidLife;
@@ -26,7 +32,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Component.Serializer;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -35,6 +41,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.RegistryAccess;
 
 public final class RecallLedger extends SavedData {
+    private static final SavedDataType<RecallLedger> TYPE = new SavedDataType<>(
+        Identifier.fromNamespaceAndPath("dragonmaid", "dragonmaid_recall"), RecallLedger::new,
+        CompoundTag.CODEC.xmap(tag -> load(tag, null), data -> data.save(new CompoundTag(), null)));
     public static final String ID = "dragonmaid_recall";
     private final Map<UUID, RecallLedger.Entry> entries = new HashMap<>();
     private final Map<UUID, Set<UUID>> owners = new HashMap<>();
@@ -48,7 +57,7 @@ public final class RecallLedger extends SavedData {
 
     public static RecallLedger get(ServerLevel level) {
         ServerLevel serverlevel = level.getServer().overworld();
-        RecallLedger recallledger = serverlevel.getDataStorage().computeIfAbsent(new SavedData.Factory<>(RecallLedger::new, RecallLedger::load), "dragonmaid_recall");
+        RecallLedger recallledger = serverlevel.getServer().getDataStorage().computeIfAbsent(TYPE);
         recallledger.storageLevel = serverlevel;
         return recallledger;
     }
@@ -110,7 +119,7 @@ public final class RecallLedger extends SavedData {
     }
 
     public RecallLedger.Entry observe(DragonBaseEntity dragon) {
-        if (RecallTracking.supported(dragon) && dragon.getOwnerUUID() != null) {
+        if (RecallTracking.supported(dragon) && WorldData.ownerId(dragon) != null) {
             RecallLedger.Entry recallledger$entry = this.entry(dragon.getUUID());
             if (recallledger$entry == null
                 || recallledger$entry.state() == RecallLedger.State.WORLD
@@ -128,7 +137,7 @@ public final class RecallLedger extends SavedData {
                     DragonState dragonstate = DragonForms.state(dragon);
                     RecallLedger.Entry recallledger$entry1 = new RecallLedger.Entry(
                         dragon.getUUID(),
-                        dragon.getOwnerUUID(),
+                        WorldData.ownerId(dragon),
                         BuiltInRegistries.ENTITY_TYPE.getKey(dragon.getType()).toString(),
                         dragon.getName().getString(),
                         dragon.isMale(),
@@ -138,7 +147,7 @@ public final class RecallLedger extends SavedData {
                         DragonForms.isHumanoid(dragon),
                         HumanoidLife.isInjured(dragon),
                         RecallLedger.State.WORLD,
-                        dragon.level().dimension().location().toString(),
+                        dragon.level().dimension().identifier().toString(),
                         dragon.blockPosition(),
                         dragon.getUUID(),
                         recallledger$entry == null ? 0L : recallledger$entry.generation(),
@@ -170,18 +179,18 @@ public final class RecallLedger extends SavedData {
     }
 
     public RecallLedger.Entry importHorn(String type, CompoundTag snapshot, String dimension, BlockPos position) {
-        if (snapshot.hasUUID("UUID") && snapshot.hasUUID("Owner")) {
-            UUID uuid = snapshot.getUUID("UUID");
+        if (snapshot.read("UUID", net.minecraft.core.UUIDUtil.CODEC).isPresent() && snapshot.read("Owner", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+            UUID uuid = snapshot.read("UUID", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
             if (this.entries.containsKey(uuid)) {
                 return null;
             } else {
-                CompoundTag compoundtag = snapshot.getCompound("DragonMaid");
-                boolean flag = LifeStateMigration.trackedOnLoad(compoundtag, snapshot.getInt("DeathStage")) && snapshot.getBoolean("ModelDead");
-                if (!compoundtag.getBoolean("Executed") && (flag || !snapshot.getBoolean("ModelDead") && !(snapshot.getFloat("Health") <= 0.0F))) {
+                CompoundTag compoundtag = snapshot.getCompoundOrEmpty("DragonMaid");
+                boolean flag = LifeStateMigration.trackedOnLoad(compoundtag, snapshot.getIntOr("DeathStage", 0)) && snapshot.getBooleanOr("ModelDead", false);
+                if (!compoundtag.getBooleanOr("Executed", false) && (flag || !snapshot.getBooleanOr("ModelDead", false) && !(snapshot.getFloatOr("Health", 0F) <= 0.0F))) {
                     String s = "";
 
                     try {
-                        Component component = Component.Serializer.fromJson(snapshot.getString("CustomName"), RegistryAccess.EMPTY);
+                        Component component = snapshot.read("CustomName", ComponentSerialization.CODEC).orElse(null);
                         if (component != null) {
                             s = component.getString();
                         }
@@ -190,14 +199,14 @@ public final class RecallLedger extends SavedData {
 
                     RecallLedger.Entry recallledger$entry = new RecallLedger.Entry(
                         uuid,
-                        snapshot.getUUID("Owner"),
+                        snapshot.read("Owner", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
                         type,
                         s,
-                        snapshot.getBoolean("Gender"),
-                        snapshot.getInt("AgeTicks"),
-                        compoundtag.getInt("Knowledge"),
+                        snapshot.getBooleanOr("Gender", false),
+                        snapshot.getIntOr("AgeTicks", 0),
+                        compoundtag.getIntOr("Knowledge", 0),
                         knowledgeLevel(compoundtag),
-                        compoundtag.getBoolean("Humanoid"),
+                        compoundtag.getBooleanOr("Humanoid", false),
                         flag,
                         RecallLedger.State.HORN,
                         dimension,
@@ -411,14 +420,14 @@ public final class RecallLedger extends SavedData {
                 && !this.pending.containsKey(dragon)
                 && RecallTracking.matches(statue, recallledger$entry)) {
             CompoundTag compoundtag = new CompoundTag();
-            if (!statue.save(compoundtag)) {
+            if (!WorldData.save(statue, compoundtag)) {
                 return recallledger$entry;
             } else {
-                CompoundTag compoundtag1 = dragonSnapshot.getCompound("DragonMaid");
+                CompoundTag compoundtag1 = dragonSnapshot.getCompoundOrEmpty("DragonMaid");
                 String s = recallledger$entry == null ? "" : recallledger$entry.name();
                 if (recallledger$entry == null) {
                     try {
-                        Component component = Component.Serializer.fromJson(dragonSnapshot.getString("CustomName"), RegistryAccess.EMPTY);
+                        Component component = dragonSnapshot.read("CustomName", ComponentSerialization.CODEC).orElse(null);
                         if (component != null) {
                             s = component.getString();
                         }
@@ -431,14 +440,14 @@ public final class RecallLedger extends SavedData {
                     owner,
                     type,
                     s,
-                    dragonSnapshot.getBoolean("Gender"),
-                    dragonSnapshot.getInt("AgeTicks"),
-                    compoundtag1.getInt("Knowledge"),
+                    dragonSnapshot.getBooleanOr("Gender", false),
+                    dragonSnapshot.getIntOr("AgeTicks", 0),
+                    compoundtag1.getIntOr("Knowledge", 0),
                     knowledgeLevel(compoundtag1),
-                    compoundtag1.getBoolean("Humanoid"),
-                    LifeStateMigration.trackedOnLoad(compoundtag1, dragonSnapshot.getInt("DeathStage")) && dragonSnapshot.getBoolean("ModelDead"),
+                    compoundtag1.getBooleanOr("Humanoid", false),
+                    LifeStateMigration.trackedOnLoad(compoundtag1, dragonSnapshot.getIntOr("DeathStage", 0)) && dragonSnapshot.getBooleanOr("ModelDead", false),
                     RecallLedger.State.STONE,
-                    statue.level().dimension().location().toString(),
+                    statue.level().dimension().identifier().toString(),
                     statue.blockPosition(),
                     statue.getUUID(),
                     recallledger$entry == null ? 0L : recallledger$entry.generation(),
@@ -481,14 +490,14 @@ public final class RecallLedger extends SavedData {
     }
 
     private static int knowledgeLevel(CompoundTag maid) {
-        int i = maid.getInt("Knowledge");
-        int j = maid.contains("KnowledgeLevel", 99) ? maid.getInt("KnowledgeLevel") : Knowledge.level(i);
+        int i = maid.getIntOr("Knowledge", 0);
+        int j = WorldData.contains(maid, "KnowledgeLevel", 99) ? maid.getIntOr("KnowledgeLevel", 0) : Knowledge.level(i);
         return Knowledge.normalizeLevel(i, j);
     }
 
     public void flush() {
         if (this.storageLevel != null) {
-            Path path = this.storageLevel.getServer().getWorldPath(LevelResource.ROOT).resolve("data");
+            Path path = this.storageLevel.getServer().getWorldPath(LevelResource.ROOT).resolve("data").resolve("dragonmaid");
             Path path1 = null;
 
             try {
@@ -497,7 +506,7 @@ public final class RecallLedger extends SavedData {
                 CompoundTag compoundtag = new CompoundTag();
                 net.minecraft.core.HolderLookup.Provider provider = this.storageLevel.registryAccess();
                 compoundtag.put("data", this.save(new CompoundTag(), provider));
-                compoundtag.putInt("DataVersion", SharedConstants.getCurrentVersion().getDataVersion().getVersion());
+                compoundtag.putInt("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
                 NbtIo.writeCompressed(compoundtag, path1);
 
                 try {
@@ -522,8 +531,8 @@ public final class RecallLedger extends SavedData {
 
     private static CompoundTag encode(RecallLedger.Entry e) {
         CompoundTag compoundtag = new CompoundTag();
-        compoundtag.putUUID("Dragon", e.dragon());
-        compoundtag.putUUID("Owner", e.owner());
+        compoundtag.store("Dragon", net.minecraft.core.UUIDUtil.CODEC, e.dragon());
+        compoundtag.store("Owner", net.minecraft.core.UUIDUtil.CODEC, e.owner());
         compoundtag.putString("Type", e.type());
         compoundtag.putString("Name", e.name());
         compoundtag.putBoolean("Male", e.male());
@@ -536,11 +545,11 @@ public final class RecallLedger extends SavedData {
         compoundtag.putString("Dimension", e.dimension());
         compoundtag.putLong("Pos", e.pos().asLong());
         if (e.holder() != null) {
-            compoundtag.putUUID("Holder", e.holder());
+            compoundtag.store("Holder", net.minecraft.core.UUIDUtil.CODEC, e.holder());
         }
 
         compoundtag.putLong("Generation", e.generation());
-        compoundtag.putUUID("Token", e.token());
+        compoundtag.store("Token", net.minecraft.core.UUIDUtil.CODEC, e.token());
         if (!e.snapshot().isEmpty()) {
             compoundtag.put("Snapshot", e.snapshot().copy());
         }
@@ -550,42 +559,42 @@ public final class RecallLedger extends SavedData {
 
     private static RecallLedger.Entry decode(CompoundTag tag) {
         return new RecallLedger.Entry(
-            tag.getUUID("Dragon"),
-            tag.getUUID("Owner"),
-            tag.getString("Type"),
-            tag.getString("Name"),
-            tag.getBoolean("Male"),
-            tag.getInt("Age"),
-            tag.getInt("Knowledge"),
-            tag.getInt("KnowledgeLevel"),
-            tag.getBoolean("Humanoid"),
-            tag.getBoolean("Injured"),
-            RecallLedger.State.valueOf(tag.getString("State")),
-            tag.getString("Dimension"),
-            BlockPos.of(tag.getLong("Pos")),
-            tag.hasUUID("Holder") ? tag.getUUID("Holder") : tag.getUUID("Dragon"),
-            tag.getLong("Generation"),
-            tag.getUUID("Token"),
-            tag.getCompound("Snapshot").copy()
+            tag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+            tag.read("Owner", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+            tag.getStringOr("Type", ""),
+            tag.getStringOr("Name", ""),
+            tag.getBooleanOr("Male", false),
+            tag.getIntOr("Age", 0),
+            tag.getIntOr("Knowledge", 0),
+            tag.getIntOr("KnowledgeLevel", 0),
+            tag.getBooleanOr("Humanoid", false),
+            tag.getBooleanOr("Injured", false),
+            RecallLedger.State.valueOf(tag.getStringOr("State", "")),
+            tag.getStringOr("Dimension", ""),
+            BlockPos.of(tag.getLongOr("Pos", 0L)),
+            tag.read("Holder", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? tag.read("Holder", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : tag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+            tag.getLongOr("Generation", 0L),
+            tag.read("Token", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
+            tag.getCompoundOrEmpty("Snapshot").copy()
         );
     }
 
     public static RecallLedger load(CompoundTag root, net.minecraft.core.HolderLookup.Provider provider) {
         RecallLedger recallledger = new RecallLedger();
 
-        for (Tag tag : root.getList("Dragons", 10)) {
+        for (Tag tag : root.getListOrEmpty("Dragons")) {
             try {
                 recallledger.put(decode((CompoundTag)tag));
             } catch (IllegalArgumentException illegalargumentexception1) {
             }
         }
 
-        for (Tag tag1 : root.getList("Pending", 10)) {
+        for (Tag tag1 : root.getListOrEmpty("Pending")) {
             CompoundTag compoundtag = (CompoundTag)tag1;
 
             try {
                 RecallLedger.Transfer recallledger$transfer = new RecallLedger.Transfer(
-                    compoundtag.getUUID("ID"), decode(compoundtag.getCompound("Before")), decode(compoundtag.getCompound("After"))
+                    compoundtag.read("ID", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(), decode(compoundtag.getCompoundOrEmpty("Before")), decode(compoundtag.getCompoundOrEmpty("After"))
                 );
                 recallledger.pending.put(recallledger$transfer.after().dragon(), recallledger$transfer);
             } catch (IllegalArgumentException illegalargumentexception) {
@@ -607,7 +616,7 @@ public final class RecallLedger extends SavedData {
 
         for (RecallLedger.Transfer recallledger$transfer : this.pending.values()) {
             CompoundTag compoundtag = new CompoundTag();
-            compoundtag.putUUID("ID", recallledger$transfer.id());
+            compoundtag.store("ID", net.minecraft.core.UUIDUtil.CODEC, recallledger$transfer.id());
             compoundtag.put("Before", encode(recallledger$transfer.before()));
             compoundtag.put("After", encode(recallledger$transfer.after()));
             listtag1.add(compoundtag);

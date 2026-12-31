@@ -19,7 +19,7 @@ final class LegArmorMesh {
 
     static Map<String, ArticulatedArmorMesh> vanilla() {
         ModelPart modelpart = LayerDefinition.create(HumanoidModel.createMesh(new CubeDeformation(0.6F), 0.0F), 64, 32).bakeRoot();
-        HumanoidModel<LivingEntity> humanoidmodel = new HumanoidModel(modelpart);
+        HumanoidModel<net.minecraft.client.renderer.entity.state.HumanoidRenderState> humanoidmodel = new HumanoidModel(modelpart);
         return pieces(humanoidmodel, humanoidmodel);
     }
 

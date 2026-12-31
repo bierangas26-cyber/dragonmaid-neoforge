@@ -1,6 +1,6 @@
 package com.example.dragonmaid.compat;
 
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -10,11 +10,10 @@ public final class NetBuf {
     private NetBuf() { }
 
     public static void writeComponent(FriendlyByteBuf buf, Component component) {
-        buf.writeUtf(Component.Serializer.toJson(component, RegistryAccess.EMPTY));
+        ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.encode(buf, component);
     }
 
     public static MutableComponent readComponent(FriendlyByteBuf buf) {
-        MutableComponent component = Component.Serializer.fromJson(buf.readUtf(), RegistryAccess.EMPTY);
-        return component == null ? Component.empty() : component;
+        return ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.decode(buf).copy();
     }
 }

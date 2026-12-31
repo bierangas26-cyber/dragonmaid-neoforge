@@ -3,11 +3,10 @@ package com.example.dragonmaid.client;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
-import software.bernie.geckolib.cache.object.GeoCube;
-import software.bernie.geckolib.cache.object.GeoQuad;
-import software.bernie.geckolib.cache.object.GeoVertex;
-import software.bernie.geckolib.loading.json.raw.FaceUV.Rotation;
-import software.bernie.geckolib.loading.object.BakedModelFactory.VertexSet;
+import com.geckolib.cache.model.cuboid.GeoCube;
+import com.geckolib.cache.model.GeoQuad;
+import com.geckolib.cache.model.GeoVertex;
+import com.geckolib.loading.definition.geometry.object.VertexSet;
 
 final class TailArmorMesh {
     private static final int[][] ISLANDS = new int[][]{
@@ -37,8 +36,8 @@ final class TailArmorMesh {
         for (GeoQuad geoquad : source.quads()) {
             if (geoquad != null) {
                 for (GeoVertex geovertex : geoquad.vertices()) {
-                    vector3f.min(geovertex.position());
-                    vector3f1.max(geovertex.position());
+                    vector3f.min(PoseGeometry.position(geovertex));
+                    vector3f1.max(PoseGeometry.position(geovertex));
                 }
             }
         }
@@ -58,43 +57,39 @@ final class TailArmorMesh {
                     default -> geoquad1.direction();
                 };
                 float[] afloat = rectangle(segment, direction);
-                GeoQuad geoquad2 = GeoQuad.build(
-                    vertexset.verticesForQuad(direction, true, false),
-                    afloat[0],
-                    afloat[1],
-                    afloat[2],
-                    afloat[3],
-                    Rotation.NONE,
-                    256.0F,
-                    128.0F,
-                    false,
-                    direction
-                );
+                GeoVertex[] corners = vertexset.verticesForQuad(direction, true, false);
+                GeoVertex[] uv = new GeoVertex[4];
+                for (int v = 0; v < 4; v++) {
+                    float u = (afloat[0] + (v == 0 || v == 3 ? afloat[2] : 0)) / 256F;
+                    float t = (afloat[1] + (v >= 2 ? afloat[3] : 0)) / 128F;
+                    uv[v] = corners[v].withUVs(u, t);
+                }
+                GeoQuad geoquad2 = new GeoQuad(uv, direction.getStepX(), direction.getStepY(), direction.getStepZ(), direction);
                 GeoVertex[] ageovertex = new GeoVertex[4];
 
                 for (int i = 0; i < 4; i++) {
-                    Vector3f vector3f2 = geoquad1.vertices()[i].position();
+                    Vector3f vector3f2 = PoseGeometry.position(geoquad1.vertices()[i]);
                     int j = vector3f2.x > vector3f3.x ? 1 : 0;
                     int k = vector3f2.y > vector3f3.y ? 1 : 0;
                     int l = vector3f2.z > vector3f3.z ? 1 : 0;
                     GeoVertex geovertex1 = corner(geoquad2, j, 1 - l, k);
                     ageovertex[i] = new GeoVertex(
-                        new Vector3f(vector3f2).add((float)(2 * j - 1) * 0.0075F, (float)(2 * k - 1) * 0.0075F, (float)(2 * l - 1) * 0.0075F),
+                        vector3f2.x + (2 * j - 1) * SHELL, vector3f2.y + (2 * k - 1) * SHELL, vector3f2.z + (2 * l - 1) * SHELL,
                         geovertex1.texU(),
                         geovertex1.texV()
                     );
                 }
 
-                ageoquad[i1] = new GeoQuad(ageovertex, new Vector3f(geoquad1.normal()), geoquad1.direction());
+                ageoquad[i1] = new GeoQuad(ageovertex, geoquad1.normalX(), geoquad1.normalY(), geoquad1.normalZ(), geoquad1.direction());
             }
         }
 
-        return new GeoCube(ageoquad, source.pivot(), source.rotation(), source.size(), source.inflate() + 0.0075F, source.mirror());
+        return new GeoCube(ageoquad, source.pivot(), source.rotation(), source.size());
     }
 
     private static GeoVertex corner(GeoQuad quad, int x, int y, int z) {
         for (GeoVertex geovertex : quad.vertices()) {
-            Vector3f vector3f = geovertex.position();
+            Vector3f vector3f = PoseGeometry.position(geovertex);
             if (vector3f.x == (float)x && vector3f.y == (float)y && vector3f.z == (float)z) {
                 return geovertex;
             }

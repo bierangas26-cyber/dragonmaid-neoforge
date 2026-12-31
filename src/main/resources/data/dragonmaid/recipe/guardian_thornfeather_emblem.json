@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "dragonmaid:warding_emblem"
-    },
-    {
-      "item": "dragonmaid:thornfeather_charm"
-    }
+    "dragonmaid:warding_emblem",
+    "dragonmaid:thornfeather_charm"
   ],
   "result": {
     "id": "dragonmaid:guardian_thornfeather_emblem",

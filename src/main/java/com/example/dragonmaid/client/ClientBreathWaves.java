@@ -41,7 +41,7 @@ public final class ClientBreathWaves {
     public static void accept(BreathWaveMessage message) {
         ClientLevel clientlevel = Minecraft.getInstance().level;
         syncLevel(clientlevel);
-        if (clientlevel != null && clientlevel.dimension().location().equals(message.dimension())) {
+        if (clientlevel != null && clientlevel.dimension().identifier().equals(message.dimension())) {
             if (BreathVisuals.near(message.fan().origin(), 64.0 + message.fan().range())) {
                 double d0 = (double)Math.max(0L, clientlevel.getGameTime() - message.gameTime()) * message.fan().speed();
                 if (!(d0 >= message.fan().range())) {
@@ -60,7 +60,7 @@ public final class ClientBreathWaves {
                         ACTIVE.remove(0);
                     }
 
-                    ACTIVE.add(new ClientBreathWaves.Front(message.fan(), message.ice(), d0, clientlevel.random.nextLong()));
+                    ACTIVE.add(new ClientBreathWaves.Front(message.fan(), message.ice(), d0, clientlevel.getRandom().nextLong()));
                 }
             }
         }
@@ -86,7 +86,7 @@ public final class ClientBreathWaves {
         ClientLevel clientlevel = Minecraft.getInstance().level;
         syncLevel(clientlevel);
         if (clientlevel != null
-            && clientlevel.dimension().location().equals(message.dimension())
+            && clientlevel.dimension().identifier().equals(message.dimension())
             && Math.abs(clientlevel.getGameTime() - message.gameTime()) <= 10L) {
             ClientBreathWaves.ImpactKey clientbreathwaves$impactkey = new ClientBreathWaves.ImpactKey(message.waveId(), message.gameTime());
             if (SEEN.putIfAbsent(clientbreathwaves$impactkey, clientlevel.getGameTime()) == null) {
@@ -177,7 +177,7 @@ public final class ClientBreathWaves {
                     ? Math.max(0.0, blockhitresult.getLocation().subtract(this.fan.origin()).dot(this.fan.forward()) - 0.1)
                     : this.fan.range();
                 this.hitPoints[cell] = blockhitresult.getLocation();
-                this.normals[cell] = this.blocked[cell] ? Vec3.atLowerCornerOf(blockhitresult.getDirection().getNormal()) : this.fan.forward().scale(-1.0);
+                this.normals[cell] = this.blocked[cell] ? Vec3.atLowerCornerOf(blockhitresult.getDirection().getUnitVec3i()) : this.fan.forward().scale(-1.0);
                 this.ready[cell] = true;
                 return true;
             }

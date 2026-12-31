@@ -1,5 +1,7 @@
 package com.example.dragonmaid.recall;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.data.HumanoidLife;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import com.iafenvoy.iceandfire.registry.IafDataComponents;
@@ -12,7 +14,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -46,8 +48,8 @@ public final class RecallHorn {
             if (!(itemstack.getItem() instanceof DragonHornItem) || itemstack.getCount() != 1 || !ItemStack.isSameItemSameComponents(stack, itemstack)) {
                 return InteractionResult.FAIL;
             } else if (HumanoidLife.isInjured(entitydragonbase)) {
-                if (!player.level().isClientSide) {
-                    player.displayClientMessage(Component.translatable("message.dragonmaid.injury_no_horn"), true);
+                if (!player.level().isClientSide()) {
+                    player.sendOverlayMessage(Component.translatable("message.dragonmaid.injury_no_horn"));
                 }
 
                 return InteractionResult.FAIL;
@@ -57,7 +59,7 @@ public final class RecallHorn {
                 || entitydragonbase.isVehicle()
                 || itemstack.has(IafDataComponents.DRAGON_HORN.get())
                 || StackNbt.hasTag(itemstack)
-                    && (!StackNbt.getTag(itemstack).getCompound("EntityTag").isEmpty() || !StackNbt.getTag(itemstack).getString("DragonHornEntityID").isEmpty())) {
+                    && (!StackNbt.getTag(itemstack).getCompoundOrEmpty("EntityTag").isEmpty() || !StackNbt.getTag(itemstack).getStringOr("DragonHornEntityID", "").isEmpty())) {
                 return InteractionResult.FAIL;
             } else {
                 if (!(player.level() instanceof ServerLevel serverlevel)) {
@@ -77,23 +79,24 @@ public final class RecallHorn {
                     InteractionResult commitFailure;
                     try {
                         CompoundTag compoundtag1 = new CompoundTag();
-                        if (entitydragonbase.save(compoundtag1)
-                            && compoundtag1.hasUUID("UUID")
-                            && entitydragonbase.getUUID().equals(compoundtag1.getUUID("UUID"))
+                        if (WorldData.save(entitydragonbase, compoundtag1)
+                            && compoundtag1.read("UUID", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+                            && entitydragonbase.getUUID().equals(compoundtag1.read("UUID", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())
                             && player.getItemInHand(hand) == itemstack
                             && !entitydragonbase.isRemoved()) {
                             recallledger$transfer = recallledger.prepareTransfer(
                                 entitydragonbase.getUUID(),
                                 RecallLedger.State.HORN,
-                                serverlevel.dimension().location().toString(),
+                                serverlevel.dimension().identifier().toString(),
                                 player.blockPosition(),
                                 entitydragonbase.getUUID(),
                                 compoundtag1
                             );
-                            CompoundTag compoundtag2 = StackNbt.getOrCreateTag(itemstack);
+                            CompoundTag compoundtag2 = StackNbt.getTag(itemstack);
                             compoundtag2.put("EntityTag", recallledger$transfer.after().snapshot().copy());
                             compoundtag2.putString("DragonHornEntityID", BuiltInRegistries.ENTITY_TYPE.getKey(entitydragonbase.getType()).toString());
                             writeReceipt(compoundtag2, recallledger$transfer.after());
+                            StackNbt.setTag(itemstack, compoundtag2);
                             flag = true;
                             if (player.getItemInHand(hand) != itemstack) {
                                 throw new IllegalStateException("The held horn changed during capture");
@@ -154,8 +157,8 @@ public final class RecallHorn {
     public static InteractionResult release(UseOnContext context) {
         ItemStack itemstack = context.getItemInHand();
         CompoundTag compoundtag = StackNbt.getTag(itemstack);
-        if (compoundtag != null && !compoundtag.getCompound("EntityTag").isEmpty()) {
-            EntityType<?> entitytype = (EntityType<?>)EntityType.byString(compoundtag.getString("DragonHornEntityID")).orElse(null);
+        if (compoundtag != null && !compoundtag.getCompoundOrEmpty("EntityTag").isEmpty()) {
+            EntityType<?> entitytype = (EntityType<?>)EntityType.byString(compoundtag.getStringOr("DragonHornEntityID", "")).orElse(null);
             if (entitytype != null && supportedType(entitytype)) {
                 if (context.getClickedFace() == Direction.UP && (context.getPlayer() == null || !context.getPlayer().isSpectator())) {
                     if (context.getLevel() instanceof ServerLevel serverlevel) {
@@ -165,7 +168,7 @@ public final class RecallHorn {
                         } catch (RuntimeException runtimeexception2) {
                             LoggerFactory.getLogger("DragonMaid/Recall").warn("Horn release is waiting for storage", runtimeexception2);
                             if (context.getPlayer() != null) {
-                                context.getPlayer().displayClientMessage(Component.translatable("message.dragonmaid.recall.busy"), true);
+                                context.getPlayer().sendOverlayMessage(Component.translatable("message.dragonmaid.recall.busy"));
                             }
 
                             return InteractionResult.FAIL;
@@ -174,8 +177,8 @@ public final class RecallHorn {
                         if (recallledger$entry == null) {
                             // 1.2.7: distinguish "expired" from "an interrupted transfer is being verified"
                             // and hand the check to the recovery transaction so it survives a relog.
-                            String message = compoundtag.getCompound("EntityTag").isEmpty() ? "horn_expired" : "horn_unverified";
-                            if (context.getPlayer() instanceof ServerPlayer serverPlayer && !compoundtag.getCompound("EntityTag").isEmpty()) {
+                            String message = compoundtag.getCompoundOrEmpty("EntityTag").isEmpty() ? "horn_expired" : "horn_unverified";
+                            if (context.getPlayer() instanceof ServerPlayer serverPlayer && !compoundtag.getCompoundOrEmpty("EntityTag").isEmpty()) {
                                 try {
                                     if (RecallHornRecovery.request(serverPlayer, itemstack)) {
                                         message = "horn_checking";
@@ -187,7 +190,7 @@ public final class RecallHorn {
                             }
 
                             if (context.getPlayer() != null) {
-                                context.getPlayer().displayClientMessage(Component.translatable("message.dragonmaid.recall." + message), true);
+                                context.getPlayer().sendOverlayMessage(Component.translatable("message.dragonmaid.recall." + message));
                             }
 
                             return InteractionResult.FAIL;
@@ -201,14 +204,14 @@ public final class RecallHorn {
 
                                 InteractionResult interactionresult;
                                 try {
-                                    if (!(entitytype.create(serverlevel) instanceof DragonBaseEntity entitydragonbase1)) {
+                                    if (!(entitytype.create(serverlevel, net.minecraft.world.entity.EntitySpawnReason.LOAD) instanceof DragonBaseEntity entitydragonbase1)) {
                                         return InteractionResult.FAIL;
                                     }
 
                                     entitydragonbase = entitydragonbase1;
-                                    entitydragonbase1.load(recallledger$entry.snapshot().copy());
+                                    WorldData.load(entitydragonbase1, recallledger$entry.snapshot().copy());
                                     entitydragonbase1.setUUID(recallledger$entry.dragon());
-                                    entitydragonbase1.absMoveTo(
+                                    entitydragonbase1.absSnapTo(
                                         (double)context.getClickedPos().getX() + 0.5,
                                         (double)(context.getClickedPos().getY() + 1),
                                         (double)context.getClickedPos().getZ() + 0.5,
@@ -216,11 +219,11 @@ public final class RecallHorn {
                                         0.0F
                                     );
                                     CompoundTag compoundtag1 = new CompoundTag();
-                                    if (entitydragonbase1.save(compoundtag1)) {
+                                    if (WorldData.save(entitydragonbase1, compoundtag1)) {
                                         recallledger$transfer = recallledger.prepareTransfer(
                                             recallledger$entry.dragon(),
                                             RecallLedger.State.WORLD,
-                                            serverlevel.dimension().location().toString(),
+                                            serverlevel.dimension().identifier().toString(),
                                             entitydragonbase1.blockPosition(),
                                             entitydragonbase1.getUUID(),
                                             compoundtag1
@@ -286,7 +289,7 @@ public final class RecallHorn {
     }
 
     static ServerLevel captureSource(ServerLevel level, RecallLedger.Transfer transfer) {
-        ResourceLocation resourcelocation = ResourceLocation.tryParse(transfer.before().dimension());
+        Identifier resourcelocation = Identifier.tryParse(transfer.before().dimension());
         return resourcelocation == null ? null : level.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, resourcelocation));
     }
 
@@ -308,7 +311,7 @@ public final class RecallHorn {
                     }
                 }
 
-                return serverlevel.areEntitiesLoaded(new ChunkPos(transfer.before().pos()).toLong())
+                return serverlevel.areEntitiesLoaded(ChunkPos.containing(transfer.before().pos()).pack())
                     ? RecallHorn.CaptureRecovery.READY
                     : RecallHorn.CaptureRecovery.WAIT;
             }
@@ -322,7 +325,7 @@ public final class RecallHorn {
             && serverlevel.getGameTime() % 20L == 0L
             && stack.getItem() instanceof DragonHornItem
             && StackNbt.hasTag(stack)
-            && !StackNbt.getTag(stack).getCompound("EntityTag").isEmpty()) {
+            && !StackNbt.getTag(stack).getCompoundOrEmpty("EntityTag").isEmpty()) {
             try {
                 observe(stack, serverlevel, carrier.blockPosition());
             } catch (RuntimeException runtimeexception) {
@@ -335,24 +338,24 @@ public final class RecallHorn {
         // 1.21.1 port: StackNbt.getTag() returns a COPY of CUSTOM_DATA (1.20.1 returned the live tag).
         // Everything written below (imported snapshot + DragonMaidRecall receipt) must be flushed back,
         // otherwise the horn receipt never persists and release() rejects the stored dragon.
-        CompoundTag compoundtag = StackNbt.getOrCreateTag(stack);
+        CompoundTag compoundtag = StackNbt.getTag(stack);
         if (compoundtag == null) {
             return null;
         } else {
-            CompoundTag compoundtag1 = compoundtag.getCompound("EntityTag");
-            if (!compoundtag1.isEmpty() && compoundtag1.hasUUID("Owner") && compoundtag1.hasUUID("UUID")) {
-                String s = compoundtag.getString("DragonHornEntityID");
+            CompoundTag compoundtag1 = compoundtag.getCompoundOrEmpty("EntityTag");
+            if (!compoundtag1.isEmpty() && compoundtag1.read("Owner", net.minecraft.core.UUIDUtil.CODEC).isPresent() && compoundtag1.read("UUID", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                String s = compoundtag.getStringOr("DragonHornEntityID", "");
                 EntityType<?> entitytype = (EntityType<?>)EntityType.byString(s).orElse(null);
                 if (entitytype != null && supportedType(entitytype)) {
-                    UUID uuid = compoundtag.hasUUID("EntityUUID") ? compoundtag.getUUID("EntityUUID") : compoundtag1.getUUID("UUID");
+                    UUID uuid = compoundtag.read("EntityUUID", net.minecraft.core.UUIDUtil.CODEC).isPresent() ? compoundtag.read("EntityUUID", net.minecraft.core.UUIDUtil.CODEC).orElseThrow() : compoundtag1.read("UUID", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
                     RecallLedger recallledger = RecallLedger.get(level);
                     RecallLedger.Entry recallledger$entry = recallledger.entry(uuid);
                     if (recallledger$entry == null) {
                         CompoundTag compoundtag2 = compoundtag1.copy();
-                        compoundtag2.putUUID("UUID", uuid);
+                        compoundtag2.store("UUID", net.minecraft.core.UUIDUtil.CODEC, uuid);
 
                         try {
-                            recallledger$entry = recallledger.importHorn(s, compoundtag2, level.dimension().location().toString(), pos);
+                            recallledger$entry = recallledger.importHorn(s, compoundtag2, level.dimension().identifier().toString(), pos);
                         } catch (RuntimeException runtimeexception1) {
                             LoggerFactory.getLogger("DragonMaid/Recall").warn("Legacy horn import is waiting for storage", runtimeexception1);
                             return null;
@@ -361,10 +364,11 @@ public final class RecallHorn {
                         if (recallledger$entry != null) {
                             compoundtag.put("EntityTag", recallledger$entry.snapshot().copy());
                             writeReceipt(compoundtag, recallledger$entry);
+                            StackNbt.setTag(stack, compoundtag);
                         }
                     }
 
-                    CompoundTag compoundtag3 = compoundtag.getCompound("DragonMaidRecall");
+                    CompoundTag compoundtag3 = compoundtag.getCompoundOrEmpty("DragonMaidRecall");
                     RecallLedger.Transfer recallledger$transfer = recallledger.pending(uuid);
                     if (recallledger$transfer != null
                         && recallledger$transfer.before().state() == RecallLedger.State.HORN
@@ -415,29 +419,30 @@ public final class RecallHorn {
 
     /** 1.2.7: the receipt check every horn path shares (1.2.0 inlined it three times, out of sync). */
     static boolean matchesReceipt(CompoundTag receipt, RecallLedger.Entry entry) {
-        return receipt.hasUUID("Dragon")
-            && entry.dragon().equals(receipt.getUUID("Dragon"))
-            && receipt.hasUUID("Token")
-            && entry.token().equals(receipt.getUUID("Token"))
-            && receipt.getLong("Generation") == entry.generation();
+        return receipt.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+            && entry.dragon().equals(receipt.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())
+            && receipt.read("Token", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+            && entry.token().equals(receipt.read("Token", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())
+            && receipt.getLongOr("Generation", 0L) == entry.generation();
     }
 
     private static void writeReceipt(CompoundTag horn, RecallLedger.Entry entry) {
         CompoundTag compoundtag = new CompoundTag();
-        compoundtag.putUUID("Dragon", entry.dragon());
+        compoundtag.store("Dragon", net.minecraft.core.UUIDUtil.CODEC, entry.dragon());
         compoundtag.putLong("Generation", entry.generation());
-        compoundtag.putUUID("Token", entry.token());
+        compoundtag.store("Token", net.minecraft.core.UUIDUtil.CODEC, entry.token());
         horn.put("DragonMaidRecall", compoundtag);
     }
 
     public static void clear(ItemStack stack) {
         // 1.21.1 port: getTag() hands back a copy, so these removes() were silently discarded and a
-        // stale horn could never be cleared. getOrCreateTag() writes every mutation back to the stack.
-        CompoundTag compoundtag = StackNbt.getOrCreateTag(stack);
+        // stale horn could never be cleared. Flush the updated compound after all removals.
+        CompoundTag compoundtag = StackNbt.getTag(stack);
         compoundtag.remove("DragonHornEntityID");
         compoundtag.remove("EntityTag");
         compoundtag.remove("EntityUUID");
         compoundtag.remove("DragonMaidRecall");
+        StackNbt.setTag(stack, compoundtag);
     }
 
     static enum CaptureRecovery {

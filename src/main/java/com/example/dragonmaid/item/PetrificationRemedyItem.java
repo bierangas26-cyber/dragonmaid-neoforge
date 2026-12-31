@@ -24,7 +24,7 @@ public final class PetrificationRemedyItem extends Item {
         return target instanceof StoneStatueEntity entitystonestatue ? DragonPetrification.restore(player, hand, entitystonestatue) : InteractionResult.PASS;
     }
 
-    public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.dragonmaid.petrification_remedy").withStyle(ChatFormatting.GRAY));
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltip, TooltipFlag flag) {
+        tooltip.accept(Component.translatable("tooltip.dragonmaid.petrification_remedy").withStyle(ChatFormatting.GRAY));
     }
 }

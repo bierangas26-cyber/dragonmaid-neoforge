@@ -6,18 +6,10 @@
     "FBI"
   ],
   "key": {
-    "B": {
-      "item": "dragonmaid:dragon_breath_emblem"
-    },
-    "L": {
-      "item": "dragonmaid:lightning_discharge_device"
-    },
-    "F": {
-      "item": "dragonmaid:steaming_drink"
-    },
-    "I": {
-      "item": "dragonmaid:icy_drink"
-    }
+    "B": "dragonmaid:dragon_breath_emblem",
+    "L": "dragonmaid:lightning_discharge_device",
+    "F": "dragonmaid:steaming_drink",
+    "I": "dragonmaid:icy_drink"
   },
   "result": {
     "id": "dragonmaid:ultimate_dragon_breath_device",

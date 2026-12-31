@@ -12,7 +12,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,7 +40,6 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = "dragonmaid")
 public final class RecallHornRecovery {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final TicketType<UUID> TICKET = TicketType.create("dragonmaid_horn_recovery", Comparator.<UUID>naturalOrder());
     private static final Map<Key, Request> REQUESTS = new HashMap<>();
 
     private RecallHornRecovery() {
@@ -48,13 +47,13 @@ public final class RecallHornRecovery {
 
     static boolean request(ServerPlayer player, ItemStack horn) {
         CompoundTag tag = StackNbt.getTag(horn);
-        CompoundTag receipt = tag == null ? new CompoundTag() : tag.getCompound("DragonMaidRecall");
-        if (!receipt.hasUUID("Dragon")) {
+        CompoundTag receipt = tag == null ? new CompoundTag() : tag.getCompoundOrEmpty("DragonMaidRecall");
+        if (!receipt.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
             return false;
         }
 
-        UUID dragon = receipt.getUUID("Dragon");
-        RecallLedger ledger = RecallLedger.get(player.serverLevel());
+        UUID dragon = receipt.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
+        RecallLedger ledger = RecallLedger.get(player.level());
         RecallLedger.Transfer transfer = ledger.pending(dragon);
         if (transfer == null) {
             return false;
@@ -75,26 +74,26 @@ public final class RecallHornRecovery {
             chunkEntry = transfer.after();
         }
 
-        MinecraftServer server = player.server;
+        MinecraftServer server = player.level().getServer();
         Key key = new Key(server, dragon);
         if (REQUESTS.containsKey(key) || ledger.isReserved(dragon)) {
             return true;
         }
 
-        ResourceLocation dimension = ResourceLocation.tryParse(chunkEntry.dimension());
+        Identifier dimension = Identifier.tryParse(chunkEntry.dimension());
         ServerLevel level = dimension == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, dimension));
         if (level == null || !ledger.reserveRecovery(dragon)) {
             return false;
         }
 
-        ChunkPos chunk = new ChunkPos(chunkEntry.pos());
+        ChunkPos chunk = ChunkPos.containing(chunkEntry.pos());
         try {
-            level.getChunkSource().addRegionTicket(TICKET, chunk, 2, dragon);
+            RecallTickets.acquire(level, chunk);
             REQUESTS.put(key, new Request(player, level, chunk, ledger, transfer, server.getTickCount() + RecallConfig.LOAD_TIMEOUT_TICKS.get()));
             return true;
         } catch (RuntimeException exception) {
             try {
-                level.getChunkSource().removeRegionTicket(TICKET, chunk, 2, dragon);
+                RecallTickets.release(level, chunk);
             } finally {
                 ledger.release(dragon);
             }
@@ -138,16 +137,13 @@ public final class RecallHornRecovery {
             finish(key, request);
             if (!request.player().isRemoved()) {
                 request.player()
-                    .displayClientMessage(
-                        Component.translatable(
+                    .sendOverlayMessage(Component.translatable(
                             switch (result) {
                                 case IN_HORN -> "message.dragonmaid.recall.horn_recovery_ready";
                                 case IN_WORLD -> "message.dragonmaid.recall.horn_recovery_world";
                                 default -> "message.dragonmaid.recall.horn_recovery_failed";
                             }
-                        ),
-                        true
-                    );
+                        ));
             }
         }
     }
@@ -159,7 +155,7 @@ public final class RecallHornRecovery {
             return Result.FAILED;
         }
 
-        if (!request.level().areEntitiesLoaded(request.chunk().toLong())) {
+        if (!request.level().areEntitiesLoaded(request.chunk().pack())) {
             return Result.WAIT;
         }
 
@@ -226,7 +222,7 @@ public final class RecallHornRecovery {
 
     private static void finish(Key key, Request request) {
         try {
-            request.level().getChunkSource().removeRegionTicket(TICKET, request.chunk(), 2, key.dragon());
+            RecallTickets.release(request.level(), request.chunk());
         } finally {
             request.ledger().release(key.dragon());
         }

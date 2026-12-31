@@ -34,8 +34,8 @@ public final class SpeciesBreathAccessoryItem extends DragonAccessoryItem {
         return this.canEquip(stack, dragon) ? (this.species == SpeciesBreathAccessoryItem.Species.LIGHTNING ? 0.1 : 0.15) : 0.0;
     }
 
-    public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.dragonmaid." + this.id + ".damage").withStyle(ChatFormatting.GRAY));
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> tooltip, TooltipFlag flag) {
+        tooltip.accept(Component.translatable("tooltip.dragonmaid." + this.id + ".damage").withStyle(ChatFormatting.GRAY));
     }
 
     public static enum Species {

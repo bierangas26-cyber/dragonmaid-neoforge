@@ -10,11 +10,11 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
 
-public final class KaishakuBladeRecipe extends ShapedRecipe {
+public final class KaishakuBladeRecipe extends CompanionRecipe {
     private final ShapedRecipe base;
 
     private KaishakuBladeRecipe(ShapedRecipe recipe) {
-        super(recipe.getGroup(), recipe.category(), recipe.pattern, recipe.getResultItem(RegistryAccess.EMPTY).copy(), recipe.showNotification());
+        super(recipe);
         this.base = recipe;
     }
 
@@ -24,8 +24,8 @@ public final class KaishakuBladeRecipe extends ShapedRecipe {
 
     @Override
     public boolean matches(CraftingInput grid, Level level) {
-        for (int i = 0; i <= grid.width() - this.getWidth(); i++) {
-            for (int j = 0; j <= grid.height() - this.getHeight(); j++) {
+        for (int i = 0; i <= grid.width() - base.getWidth(); i++) {
+            for (int j = 0; j <= grid.height() - base.getHeight(); j++) {
                 if (this.matchesAt(grid, i, j)) {
                     return true;
                 }
@@ -40,10 +40,10 @@ public final class KaishakuBladeRecipe extends ShapedRecipe {
             for (int j = 0; j < grid.width(); j++) {
                 int k = j - offsetX;
                 int l = i - offsetY;
-                Ingredient ingredient = k >= 0 && k < this.getWidth() && l >= 0 && l < this.getHeight()
-                    ? (Ingredient)this.getIngredients().get(l * this.getWidth() + k)
-                    : Ingredient.EMPTY;
-                if (!ingredient.test(grid.getItem(i * grid.width() + j))) {
+                Ingredient ingredient = k >= 0 && k < base.getWidth() && l >= 0 && l < base.getHeight()
+                    ? base.getIngredients().get(l * base.getWidth() + k).orElse(null)
+                    : null;
+                if (ingredient == null ? !grid.getItem(i * grid.width() + j).isEmpty() : !ingredient.test(grid.getItem(i * grid.width() + j))) {
                     return false;
                 }
             }
@@ -53,27 +53,13 @@ public final class KaishakuBladeRecipe extends ShapedRecipe {
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<KaishakuBladeRecipe> getSerializer() {
         return ModRecipes.KAISHAKU_BLADE.get();
     }
 
-    public static final class Serializer implements RecipeSerializer<KaishakuBladeRecipe> {
-        public static final MapCodec<KaishakuBladeRecipe> CODEC =
-            RecipeSerializer.SHAPED_RECIPE.codec().xmap(KaishakuBladeRecipe::new, KaishakuBladeRecipe::base);
-        public static final StreamCodec<RegistryFriendlyByteBuf, KaishakuBladeRecipe> STREAM_CODEC =
-            RecipeSerializer.SHAPED_RECIPE.streamCodec().map(KaishakuBladeRecipe::new, KaishakuBladeRecipe::base);
-
-        public Serializer() {
-        }
-
-        @Override
-        public MapCodec<KaishakuBladeRecipe> codec() {
-            return CODEC;
-        }
-
-        @Override
-        public StreamCodec<RegistryFriendlyByteBuf, KaishakuBladeRecipe> streamCodec() {
-            return STREAM_CODEC;
-        }
+    public static RecipeSerializer<KaishakuBladeRecipe> serializer() {
+        return new RecipeSerializer<>(
+            ShapedRecipe.MAP_CODEC.xmap(KaishakuBladeRecipe::new, KaishakuBladeRecipe::base),
+            ShapedRecipe.STREAM_CODEC.map(KaishakuBladeRecipe::new, KaishakuBladeRecipe::base));
     }
 }

@@ -1,5 +1,7 @@
 package com.example.dragonmaid.recall;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidLife;
 import com.example.dragonmaid.item.ModItems;
@@ -71,8 +73,8 @@ public final class RecallDragonPetrification {
     }
 
     public static boolean isEligibleDragon(DragonBaseEntity dragon) {
-        boolean flag = dragon.isTame() && dragon.getOwnerUUID() != null;
-        boolean flag1 = !dragon.isTame() && dragon.getOwnerUUID() == null && DragonForms.isHumanoid(dragon);
+        boolean flag = dragon.isTame() && WorldData.ownerId(dragon) != null;
+        boolean flag1 = !dragon.isTame() && WorldData.ownerId(dragon) == null && DragonForms.isHumanoid(dragon);
         return (flag || flag1) && !DragonForms.state(dragon).dragonmaid$isExecuted() && (!dragon.isModelDead() || HumanoidLife.isInjured(dragon));
     }
 
@@ -84,12 +86,12 @@ public final class RecallDragonPetrification {
             CompoundTag compoundtag = null;
 
             try {
-                compoundtag = entitydragonbase.saveWithoutId(new CompoundTag());
+                compoundtag = WorldData.snapshot(entitydragonbase);
                 compoundtag.remove("Passengers");
                 CompoundTag compoundtag1 = compoundtag.copy();
                 CompoundTag compoundtag2 = new CompoundTag();
-                compoundtag2.putUUID("Dragon", entitydragonbase.getUUID());
-                compoundtag2.putUUID("Token", uuid);
+                compoundtag2.store("Dragon", net.minecraft.core.UUIDUtil.CODEC, entitydragonbase.getUUID());
+                compoundtag2.store("Token", net.minecraft.core.UUIDUtil.CODEC, uuid);
                 compoundtag2.putInt("Version", 1);
                 compoundtag1.put("DragonMaidPetrification", compoundtag2);
                 entitystonestatue.setTrappedTag(compoundtag1);
@@ -119,7 +121,7 @@ public final class RecallDragonPetrification {
                 if (!petrificationledger.active(entitydragonbase.getUUID()) && petrificationledger.reserve(entitydragonbase.getUUID())) {
                     PetrificationLedger.Entry petrificationledger$entry = petrificationledger.entry(entitydragonbase.getUUID());
                     RecallLedger recallledger = RecallLedger.get(serverlevel);
-                    boolean flag = entitydragonbase.getOwnerUUID() != null;
+                    boolean flag = WorldData.ownerId(entitydragonbase) != null;
                     boolean flag1 = false;
                     RecallLedger.Transfer recallledger$transfer = null;
                     boolean flag2 = false;
@@ -139,12 +141,12 @@ public final class RecallDragonPetrification {
                                 return false;
                             }
 
-                            CompoundTag compoundtag = entity.saveWithoutId(new CompoundTag());
+                            CompoundTag compoundtag = WorldData.snapshot(entity);
                             compoundtag.putString("id", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
                             recallledger$transfer = recallledger.prepareTransfer(
                                 entitydragonbase.getUUID(),
                                 RecallLedger.State.STONE,
-                                serverlevel.dimension().location().toString(),
+                                serverlevel.dimension().identifier().toString(),
                                 entity.blockPosition(),
                                 entity.getUUID(),
                                 compoundtag
@@ -255,9 +257,9 @@ public final class RecallDragonPetrification {
     public static void preventDuplicateDragon(EntityJoinLevelEvent event) {
         if (event.getLevel() instanceof ServerLevel serverlevel) {
             if (event.getEntity() instanceof StoneStatueEntity entitystonestatue) {
-                CompoundTag compoundtag = entitystonestatue.getTrappedTag().getCompound("DragonMaidPetrification");
-                if (compoundtag.hasUUID("Dragon") && compoundtag.hasUUID("Token")) {
-                    UUID uuid = compoundtag.getUUID("Dragon");
+                CompoundTag compoundtag = entitystonestatue.getTrappedTag().getCompoundOrEmpty("DragonMaidPetrification");
+                if (compoundtag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent() && compoundtag.read("Token", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                    UUID uuid = compoundtag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
                     RecallLedger recallledger = RecallLedger.get(serverlevel);
                     RecallLedger.Entry recallledger$entry1 = recallledger.entry(uuid);
                     if (recallledger$entry1 != null) {
@@ -274,11 +276,11 @@ public final class RecallDragonPetrification {
                     PetrificationLedger.Entry petrificationledger$entry = PetrificationLedger.get(serverlevel).entry(uuid);
                     if (petrificationledger$entry != null
                         && petrificationledger$entry.active()
-                        && petrificationledger$entry.token().equals(compoundtag.getUUID("Token"))) {
-                        if (recallledger$entry1 == null && petrificationledger$entry.snapshot().hasUUID("Owner")) {
+                        && petrificationledger$entry.token().equals(compoundtag.read("Token", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())) {
+                        if (recallledger$entry1 == null && petrificationledger$entry.snapshot().read("Owner", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
                             recallledger$entry1 = recallledger.observeStone(
                                 uuid,
-                                petrificationledger$entry.snapshot().getUUID("Owner"),
+                                petrificationledger$entry.snapshot().read("Owner", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
                                 petrificationledger$entry.type(),
                                 petrificationledger$entry.snapshot(),
                                 entitystonestatue
@@ -313,7 +315,7 @@ public final class RecallDragonPetrification {
     }
 
     public static InteractionResult restore(Player player, InteractionHand hand, StoneStatueEntity statue) {
-        if (player.level().isClientSide) {
+        if (player.level().isClientSide()) {
             return InteractionResult.SUCCESS;
         } else {
             if (player.level() instanceof ServerLevel serverlevel
@@ -322,8 +324,8 @@ public final class RecallDragonPetrification {
                 && !player.isSpectator()
                 && player.getItemInHand(hand).is((Item)ModItems.PETRIFICATION_REMEDY.get())
                 && inReach(player, statue)) {
-                CompoundTag compoundtag1 = statue.getTrappedTag().getCompound("DragonMaidPetrification");
-                if (!statue.getTrappedTag().contains("DragonMaidPetrification", 10)) {
+                CompoundTag compoundtag1 = statue.getTrappedTag().getCompoundOrEmpty("DragonMaidPetrification");
+                if (!WorldData.contains(statue.getTrappedTag(), "DragonMaidPetrification", 10)) {
                     return fail(
                         player,
                         statue.getTrappedEntityType() != IafEntities.FIRE_DRAGON.get()
@@ -334,19 +336,19 @@ public final class RecallDragonPetrification {
                     );
                 }
 
-                if (compoundtag1.hasUUID("Dragon") && compoundtag1.hasUUID("Token")) {
-                    UUID uuid = compoundtag1.getUUID("Dragon");
+                if (compoundtag1.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent() && compoundtag1.read("Token", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                    UUID uuid = compoundtag1.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow();
                     PetrificationLedger petrificationledger = PetrificationLedger.get(serverlevel);
                     PetrificationLedger.Entry petrificationledger$entry = petrificationledger.entry(uuid);
                     if (petrificationledger$entry != null
                         && petrificationledger$entry.active()
-                        && petrificationledger$entry.token().equals(compoundtag1.getUUID("Token"))) {
+                        && petrificationledger$entry.token().equals(compoundtag1.read("Token", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())) {
                         RecallLedger recallledger = RecallLedger.get(serverlevel);
                         RecallLedger.Entry recallledger$entry = recallledger.entry(uuid);
-                        if (recallledger$entry == null && petrificationledger$entry.snapshot().hasUUID("Owner")) {
+                        if (recallledger$entry == null && petrificationledger$entry.snapshot().read("Owner", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
                             recallledger$entry = recallledger.observeStone(
                                 uuid,
-                                petrificationledger$entry.snapshot().getUUID("Owner"),
+                                petrificationledger$entry.snapshot().read("Owner", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
                                 petrificationledger$entry.type(),
                                 petrificationledger$entry.snapshot(),
                                 statue
@@ -384,22 +386,22 @@ public final class RecallDragonPetrification {
                             }
 
                             EntityType<?> entitytype = (EntityType<?>)EntityType.byString(petrificationledger$entry.type()).orElse(null);
-                            if (!((entitytype == null ? null : entitytype.create(serverlevel)) instanceof DragonBaseEntity entitydragonbase1)) {
+                            if (!((entitytype == null ? null : entitytype.create(serverlevel, net.minecraft.world.entity.EntitySpawnReason.LOAD)) instanceof DragonBaseEntity entitydragonbase1)) {
                                 return fail(player, "corrupt");
                             }
 
                             entitydragonbase = entitydragonbase1;
-                            entitydragonbase1.load(petrificationledger$entry.snapshot().copy());
-                            if (statue.getTrappedTag().contains("Hunger", 3)) {
-                                entitydragonbase1.setHunger(statue.getTrappedTag().getInt("Hunger"));
+                            WorldData.load(entitydragonbase1, petrificationledger$entry.snapshot().copy());
+                            if (WorldData.contains(statue.getTrappedTag(), "Hunger", 3)) {
+                                entitydragonbase1.setHunger(statue.getTrappedTag().getIntOr("Hunger", 0));
                             }
 
                             if (!uuid.equals(entitydragonbase1.getUUID()) || !protects(entitydragonbase1)) {
                                 return fail(player, "corrupt");
                             }
 
-                            entitydragonbase1.setHealth(Math.min(entitydragonbase1.getMaxHealth(), petrificationledger$entry.snapshot().getFloat("Health")));
-                            entitydragonbase1.moveTo(statue.getX(), statue.getY(), statue.getZ(), statue.getYRot(), 0.0F);
+                            entitydragonbase1.setHealth(Math.min(entitydragonbase1.getMaxHealth(), petrificationledger$entry.snapshot().getFloatOr("Health", 0F)));
+                            entitydragonbase1.snapTo(statue.getX(), statue.getY(), statue.getZ(), statue.getYRot(), 0.0F);
                             entitydragonbase1.yBodyRot = entitydragonbase1.yBodyRotO = entitydragonbase1.yHeadRot = entitydragonbase1.yHeadRotO = statue.getYRot();
                             entitydragonbase1.setDeltaMovement(Vec3.ZERO);
                             entitydragonbase1.fallDistance = 0.0F;
@@ -409,12 +411,12 @@ public final class RecallDragonPetrification {
                             }
 
                             if (recallledger$entry != null) {
-                                CompoundTag compoundtag = entitydragonbase1.saveWithoutId(new CompoundTag());
+                                CompoundTag compoundtag = WorldData.snapshot(entitydragonbase1);
                                 compoundtag.putString("id", petrificationledger$entry.type());
                                 recallledger$transfer = recallledger.prepareTransfer(
                                     uuid,
                                     RecallLedger.State.WORLD,
-                                    serverlevel.dimension().location().toString(),
+                                    serverlevel.dimension().identifier().toString(),
                                     entitydragonbase1.blockPosition(),
                                     uuid,
                                     compoundtag
@@ -465,7 +467,7 @@ public final class RecallDragonPetrification {
                                 0.0
                             );
                             serverlevel.playSound(null, entitydragonbase1.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.0F);
-                            player.displayClientMessage(Component.translatable("message.dragonmaid.petrification.success"), true);
+                            player.sendOverlayMessage(Component.translatable("message.dragonmaid.petrification.success"));
                             targetGone = InteractionResult.CONSUME;
                         } catch (RuntimeException runtimeexception3) {
                             if (!flag) {
@@ -539,7 +541,7 @@ public final class RecallDragonPetrification {
         Player player = context.getPlayer();
         if (player == null || context.getClickedFace() != Direction.UP) {
             return InteractionResult.FAIL;
-        } else if (context.getLevel().isClientSide) {
+        } else if (context.getLevel().isClientSide()) {
             return InteractionResult.SUCCESS;
         } else if (!(context.getLevel() instanceof ServerLevel serverlevel)) {
             return InteractionResult.FAIL;
@@ -549,12 +551,12 @@ public final class RecallDragonPetrification {
                 // 1.21.1: the statue payload is an IafDataComponents.STONE_STATUS component now.
                 StoneStatusComponent stoneStatus = itemstack.get(IafDataComponents.STONE_STATUS.get());
                 CompoundTag compoundtag = stoneStatus == null ? new CompoundTag() : stoneStatus.nbt().copy();
-                CompoundTag compoundtag1 = compoundtag.getCompound("StatueEntityTag").getCompound("DragonMaidPetrification");
-                if (compoundtag1.hasUUID("Dragon") && compoundtag1.hasUUID("Token")) {
-                    PetrificationLedger.Entry petrificationledger$entry = PetrificationLedger.get(serverlevel).entry(compoundtag1.getUUID("Dragon"));
+                CompoundTag compoundtag1 = compoundtag.getCompoundOrEmpty("StatueEntityTag").getCompoundOrEmpty("DragonMaidPetrification");
+                if (compoundtag1.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent() && compoundtag1.read("Token", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
+                    PetrificationLedger.Entry petrificationledger$entry = PetrificationLedger.get(serverlevel).entry(compoundtag1.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
                     if (petrificationledger$entry != null
                         && petrificationledger$entry.active()
-                        && petrificationledger$entry.token().equals(compoundtag1.getUUID("Token"))) {
+                        && petrificationledger$entry.token().equals(compoundtag1.read("Token", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())) {
                         RecallLedger recallledger = RecallLedger.get(serverlevel);
                         RecallLedger.Entry recallledger$entry = recallledger.entry(petrificationledger$entry.dragon());
                         if (recallledger$entry == null
@@ -568,14 +570,14 @@ public final class RecallDragonPetrification {
                                 }
                             }
 
-                            StoneStatueEntity entitystonestatue = (StoneStatueEntity)((EntityType)IafEntities.STONE_STATUE.get()).create(serverlevel);
+                            StoneStatueEntity entitystonestatue = (StoneStatueEntity)((EntityType)IafEntities.STONE_STATUE.get()).create(serverlevel, net.minecraft.world.entity.EntitySpawnReason.LOAD);
                             if (entitystonestatue == null) {
                                 return fail(player, "blocked");
                             } else {
-                                entitystonestatue.readAdditionalSaveData(compoundtag);
+                                entitystonestatue.readAdditionalSaveData(WorldData.input(entitystonestatue, compoundtag));
                                 entitystonestatue.setTrappedEntityTypeString(petrificationledger$entry.type());
                                 float f = player.getYRot() + 180.0F;
-                                entitystonestatue.moveTo(
+                                entitystonestatue.snapTo(
                                     (double)context.getClickedPos().getX() + 0.5,
                                     (double)(context.getClickedPos().getY() + 1),
                                     (double)context.getClickedPos().getZ() + 0.5,
@@ -596,18 +598,18 @@ public final class RecallDragonPetrification {
                                 if (!clearSpace(serverlevel, entitystonestatue, aabb)) {
                                     return fail(player, "blocked");
                                 } else {
-                                    if (recallledger$entry == null && petrificationledger$entry.snapshot().hasUUID("Owner")) {
+                                    if (recallledger$entry == null && petrificationledger$entry.snapshot().read("Owner", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
                                         recallledger$entry = recallledger.observeStone(
                                             petrificationledger$entry.dragon(),
-                                            petrificationledger$entry.snapshot().getUUID("Owner"),
+                                            petrificationledger$entry.snapshot().read("Owner", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(),
                                             petrificationledger$entry.type(),
                                             petrificationledger$entry.snapshot(),
                                             entitystonestatue
                                         );
                                         stampRecallStatue(entitystonestatue, recallledger$entry);
                                         compoundtag1.putLong("RecallGeneration", recallledger$entry.generation());
-                                        compoundtag1.putUUID("RecallToken", recallledger$entry.token());
-                                        compoundtag.getCompound("StatueEntityTag").put("DragonMaidPetrification", compoundtag1);
+                                        compoundtag1.store("RecallToken", net.minecraft.core.UUIDUtil.CODEC, recallledger$entry.token());
+                                        compoundtag.getCompoundOrEmpty("StatueEntityTag").put("DragonMaidPetrification", compoundtag1);
                                         // 1.21.1: write the refreshed payload back into the data component.
                                         itemstack.set(
                                             IafDataComponents.STONE_STATUS.get(),
@@ -625,12 +627,12 @@ public final class RecallDragonPetrification {
                                         InteractionResult suppressed;
                                         try {
                                             if (recallledger$entry != null) {
-                                                CompoundTag compoundtag2 = entitystonestatue.saveWithoutId(new CompoundTag());
+                                                CompoundTag compoundtag2 = WorldData.snapshot(entitystonestatue);
                                                 compoundtag2.putString("id", BuiltInRegistries.ENTITY_TYPE.getKey(entitystonestatue.getType()).toString());
                                                 recallledger$transfer = recallledger.prepareTransfer(
                                                     petrificationledger$entry.dragon(),
                                                     RecallLedger.State.STONE,
-                                                    serverlevel.dimension().location().toString(),
+                                                    serverlevel.dimension().identifier().toString(),
                                                     entitystonestatue.blockPosition(),
                                                     entitystonestatue.getUUID(),
                                                     compoundtag2
@@ -715,17 +717,17 @@ public final class RecallDragonPetrification {
     public static void stampRecallStatue(StoneStatueEntity statue, RecallLedger.Entry entry) {
         RecallTracking.stamp(statue, entry);
         CompoundTag compoundtag = statue.getTrappedTag().copy();
-        CompoundTag compoundtag1 = compoundtag.getCompound("DragonMaidPetrification");
+        CompoundTag compoundtag1 = compoundtag.getCompoundOrEmpty("DragonMaidPetrification");
         compoundtag1.putLong("RecallGeneration", entry.generation());
-        compoundtag1.putUUID("RecallToken", entry.token());
+        compoundtag1.store("RecallToken", net.minecraft.core.UUIDUtil.CODEC, entry.token());
         compoundtag.put("DragonMaidPetrification", compoundtag1);
         statue.setTrappedTag(compoundtag);
     }
 
     private static boolean markerMatches(CompoundTag marker, RecallLedger.Entry entry) {
-        return marker.hasUUID("RecallToken")
-            && marker.getUUID("RecallToken").equals(entry.token())
-            && marker.getLong("RecallGeneration") == entry.generation();
+        return marker.read("RecallToken", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+            && marker.read("RecallToken", net.minecraft.core.UUIDUtil.CODEC).orElseThrow().equals(entry.token())
+            && marker.getLongOr("RecallGeneration", 0L) == entry.generation();
     }
 
     public static boolean validRecallStatue(StoneStatueEntity statue, RecallLedger.Entry entry) {
@@ -733,17 +735,17 @@ public final class RecallDragonPetrification {
             && entry.state() == RecallLedger.State.STONE
             && statue.getUUID().equals(entry.holder())
             && RecallTracking.matches(statue, entry)) {
-            CompoundTag compoundtag = statue.getTrappedTag().getCompound("DragonMaidPetrification");
-            if (compoundtag.hasUUID("Dragon")
-                && entry.dragon().equals(compoundtag.getUUID("Dragon"))
-                && compoundtag.hasUUID("Token")
+            CompoundTag compoundtag = statue.getTrappedTag().getCompoundOrEmpty("DragonMaidPetrification");
+            if (compoundtag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+                && entry.dragon().equals(compoundtag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())
+                && compoundtag.read("Token", net.minecraft.core.UUIDUtil.CODEC).isPresent()
                 && markerMatches(compoundtag, entry)) {
                 PetrificationLedger.Entry petrificationledger$entry = PetrificationLedger.get(serverlevel).entry(entry.dragon());
                 return petrificationledger$entry != null
                     && petrificationledger$entry.active()
-                    && petrificationledger$entry.token().equals(compoundtag.getUUID("Token"))
-                    && petrificationledger$entry.snapshot().hasUUID("Owner")
-                    && entry.owner().equals(petrificationledger$entry.snapshot().getUUID("Owner"));
+                    && petrificationledger$entry.token().equals(compoundtag.read("Token", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())
+                    && petrificationledger$entry.snapshot().read("Owner", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+                    && entry.owner().equals(petrificationledger$entry.snapshot().read("Owner", net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
             }
 
             return false;
@@ -754,11 +756,11 @@ public final class RecallDragonPetrification {
 
     public static StoneStatueEntity createRecallStatue(ServerLevel level, RecallLedger.Entry entry) {
         if (entry.state() == RecallLedger.State.STONE && !entry.snapshot().isEmpty()) {
-            StoneStatueEntity entitystonestatue = (StoneStatueEntity)((EntityType)IafEntities.STONE_STATUE.get()).create(level);
+            StoneStatueEntity entitystonestatue = (StoneStatueEntity)((EntityType)IafEntities.STONE_STATUE.get()).create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
             if (entitystonestatue == null) {
                 return null;
             } else {
-                entitystonestatue.load(entry.snapshot().copy());
+                WorldData.load(entitystonestatue, entry.snapshot().copy());
                 entitystonestatue.setUUID(entry.holder());
                 stampRecallStatue(entitystonestatue, entry);
                 repairPreparedPetrification(entitystonestatue, entry);
@@ -776,21 +778,21 @@ public final class RecallDragonPetrification {
                 && recallledger$transfer.before().state() == RecallLedger.State.WORLD
                 && recallledger$transfer.after().state() == RecallLedger.State.STONE) {
                 CompoundTag compoundtag = statue.getTrappedTag();
-                CompoundTag compoundtag1 = compoundtag.getCompound("DragonMaidPetrification");
-                if (compoundtag1.hasUUID("Dragon")
-                    && compoundtag1.hasUUID("Token")
-                    && entry.dragon().equals(compoundtag1.getUUID("Dragon"))
-                    && compoundtag.hasUUID("Owner")
-                    && entry.owner().equals(compoundtag.getUUID("Owner"))) {
+                CompoundTag compoundtag1 = compoundtag.getCompoundOrEmpty("DragonMaidPetrification");
+                if (compoundtag1.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+                    && compoundtag1.read("Token", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+                    && entry.dragon().equals(compoundtag1.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())
+                    && compoundtag.read("Owner", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+                    && entry.owner().equals(compoundtag.read("Owner", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())) {
                     PetrificationLedger petrificationledger = PetrificationLedger.get(serverlevel);
                     PetrificationLedger.Entry petrificationledger$entry = petrificationledger.entry(entry.dragon());
                     if (petrificationledger$entry == null
                         || !petrificationledger$entry.active()
-                        || !petrificationledger$entry.token().equals(compoundtag1.getUUID("Token"))) {
+                        || !petrificationledger$entry.token().equals(compoundtag1.read("Token", net.minecraft.core.UUIDUtil.CODEC).orElseThrow())) {
                         CompoundTag compoundtag2 = compoundtag.copy();
                         compoundtag2.remove("DragonMaidPetrification");
                         petrificationledger.capture(
-                            new PetrificationLedger.Entry(entry.dragon(), compoundtag1.getUUID("Token"), entry.type(), compoundtag2, true)
+                            new PetrificationLedger.Entry(entry.dragon(), compoundtag1.read("Token", net.minecraft.core.UUIDUtil.CODEC).orElseThrow(), entry.type(), compoundtag2, true)
                         );
                         petrificationledger.flush();
                     }
@@ -801,10 +803,10 @@ public final class RecallDragonPetrification {
 
     public static void prepareRecalledStatue(StoneStatueEntity statue) {
         if (statue.level() instanceof ServerLevel serverlevel) {
-            CompoundTag compoundtag1 = statue.getTrappedTag().getCompound("DragonMaidPetrification");
-            if (compoundtag1.hasUUID("Dragon")) {
+            CompoundTag compoundtag1 = statue.getTrappedTag().getCompoundOrEmpty("DragonMaidPetrification");
+            if (compoundtag1.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
                 RecallLedger recallledger = RecallLedger.get(serverlevel);
-                RecallLedger.Entry recallledger$entry = recallledger.entry(compoundtag1.getUUID("Dragon"));
+                RecallLedger.Entry recallledger$entry = recallledger.entry(compoundtag1.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
                 if (recallledger$entry != null && validRecallStatue(statue, recallledger$entry)) {
                     PetrificationLedger petrificationledger = PetrificationLedger.get(serverlevel);
                     PetrificationLedger.Entry petrificationledger$entry = petrificationledger.entry(recallledger$entry.dragon());
@@ -842,10 +844,10 @@ public final class RecallDragonPetrification {
                 if (serverlevel.getServer() == event.getServer()) {
                     JOINED.remove(entitystonestatue);
                     if (!entitystonestatue.isRemoved() && serverlevel.getEntity(entitystonestatue.getUUID()) == entitystonestatue) {
-                        CompoundTag compoundtag = entitystonestatue.getTrappedTag().getCompound("DragonMaidPetrification");
-                        if (compoundtag.hasUUID("Dragon")) {
+                        CompoundTag compoundtag = entitystonestatue.getTrappedTag().getCompoundOrEmpty("DragonMaidPetrification");
+                        if (compoundtag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
                             RecallLedger recallledger = RecallLedger.get(serverlevel);
-                            RecallLedger.Entry recallledger$entry = recallledger.entry(compoundtag.getUUID("Dragon"));
+                            RecallLedger.Entry recallledger$entry = recallledger.entry(compoundtag.read("Dragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow());
                             if (recallledger$entry != null
                                 && !recallledger.isReserved(recallledger$entry.dragon())
                                 && validRecallStatue(entitystonestatue, recallledger$entry)) {
@@ -887,8 +889,8 @@ public final class RecallDragonPetrification {
     }
 
     private static boolean clearSpace(ServerLevel level, Entity entity, AABB box) {
-        return box.minY >= (double)level.getMinBuildHeight()
-            && box.maxY <= (double)level.getMaxBuildHeight()
+        return box.minY >= (double)level.getMinY()
+            && box.maxY <= (double)level.getMaxY() + 1
             && level.getWorldBorder().isWithinBounds(box)
             && !level.getBlockCollisions(entity, box.deflate(1.0E-4)).iterator().hasNext();
     }
@@ -911,7 +913,7 @@ public final class RecallDragonPetrification {
     }
 
     private static InteractionResult fail(Player player, String reason) {
-        player.displayClientMessage(Component.translatable("message.dragonmaid.petrification." + reason), true);
+        player.sendOverlayMessage(Component.translatable("message.dragonmaid.petrification." + reason));
         return InteractionResult.FAIL;
     }
 

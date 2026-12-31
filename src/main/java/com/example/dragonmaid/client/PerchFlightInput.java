@@ -6,7 +6,7 @@ import com.example.dragonmaid.network.PerchFlightInputMessage;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import java.lang.ref.WeakReference;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.Input;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -18,7 +18,7 @@ import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
  * 1.2: 骑龙「栖息飞行」的客户端输入采样。
  *
  * <p>1.20.1 Forge 用 {@code MovementInputUpdateEvent}；1.21.1 NeoForge 同名事件在
- * {@code net.neoforged.neoforge.client.event} 下。{@code Input} 的 SRG 字段对应官方名：
+ * {@code net.neoforged.neoforge.client.event} 下。{@code ClientInput} 的 SRG 字段对应官方名：
  * {@code f_108572_ -> jumping}、{@code f_108573_ -> shiftKeyDown}；
  * {@code m_91080_ -> screen}、{@code m_20160_ -> isVehicle()}、{@code m_20197_ -> getPassengers()}。
  */
@@ -34,10 +34,10 @@ public final class PerchFlightInput {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void read(MovementInputUpdateEvent event) {
         if (event.getEntity() instanceof LocalPlayer player) {
-            Input input = event.getInput();
+            ClientInput input = event.getInput();
             boolean available = Minecraft.getInstance().screen == null;
-            boolean jump = available && input.jumping;
-            boolean shift = available && input.shiftKeyDown;
+            boolean jump = available && input.keyPresses.jump();
+            boolean shift = available && input.keyPresses.shift();
             if (previousPlayer.get() != player) {
                 previousPlayer = new WeakReference<>(player);
                 sent = -1;

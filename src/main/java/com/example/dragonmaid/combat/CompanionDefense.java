@@ -1,5 +1,7 @@
 package com.example.dragonmaid.combat;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.compat.CompanionRelations;
 import com.example.dragonmaid.data.DragonForms;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
@@ -90,12 +92,12 @@ public final class CompanionDefense {
     }
 
     private static boolean valid(DragonBaseEntity dragon, CompanionDefense.Threat threat) {
-        if (threat != null && recent(threat, dragon.level()) && dragon.level() instanceof ServerLevel serverlevel) {
+        if (threat != null && !threat.victim.equals(dragon.getUUID()) && recent(threat, dragon.level()) && dragon.level() instanceof ServerLevel serverlevel) {
             Entity entity = serverlevel.getEntity(threat.victim);
             if (entity == null) {
                 return true;
             } else {
-                if (entity instanceof LivingEntity livingentity && CompanionRelations.protectedOwners(livingentity).contains(dragon.getOwnerUUID())) {
+                if (entity instanceof LivingEntity livingentity && CompanionRelations.protectedOwners(livingentity).contains(WorldData.ownerId(dragon))) {
                     return true;
                 }
 
@@ -113,7 +115,7 @@ public final class CompanionDefense {
     }
 
     public static boolean isThreat(DragonBaseEntity dragon, LivingEntity attacker) {
-        if (dragon.getOwnerUUID() == null) {
+        if (WorldData.ownerId(dragon) == null) {
             return false;
         } else {
             if (attacker instanceof Mob mob) {
@@ -121,7 +123,7 @@ public final class CompanionDefense {
                 if (livingentity != null
                     && livingentity.isAlive()
                     && livingentity.level() == dragon.level()
-                    && CompanionRelations.protectedOwners(livingentity).contains(dragon.getOwnerUUID())) {
+                    && CompanionRelations.protectedOwners(livingentity).contains(WorldData.ownerId(dragon))) {
                     return true;
                 }
             }
@@ -157,7 +159,6 @@ public final class CompanionDefense {
             && !dragon.isPassenger()
             && dragon.getControllingPassenger() == null
             && !GorgonEntity.isStoneMob(dragon)
-            && !DragonForms.state(dragon).dragonmaid$isRecoveryRest()
             && dragon.getOwner() instanceof Player player
             && player.isAlive()
             && !player.isSpectator()

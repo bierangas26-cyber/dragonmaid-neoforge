@@ -18,7 +18,7 @@ abstract class MiniatureMeleeSelectionMixin {
    private void dragonmaid$preferWingsOnGround(CallbackInfo ci) {
       DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
       if (dragon.onGround()
-         && !dragon.level().isClientSide
+         && !dragon.level().isClientSide()
          && MiniatureForm.isMatureMini(dragon)
          && !dragon.isPassenger()
          && !dragon.isFlying()

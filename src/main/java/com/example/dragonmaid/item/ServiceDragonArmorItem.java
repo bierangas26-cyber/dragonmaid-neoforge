@@ -7,6 +7,7 @@ import com.iafenvoy.iceandfire.entity.FireDragonEntity;
 import com.iafenvoy.iceandfire.entity.IceDragonEntity;
 import com.iafenvoy.iceandfire.item.DragonArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.DyedItemColor;
 
 /**
  * 1.2.7: four decorative dragon armor sets on top of the original silver "service" armor.
@@ -16,11 +17,27 @@ import net.minecraft.world.item.ItemStack;
  * into {@link DragonArmorMaterial} + {@link DragonArmorPart}, and this repo already maps the old
  * 0..3 slot index onto {@code DragonArmorPart.values()}.
  */
-public final class ServiceDragonArmorItem extends DragonArmorItem {
+public class ServiceDragonArmorItem extends DragonArmorItem {
     private final Style style;
 
-    public ServiceDragonArmorItem(int dragonSlot) {
-        this(Style.SERVICE, dragonSlot);
+    public static final int UNDYED_COLOR = 0xFFFFFF;
+
+    public static int dyeColor(ItemStack stack) {
+        return stack.getItem() instanceof Dyeable armor ? armor.getColor(stack) : UNDYED_COLOR;
+    }
+
+    public static final class Dyeable extends ServiceDragonArmorItem {
+        public Dyeable(int slot) {
+            super(Style.SERVICE, slot);
+        }
+
+        public int getColor(ItemStack stack) {
+            return DyedItemColor.getOrDefault(stack, UNDYED_COLOR) & UNDYED_COLOR;
+        }
+
+        public boolean hasCustomColor(ItemStack stack) {
+            return stack.has(net.minecraft.core.component.DataComponents.DYED_COLOR);
+        }
     }
 
     public ServiceDragonArmorItem(Style style, int dragonSlot) {
@@ -37,9 +54,6 @@ public final class ServiceDragonArmorItem extends DragonArmorItem {
         }
     }
 
-    public String getDescriptionId() {
-        return this.getOrCreateDescriptionId();
-    }
 
     public Style style() {
         return this.style;

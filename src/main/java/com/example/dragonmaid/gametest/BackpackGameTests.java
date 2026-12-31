@@ -6,13 +6,10 @@ import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.DragonState;
 import com.example.dragonmaid.inventory.DragonBagFeeding;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * 1.2 dragon backpack (DragonStorage / DragonBagFeeding) coverage.
@@ -22,14 +19,11 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
  * automatic eating of a hungry dragon from its bag. The accessory screen itself is
  * client code and is not exercised here.</p>
  */
-@GameTestHolder("dragonmaid")
-@PrefixGameTestTemplate(false)
 public final class BackpackGameTests {
     private BackpackGameTests() {
     }
 
     /** A hungry dragon eats exactly one item out of its unlocked bag slot and gains hunger. */
-    @GameTest(template = GameTestSupport.TEMPLATE, timeoutTicks = 200)
     public static void bagAutoFeedsHungryDragon(GameTestHelper helper) {
         ServerPlayer owner = GameTestSupport.mockPlayer(helper);
         DragonBaseEntity dragon = null;
@@ -61,7 +55,6 @@ public final class BackpackGameTests {
     }
 
     /** Pickup mode cycles OFF -> MATCHING -> ALL; filtering and insertion follow the mode. */
-    @GameTest(template = GameTestSupport.TEMPLATE, timeoutTicks = 200)
     public static void pickupModeCycleAndFiltering(GameTestHelper helper) {
         ServerPlayer owner = GameTestSupport.mockPlayer(helper);
         DragonBaseEntity dragon = null;
@@ -121,7 +114,6 @@ public final class BackpackGameTests {
     }
 
     /** A tamed dragon with no knowledge has no bag slots and must not swallow inserted items. */
-    @GameTest(template = GameTestSupport.TEMPLATE, timeoutTicks = 200)
     public static void knowledgeGatesBagSlots(GameTestHelper helper) {
         ServerPlayer owner = GameTestSupport.mockPlayer(helper);
         DragonBaseEntity dragon = null;

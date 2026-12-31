@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "dragonmaid:has_dragon",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "dragonmaid:item/trinity_dragon_gem"
+    },
+    "entries": [
+      {
+        "threshold": 1,
+        "model": {
+          "type": "minecraft:model",
+          "model": "dragonmaid:item/trinity_dragon_gem_active"
+        }
+      }
+    ]
+  }
+}

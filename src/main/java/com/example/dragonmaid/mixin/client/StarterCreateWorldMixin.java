@@ -1,5 +1,6 @@
 package com.example.dragonmaid.mixin.client;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.example.dragonmaid.client.StarterCompanionScreen;
 import com.example.dragonmaid.client.StarterWorldOptions;
 import com.example.dragonmaid.starter.StarterConfig;
@@ -7,7 +8,7 @@ import com.example.dragonmaid.starter.StarterSettings;
 import com.example.dragonmaid.starter.StarterWorldData;
 import java.io.IOException;
 import java.util.Optional;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -27,29 +28,12 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.network.chat.MutableComponent;
 
 /**
- * 1.2.7 "开局伙伴选择"：在新建世界界面追加一个入口按钮，并在世界目录创建完成后把
- * {@link StarterSettings} 落成 {@code data/dragonmaid_starting_companion.dat}。
- *
- * <p>1.21.1 的 {@link CreateWorldScreen} 结构（逐项核对过源码）：</p>
- * <ul>
- *   <li>字段 {@code private final TabManager tabManager}（1.20.1 的 {@code f_267424_}）仍在；
- *       {@code getCurrentTab()} 返回 {@link net.minecraft.client.gui.components.tabs.Tab}。</li>
- *   <li>标签页仍是 {@link GridLayoutTab}，其 {@code protected final GridLayout layout} 未变。</li>
- *   <li>"重新排布"方法为 {@code public void repositionElements()}（1.20.1 的 {@code m_267719_}）。</li>
- *   <li>{@code private Optional<LevelStorageAccess> createNewWorldDirectory()} 仍在，
- *       世界根目录用 {@code getLevelPath(LevelResource.ROOT)} 取（{@link StarterWorldData#writeNewWorld}
- *       会再拼一个 {@code data/}）。</li>
- * </ul>
- *
- * <p>与上游的差异（1.21.1 适配）：</p>
- * <ul>
- *   <li>{@code LevelResource.f_78182_} 不再靠 SRG 猜，直接写 {@code LevelResource.ROOT}。</li>
- *   <li>{@code Screen#width/height/minecraft/children()} 都还是同名成员，不做改动。</li>
- *   <li>注入点方法名沿用官方名，mixin 配置无 refmap（NeoForge 1.21.x 跑官方名）。</li>
- * </ul>
+ * Keep the selection on this screen while the user switches tabs and edits their world.
+ * In 26.1 the directory factory is static. Its caller still owns the chosen settings and
+ * can write them before the world loader takes over the new storage access.
  */
 @Mixin({CreateWorldScreen.class})
 public abstract class StarterCreateWorldMixin extends Screen implements StarterWorldOptions {
@@ -88,11 +72,23 @@ public abstract class StarterCreateWorldMixin extends Screen implements StarterW
     @Override
     public void dragonmaid$starter(StarterSettings settings) {
         this.dragonmaid$starterSettings = settings.copy();
+        this.dragonmaid$refreshEntry();
     }
 
     @Override
     public Button dragonmaid$starterEntry() {
         return this.dragonmaid$entry;
+    }
+
+    @Unique
+    private void dragonmaid$refreshEntry() {
+        if (this.dragonmaid$entry != null) {
+            boolean enabled = this.dragonmaid$starter().enabled;
+            MutableComponent label = Component.translatable(enabled ? "starter.dragonmaid.entry.enabled" : "starter.dragonmaid.entry.disabled");
+            boolean compact = this.dragonmaid$entry.getWidth() == 24;
+            this.dragonmaid$entry.setMessage(compact ? Component.literal(enabled ? "DM+" : "DM-") : label);
+            this.dragonmaid$entry.setTooltip(compact ? Tooltip.create(label) : null);
+        }
     }
 
     @Inject(method = {"init"}, at = {@At("TAIL")})
@@ -111,10 +107,11 @@ public abstract class StarterCreateWorldMixin extends Screen implements StarterW
             }
 
             Button entry = Button
-                .builder(Component.translatable("starter.dragonmaid.entry"), b -> this.minecraft.setScreen(new StarterCompanionScreen((CreateWorldScreen) (Object) this)))
+                .builder(Component.empty(), b -> this.minecraft.setScreen(new StarterCompanionScreen((CreateWorldScreen) (Object) this)))
                 .width(210)
                 .build();
             this.dragonmaid$entry = entry;
+            this.dragonmaid$refreshEntry();
             this.dragonmaid$entryX = Integer.MIN_VALUE;
             layout.addChild(entry, row, 0);
             this.addRenderableWidget(entry);
@@ -143,8 +140,8 @@ public abstract class StarterCreateWorldMixin extends Screen implements StarterW
         return true;
     }
 
-    @Inject(method = {"render"}, at = {@At("HEAD")})
-    private void dragonmaid$avoidExternalButtons(GuiGraphics graphics, int mouseX, int mouseY, float partial, CallbackInfo ci) {
+    @Inject(method = {"extractRenderState"}, at = {@At("HEAD")})
+    private void dragonmaid$avoidExternalButtons(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partial, CallbackInfo ci) {
         Button entry = this.dragonmaid$entry;
         if (entry == null || !this.children().contains(entry)) {
             return;
@@ -164,8 +161,7 @@ public abstract class StarterCreateWorldMixin extends Screen implements StarterW
                             entry.setWidth(w);
                             entry.setX(x);
                             entry.setY(y);
-                            entry.setMessage(w == 24 ? Component.literal("DM") : Component.translatable("starter.dragonmaid.entry"));
-                            entry.setTooltip(Tooltip.create(Component.translatable("starter.dragonmaid.entry")));
+                            this.dragonmaid$refreshEntry();
                             placed = true;
                             break;
                         }
@@ -183,11 +179,11 @@ public abstract class StarterCreateWorldMixin extends Screen implements StarterW
         this.dragonmaid$entryWidth = entry.getWidth();
     }
 
-    @Inject(method = {"createNewWorldDirectory"}, at = {@At("RETURN")}, cancellable = true)
-    private void dragonmaid$saveStarter(CallbackInfoReturnable<Optional<LevelStorageAccess>> cir) {
-        Optional<LevelStorageAccess> access = cir.getReturnValue();
+    @ModifyExpressionValue(method = "createNewWorld", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/screens/worldselection/CreateWorldScreen;createNewWorldDirectory(Lnet/minecraft/client/Minecraft;Ljava/lang/String;Ljava/nio/file/Path;)Ljava/util/Optional;"))
+    private Optional<LevelStorageAccess> dragonmaid$saveStarter(Optional<LevelStorageAccess> access) {
         if (access.isEmpty() || !StarterConfig.showEntry()) {
-            return;
+            return access;
         }
 
         try {
@@ -198,8 +194,11 @@ public abstract class StarterCreateWorldMixin extends Screen implements StarterW
                 settings,
                 this.minecraft.getUser().getProfileId()
             );
+            return access;
         } catch (IOException exception) {
-            throw new IllegalStateException("Could not save starting companion options", exception);
+            access.get().safeClose();
+            org.slf4j.LoggerFactory.getLogger("DragonMaidStarter").error("Could not save starting companion options", exception);
+            return Optional.empty();
         }
     }
 }

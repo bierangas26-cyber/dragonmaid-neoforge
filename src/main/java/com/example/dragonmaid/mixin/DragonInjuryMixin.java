@@ -1,5 +1,6 @@
 package com.example.dragonmaid.mixin;
 
+import net.minecraft.server.level.ServerLevel;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidLife;
 import com.example.dragonmaid.data.InjuryRecovery;
@@ -51,16 +52,16 @@ public abstract class DragonInjuryMixin extends TamableAnimal {
         }
     }
 
-    @Inject(remap = false, method = {"hurt"},
+    @Inject(remap = false, method = {"hurtServer"},
         at = {@At("HEAD")},
         cancellable = true)
-    private void dragonmaid$zeroHealthProtection(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    private void dragonmaid$zeroHealthProtection(ServerLevel level, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         if (HumanoidLife.isInjured((DragonBaseEntity)(Object)this) && this.getHealth() <= 0.0F) {
             cir.setReturnValue(false);
         }
     }
 
-    @Redirect(remap = false, method = {"hurt", "isAlliedTo"},
+    @Redirect(remap = false, method = {"hurtServer", "considersEntityAsAlly"},
         at = @At(
             value = "INVOKE",
             target = "Lcom/iafenvoy/iceandfire/entity/DragonBaseEntity;isModelDead()Z"
@@ -71,7 +72,7 @@ public abstract class DragonInjuryMixin extends TamableAnimal {
 
     public void heal(float amount) {
         if (HumanoidLife.isInjured((DragonBaseEntity)(Object)this)) {
-            if (!this.level().isClientSide) {
+            if (!this.level().isClientSide()) {
                 float f = EventHooks.onLivingHeal(this, amount);
                 if (f > 0.0F) {
                     this.setHealth(this.getHealth() + f);
@@ -98,7 +99,7 @@ public abstract class DragonInjuryMixin extends TamableAnimal {
     @Inject(remap = false, method = {"tick"},
         at = {@At("TAIL")})
     private void dragonmaid$recover(CallbackInfo ci) {
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             InjuryRecovery.tick((DragonBaseEntity)(Object)this);
         }
     }

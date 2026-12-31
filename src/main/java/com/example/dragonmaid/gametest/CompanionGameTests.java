@@ -15,20 +15,14 @@ import com.iafenvoy.iceandfire.data.DragonColor;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import com.iafenvoy.iceandfire.world.DragonSummoning;
 import java.util.UUID;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder("dragonmaid")
-@PrefixGameTestTemplate(false)
 public final class CompanionGameTests {
-    @GameTest(template = GameTestSupport.TEMPLATE)
     public static void handSyncHandlesEmptySlots(GameTestHelper helper) {
         var level = helper.getLevel();
-        var dragon = IafEntities.ICE_DRAGON.get().create(level);
+        var dragon = IafEntities.ICE_DRAGON.get().create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
         DragonForms.state(dragon).dragonmaid$setKnowledgeLevel(3);
         var hands = DragonHands.inventory(dragon);
         for (int mask = 0; mask < 4; mask++) {
@@ -52,7 +46,6 @@ public final class CompanionGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = GameTestSupport.TEMPLATE)
     public static void trinityGemKeepsModeAndRebindsAfterDeath(GameTestHelper helper) {
         var player = GameTestSupport.mockPlayer(helper);
         DragonBaseEntity first = null;
@@ -80,7 +73,6 @@ public final class CompanionGameTests {
         }
     }
 
-    @GameTest(template = GameTestSupport.TEMPLATE)
     public static void starterSettingsCreateAllVariants(GameTestHelper helper) {
         var owner = UUID.randomUUID();
         var settings = new StarterSettings();
@@ -95,7 +87,7 @@ public final class CompanionGameTests {
                 helper.assertTrue(copy.enabled && !copy.accessories.get(0).isEmpty(), "settings lost accessory");
                 var dragon = copy.create(helper.getLevel(), owner);
                 var state = DragonForms.state(dragon);
-                helper.assertTrue(owner.equals(dragon.getOwnerUUID()) && dragon.isTame(), "starter missing owner");
+                helper.assertTrue(owner.equals(com.example.dragonmaid.compat.WorldData.ownerId(dragon)) && dragon.isTame(), "starter missing owner");
                 helper.assertTrue(state.dragonmaid$isHumanoid() && state.dragonmaid$getKnowledgeLevel() == 1,
                     "starter form or knowledge mismatch");
                 helper.assertTrue(dragon.getAgeInDays() == 75 && dragon.getName().getString().equals("Frost"),

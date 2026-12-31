@@ -7,18 +7,10 @@
     "FFF"
   ],
   "key": {
-    "N": {
-      "item": "minecraft:nether_star"
-    },
-    "B": {
-      "item": "iceandfire:dragon_bone_block"
-    },
-    "G": {
-      "item": "dragonmaid:trinity_dragon_gem"
-    },
-    "F": {
-      "tag": "dragonmaid:dragonforge_bricks"
-    }
+    "N": "minecraft:nether_star",
+    "B": "iceandfire:dragon_bone_block",
+    "G": "dragonmaid:trinity_dragon_gem",
+    "F": "#dragonmaid:dragonforge_bricks"
   },
   "result": {
     "id": "dragonmaid:dragon_recall_altar",

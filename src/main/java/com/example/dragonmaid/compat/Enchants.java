@@ -3,7 +3,7 @@ package com.example.dragonmaid.compat;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
@@ -15,17 +15,17 @@ public final class Enchants {
 
     private static Registry<Enchantment> registry() {
         var server = ServerLifecycleHooks.getCurrentServer();
-        return server == null ? null : server.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        return server == null ? null : server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
     }
 
-    public static boolean contains(ResourceLocation id) {
+    public static boolean contains(Identifier id) {
         Registry<Enchantment> registry = registry();
         return registry != null && registry.containsKey(id);
     }
 
-    public static Enchantment get(ResourceLocation id) {
+    public static Enchantment get(Identifier id) {
         Registry<Enchantment> registry = registry();
-        return registry == null ? null : registry.get(id);
+        return registry == null ? null : registry.getValue(id);
     }
 
     public static boolean isCurse(Enchantment enchantment) {

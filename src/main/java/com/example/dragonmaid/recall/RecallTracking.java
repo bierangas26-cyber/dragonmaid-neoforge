@@ -1,5 +1,7 @@
 package com.example.dragonmaid.recall;
 
+import com.example.dragonmaid.compat.WorldData;
+
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidLife;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
@@ -52,20 +54,20 @@ public final class RecallTracking {
     }
 
     public static void stamp(CompoundTag snapshot, RecallLedger.Entry entry) {
-        CompoundTag compoundtag = snapshot.getCompound("NeoForgeData");
+        CompoundTag compoundtag = snapshot.getCompoundOrEmpty("NeoForgeData");
         stampData(compoundtag, entry);
         snapshot.put("NeoForgeData", compoundtag);
     }
 
     private static void stampData(CompoundTag data, RecallLedger.Entry entry) {
         data.putLong("DragonMaidRecallGeneration", entry.generation());
-        data.putUUID("DragonMaidRecallToken", entry.token());
-        data.putUUID("DragonMaidRecallDragon", entry.dragon());
+        data.store("DragonMaidRecallToken", net.minecraft.core.UUIDUtil.CODEC, entry.token());
+        data.store("DragonMaidRecallDragon", net.minecraft.core.UUIDUtil.CODEC, entry.dragon());
     }
 
     /** True when the entity carries a recall token at all (valid or stale). */
     public static boolean hasToken(Entity entity) {
-        return entity.getPersistentData().hasUUID("DragonMaidRecallToken");
+        return entity.getPersistentData().read("DragonMaidRecallToken", net.minecraft.core.UUIDUtil.CODEC).isPresent();
     }
 
     /**
@@ -87,15 +89,15 @@ public final class RecallTracking {
     }
 
     public static boolean matches(CompoundTag snapshot, RecallLedger.Entry entry) {
-        return matchesData(snapshot.getCompound("NeoForgeData"), entry);
+        return matchesData(snapshot.getCompoundOrEmpty("NeoForgeData"), entry);
     }
 
     private static boolean matchesData(CompoundTag data, RecallLedger.Entry entry) {
-        return data.hasUUID("DragonMaidRecallToken")
-            && data.getUUID("DragonMaidRecallToken").equals(entry.token())
-            && data.getLong("DragonMaidRecallGeneration") == entry.generation()
-            && data.hasUUID("DragonMaidRecallDragon")
-            && data.getUUID("DragonMaidRecallDragon").equals(entry.dragon());
+        return data.read("DragonMaidRecallToken", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+            && data.read("DragonMaidRecallToken", net.minecraft.core.UUIDUtil.CODEC).orElseThrow().equals(entry.token())
+            && data.getLongOr("DragonMaidRecallGeneration", 0L) == entry.generation()
+            && data.read("DragonMaidRecallDragon", net.minecraft.core.UUIDUtil.CODEC).isPresent()
+            && data.read("DragonMaidRecallDragon", net.minecraft.core.UUIDUtil.CODEC).orElseThrow().equals(entry.dragon());
     }
 
     public static boolean authorized(Entity entity, UUID dragon) {
@@ -144,7 +146,7 @@ public final class RecallTracking {
         if (event.getLevel() instanceof ServerLevel serverlevel
             && event.getEntity() instanceof DragonBaseEntity entitydragonbase
             && supported(entitydragonbase)
-            && entitydragonbase.getOwnerUUID() != null) {
+            && WorldData.ownerId(entitydragonbase) != null) {
             RecallLedger recallledger = RecallLedger.get(serverlevel);
             RecallLedger.Entry recallledger$entry = recallledger.entry(entitydragonbase.getUUID());
             if (RecallDragonPetrification.isRestoring(entitydragonbase)) {
@@ -154,7 +156,7 @@ public final class RecallTracking {
             if (recallledger$entry != null
                 && recallledger$entry.state() == RecallLedger.State.WORLD
                 && recallledger$entry.generation() == 0L
-                && !entitydragonbase.getPersistentData().hasUUID("DragonMaidRecallToken")) {
+                && !entitydragonbase.getPersistentData().read("DragonMaidRecallToken", net.minecraft.core.UUIDUtil.CODEC).isPresent()) {
                 stamp(entitydragonbase, recallledger$entry);
             }
 
@@ -196,7 +198,7 @@ public final class RecallTracking {
         if (!event.isCanceled()
             && event.getEntity() instanceof DragonBaseEntity entitydragonbase
             && supported(entitydragonbase)
-            && entitydragonbase.getOwnerUUID() != null
+            && WorldData.ownerId(entitydragonbase) != null
             && !HumanoidLife.isInjured(entitydragonbase)) {
             executed(entitydragonbase);
         }
@@ -271,7 +273,7 @@ public final class RecallTracking {
     public static boolean rescueVoid(DragonBaseEntity dragon) {
         if (dragon.level() instanceof ServerLevel serverlevel
             && supported(dragon)
-            && dragon.getOwnerUUID() != null
+            && WorldData.ownerId(dragon) != null
             && !DragonForms.state(dragon).dragonmaid$isExecuted()
             && (dragon.isAlive() || HumanoidLife.isInjured(dragon))) {
             RecallLedger recallledger = RecallLedger.get(serverlevel);
@@ -294,11 +296,11 @@ public final class RecallTracking {
                 dragon.getNavigation().stop();
                 recallledger.observe(dragon);
                 CompoundTag compoundtag = new CompoundTag();
-                if (dragon.save(compoundtag)) {
+                if (WorldData.save(dragon, compoundtag)) {
                     recallledger$transfer = recallledger.prepareTransfer(
                         dragon.getUUID(),
                         RecallLedger.State.VOID,
-                        serverlevel.dimension().location().toString(),
+                        serverlevel.dimension().identifier().toString(),
                         dragon.blockPosition(),
                         dragon.getUUID(),
                         compoundtag

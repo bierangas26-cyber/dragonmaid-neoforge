@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.example.dragonmaid.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "mixins": [
     "DragonChargeMixin",
     "DragonDetailsMenuMixin",
@@ -29,7 +29,6 @@
     "MiniatureVariantCombatMixin",
     "MiniatureIceCombatMixin",
     "MiniatureTerrainBreathMixin",
-    "MiniatureVoiceMixin",
     "PerchFloatingCheckMixin",
     "PerchPlayerTravelMixin",
     "PerchReleaseMessageMixin",
@@ -54,14 +53,24 @@
     "StoneStatueItemMixin",
     "DragonFlightRestReturnMixin",
     "DragonMountRelogMixin",
-    "LongswordExplosionMixin",
     "LongswordUseSequenceMixin",
     "PlayerDragonPanelMixin",
     "PlayerHumanoidFlightMixin",
     "PlayerLongswordSweepMixin",
-    "RiderJumpAccessor"
+    "RiderJumpAccessor",
+    "BoneSealAnvilMixin",
+    "BuckthornBaitBreathMixin",
+    "BuckthornVariantAttackMixin",
+    "DragonNativeBreathSealMixin",
+    "DragonOwnerHurtGoalMixin",
+    "DragonVoiceMixin",
+    "FireDragonLavaMixin",
+    "LivingSealElytraMixin",
+    "MountedDragonInventoryMixin",
+    "PlayerLivingSealMixin"
   ],
   "client": [
+    "client.ClientInputAccessor",
     "client.DragonPreviewScaleMixin",
     "client.DragonDetailsScreenMixin",
     "client.HumanoidStatueMixin",
@@ -70,9 +79,6 @@
     "client.PatchouliEntryTitleMixin",
     "client.HumanoidShadowMixin",
     "client.ServiceDragonArmorMixin",
-    "client.StatueCompositeRenderTypeAccessor",
-    "client.StatueCompositeStateAccessor",
-    "client.StatueTextureStateInvoker",
     "client.CreativeGemSlotAccessor",
     "client.MiniatureDragonRenderMixin",
     "client.PerchWingAnimatorMixin",
@@ -93,14 +99,19 @@
     "client.PlayerKatanaModelMixin",
     "client.StarterGridAccessor",
     "client.StarterGridCellInvoker",
-    "client.StarterPreviewLivingRenderMixin",
-    "client.StarterPreviewNameMixin",
     "client.StarterTabAccessor",
-    "client.WingRenderTypeAccessor",
     "client.StarterCreateWorldMixin",
-    "client.ForgeConfigWorldLoadMixin"
+    "client.ForgeConfigWorldLoadMixin",
+    "client.BoneSealAnvilScreenMixin",
+    "client.DragonInjuryTextureMixin",
+    "client.HumanoidDragonVoiceSoundMixin",
+    "client.LivingSealCreativeFlightMixin",
+    "client.PerchedDragonPickMixin",
+    "client.PlayerKatanaHeldItemMixin",
+    "client.HumanoidDragonRenderMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "plugin": "com.example.dragonmaid.compat.MiracleRoadSoulMixinPlugin"
 }

@@ -3,7 +3,9 @@ package com.example.dragonmaid.client;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.menu.AccessoryMenu;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
-import net.minecraft.client.gui.GuiGraphics;
+import com.iafenvoy.iceandfire.item.DragonArmorItem;
+import com.iafenvoy.iceandfire.registry.IafItems;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -13,18 +15,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
-/**
- * 1.2: 龙装备/仓库界面改为 252x232 布局（左侧人形预览、右侧玩家背包、底部手部槽位 71/72）。
- *
- * <p>1.20.1 -> 1.21.1 适配点：
- * <ul>
- *   <li>{@code InventoryScreen.renderEntityInInventoryFollowsMouse} 的签名从
- *       {@code (g, x, y, size, mouseOffsetX, mouseOffsetY, entity)} 变为
- *       {@code (g, x0, y0, x1, y1, size, yOffset, mouseX, mouseY, entity)}：
- *       这里用 1.2 画出的预览框 (8,18)-(72,127) 作为剪刀/定位框，鼠标传绝对坐标。</li>
- *   <li>菜单槽位布局与 1.2 一致：0-4 装备、5-7 饰品、8-34 仓库、35-70 玩家背包、71-72 双手。</li>
- * </ul>
- */
+/** Slots 0–4 hold armor, 5–9 accessories, 10–36 storage, 37–72 player inventory and 73–74 held items. */
 public final class AccessoryScreen extends AbstractContainerScreen<AccessoryMenu> {
     private static final String[] PICKUP_KEYS = new String[]{"all", "off", "matching"};
     private Button knowledge;
@@ -32,9 +23,7 @@ public final class AccessoryScreen extends AbstractContainerScreen<AccessoryMenu
     private Button pickup;
 
     public AccessoryScreen(AccessoryMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title);
-        this.imageWidth = 252;
-        this.imageHeight = 232;
+        super(menu, inventory, title, 252, 232);
     }
 
     protected void init() {
@@ -53,16 +42,20 @@ public final class AccessoryScreen extends AbstractContainerScreen<AccessoryMenu
             )
         );
         this.addRenderableWidget(DragonScreenTabs.currentPage(i, this.topPos + 56, "button.dragonmaid.accessories"));
+        this.addRenderableWidget(
+            DragonScreenTabs.relationship(i, this.topPos + 104, b -> this.minecraft.gameMode.handleInventoryButtonClick(((AccessoryMenu)this.menu).containerId, 6))
+        );
+        this.addRenderableWidget(DragonScreenTabs.battle(i, this.topPos + 128, ((AccessoryMenu)this.menu)::dragon));
         this.transform = (Button)this.addRenderableWidget(
             DragonScreenTabs.button(
-                i, this.topPos + 96, "button.dragonmaid.to_human", b -> this.minecraft.gameMode.handleInventoryButtonClick(((AccessoryMenu)this.menu).containerId, 3)
+                i, this.topPos + 80, "button.dragonmaid.to_human", b -> this.minecraft.gameMode.handleInventoryButtonClick(((AccessoryMenu)this.menu).containerId, 3)
             )
         );
         this.pickup = (Button)this.addRenderableWidget(
-            DragonScreenTabs.button(
+            PartnerArt.pickup(
                 this.leftPos + 176,
-                this.topPos + 40,
-                "button.dragonmaid.pickup.off",
+                this.topPos + 57,
+                Component.translatable("button.dragonmaid.pickup.off"),
                 b -> this.minecraft.gameMode.handleInventoryButtonClick(((AccessoryMenu)this.menu).containerId, 4)
             )
         );
@@ -83,71 +76,57 @@ public final class AccessoryScreen extends AbstractContainerScreen<AccessoryMenu
         this.updateButtons();
     }
 
-    protected void renderBg(GuiGraphics g, float partial, int mouseX, int mouseY) {
-        DragonPanel.background(g, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
-        g.fill(this.leftPos + 7, this.topPos + 17, this.leftPos + 73, this.topPos + 128, -13158601);
-        g.fill(this.leftPos + 8, this.topPos + 18, this.leftPos + 72, this.topPos + 127, -15263977);
+    @Override
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+        super.extractBackground(g, mouseX, mouseY, partial);
         DragonBaseEntity entitydragonbase = ((AccessoryMenu)this.menu).dragon();
+        PartnerArt.image(g, PartnerArt.of(entitydragonbase).gear, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
         if (entitydragonbase != null) {
-            g.enableScissor(this.leftPos + 8, this.topPos + 18, this.leftPos + 72, this.topPos + 127);
-            int i = DragonForms.isHumanoid(entitydragonbase) ? 31 : Math.max(1, (int)(6.8F / Math.max(0.4F, entitydragonbase.getScale())));
-            // 1.21.1: the method now takes the preview box (x0,y0,x1,y1) + absolute mouse coords
-            InventoryScreen.renderEntityInInventoryFollowsMouse(
-                g,
-                this.leftPos + 8,
-                this.topPos + 18,
-                this.leftPos + 72,
-                this.topPos + 127,
-                i,
-                0.0F,
-                (float)mouseX,
-                (float)mouseY,
-                entitydragonbase
-            );
-            g.disableScissor();
+            boolean human = DragonForms.isHumanoid(entitydragonbase);
+            int size = human ? 27 : Math.max(1, Math.round(38.0F / Math.max(1.0F, entitydragonbase.getRenderSize())));
+            InventoryScreen.extractEntityInInventoryFollowsMouse(g, this.leftPos + 8, this.topPos + 23, this.leftPos + 72,
+                this.topPos + 104, size, 0.0F, (float)mouseX, (float)mouseY, entitydragonbase);
         }
 
-        for (int j = 0; j < 5; j++) {
+        for (int j = AccessoryMenu.GEAR_START; j < AccessoryMenu.GEAR_END; j++) {
             Slot slot = ((AccessoryMenu)this.menu).getSlot(j);
             DragonPanel.gearSlot(g, this.leftPos + slot.x, this.topPos + slot.y, j, !slot.hasItem());
         }
 
-        g.drawManaged(() -> {
-            for (int k = 5; k < 37; k++) {
-                Slot slot = ((AccessoryMenu)this.menu).getSlot(k);
-                int l = this.leftPos + slot.x;
-                int i1 = this.topPos + slot.y;
-                if (!slot.isActive()) {
-                    DragonPanel.lockedSlot(g, l, i1);
-                } else if (k < 10) {
-                    DragonPanel.accessorySlot(g, l, i1, !slot.hasItem());
-                } else {
-                    DragonPanel.slot(g, l, i1);
+        for (int k = AccessoryMenu.ACCESSORY_START; k < AccessoryMenu.STORAGE_END; k++) {
+            Slot slot = ((AccessoryMenu)this.menu).getSlot(k);
+            int l = this.leftPos + slot.x;
+            int i1 = this.topPos + slot.y;
+            if (!slot.isActive()) {
+                DragonPanel.lockedSlot(g, l, i1);
+            } else if (k < AccessoryMenu.ACCESSORY_END) {
+                DragonPanel.accessorySlot(g, l, i1, !slot.hasItem());
+            } else {
+                DragonPanel.slot(g, l, i1);
+            }
+        }
+
+        for (int k = AccessoryMenu.PLAYER_START; k < AccessoryMenu.PLAYER_END; k++) {
+            Slot slot = ((AccessoryMenu)this.menu).getSlot(k);
+            DragonPanel.slot(g, this.leftPos + slot.x, this.topPos + slot.y);
+        }
+
+        for (int k = AccessoryMenu.HAND_START; k < AccessoryMenu.HAND_END; k++) {
+            Slot slot = ((AccessoryMenu)this.menu).getSlot(k);
+            int l = this.leftPos + slot.x;
+            int i1 = this.topPos + slot.y;
+            if (!slot.isActive()) {
+                DragonPanel.lockedSlot(g, l, i1);
+            } else {
+                DragonPanel.slot(g, l, i1);
+                if (!slot.hasItem()) {
+                    drawHandOutline(g, l, i1, k == AccessoryMenu.HAND_START);
                 }
             }
-
-            for (int k = 37; k < 73; k++) {
-                Slot slot = ((AccessoryMenu)this.menu).getSlot(k);
-                DragonPanel.slot(g, this.leftPos + slot.x, this.topPos + slot.y);
-            }
-
-            for (int k = 73; k < 75; k++) {
-                Slot slot = ((AccessoryMenu)this.menu).getSlot(k);
-                int l = this.leftPos + slot.x;
-                int i1 = this.topPos + slot.y;
-                if (!slot.isActive()) {
-                    DragonPanel.lockedSlot(g, l, i1);
-                } else {
-                    DragonPanel.slot(g, l, i1);
-                    if (!slot.hasItem()) {
-                        drawHandOutline(g, l, i1, k == 73);
-                    }
-                }
-            }
-        });
+        }
     }
 
-    private static void drawHandOutline(GuiGraphics g, int x, int y, boolean main) {
+    private static void drawHandOutline(GuiGraphicsExtractor g, int x, int y, boolean main) {
         int i = -10329502;
         if (main) {
             for (int j = 2; j <= 12; j++) {
@@ -166,12 +145,25 @@ public final class AccessoryScreen extends AbstractContainerScreen<AccessoryMenu
         }
     }
 
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(this.font, this.title, 8, 6, 4210752, false);
-        Component component = Component.translatable("label.dragonmaid.dragon_storage")
-            .append(" \u00b7 " + ((AccessoryMenu)this.menu).storageSlots() + " / 27");
-        DragonPanel.centered(g, this.font, component, 162, 63, 160, 4210752);
-        g.drawString(this.font, this.playerInventoryTitle, 82, 138, 4210752, false);
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        DragonBaseEntity dragon = ((AccessoryMenu)this.menu).dragon();
+        PartnerArt.heading(
+            g, this.font, 0, 0, this.imageWidth, this.title, ((DragonArmorItem)IafItems.DRAGONARMOR_IRON_BODY.get()).getDefaultInstance(), dragon
+        );
+        if (dragon != null) {
+            this.gauge(g, "health", 163, (int)Math.ceil((double)dragon.getHealth()), (int)Math.ceil((double)dragon.getMaxHealth()), -4761511);
+            this.gauge(g, "hunger", 188, dragon.getHunger(), 100, -5343693);
+        }
+
+        g.text(this.font, Component.translatable("label.dragonmaid.equipment.armor"), 82, 21, 0xFF253243, false);
+        g.text(this.font, Component.translatable("label.dragonmaid.equipment.accessories"), 82, 49, 0xFF253243, false);
+        g.text(this.font, Component.translatable("label.dragonmaid.equipment.pickup"), 176, 47, 0xFF253243, false);
+        DragonPanel.centered(g, this.font, Component.translatable("label.dragonmaid.equipment.hands"), 40, 110, 64, 2437699);
+        g.text(this.font, Component.translatable("label.dragonmaid.dragon_storage"), 82, 77, 0xFF253243, false);
+        String capacity = ((AccessoryMenu)this.menu).storageSlots() + " / 27";
+        g.text(this.font, capacity, 242 - this.font.width(capacity), 77, 0xFF536257, false);
+        g.text(this.font, this.playerInventoryTitle, 82, 145, 0xFF253243, false);
         DragonPanel.centered(
             g,
             this.font,
@@ -183,33 +175,42 @@ public final class AccessoryScreen extends AbstractContainerScreen<AccessoryMenu
         );
     }
 
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
-        super.render(g, mouseX, mouseY, partial);
-        this.renderTooltip(g, mouseX, mouseY);
+    private void gauge(GuiGraphicsExtractor g, String key, int y, int value, int max, int color) {
+        DragonPanel.centered(g, this.font, Component.translatable("label.dragonmaid.partner." + key, new Object[]{value, max}), 40, y, 62, 2437699);
+        int amount = Math.max(0, Math.min(58, value * 58 / Math.max(1, max)));
+        g.fill(10, y + 11, 70, y + 16, -9141614);
+        g.fill(11, y + 12, 69, y + 15, -1576713);
+        g.fill(11, y + 12, 11 + amount, y + 15, color);
+    }
 
-        for (int i = ((AccessoryMenu)this.menu).unlockedSlots(); i < 5; i++) {
-            Slot slot = ((AccessoryMenu)this.menu).getSlot(5 + i);
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+        super.extractRenderState(g, mouseX, mouseY, partial);
+
+
+        for (int i = ((AccessoryMenu)this.menu).unlockedSlots(); i < AccessoryMenu.ACCESSORY_SLOTS; i++) {
+            Slot slot = ((AccessoryMenu)this.menu).getSlot(AccessoryMenu.ACCESSORY_START + i);
             if (DragonPanel.hovering(mouseX, mouseY, this.leftPos + slot.x, this.topPos + slot.y)) {
-                g.renderTooltip(this.font, Component.translatable("label.dragonmaid.accessory_locked"), mouseX, mouseY);
+                g.setTooltipForNextFrame(this.font, Component.translatable("label.dragonmaid.accessory_locked"), mouseX, mouseY);
             }
         }
 
         for (int j = ((AccessoryMenu)this.menu).storageSlots(); j < 27; j++) {
-            Slot slot = ((AccessoryMenu)this.menu).getSlot(10 + j);
+            Slot slot = ((AccessoryMenu)this.menu).getSlot(AccessoryMenu.STORAGE_START + j);
             if (DragonPanel.hovering(mouseX, mouseY, this.leftPos + slot.x, this.topPos + slot.y)) {
-                g.renderTooltip(this.font, Component.translatable("label.dragonmaid.storage_locked"), mouseX, mouseY);
+                g.setTooltipForNextFrame(this.font, Component.translatable("label.dragonmaid.storage_locked"), mouseX, mouseY);
             }
         }
 
-        for (int k = 73; k < 75; k++) {
+        for (int k = AccessoryMenu.HAND_START; k < AccessoryMenu.HAND_END; k++) {
             Slot slot = ((AccessoryMenu)this.menu).getSlot(k);
             if (!slot.hasItem() && DragonPanel.hovering(mouseX, mouseY, this.leftPos + slot.x, this.topPos + slot.y)) {
-                MutableComponent mutablecomponent = Component.translatable(k == 73 ? "label.dragonmaid.hand_weapon" : "label.dragonmaid.hand_shield");
+                MutableComponent mutablecomponent = Component.translatable(k == AccessoryMenu.HAND_START ? "label.dragonmaid.hand_weapon" : "label.dragonmaid.hand_shield");
                 if (!slot.isActive()) {
                     mutablecomponent.append(" \u00b7 ").append(Component.translatable("label.dragonmaid.hands_locked"));
                 }
 
-                g.renderTooltip(this.font, mutablecomponent, mouseX, mouseY);
+                g.setTooltipForNextFrame(this.font, mutablecomponent, mouseX, mouseY);
             }
         }
     }

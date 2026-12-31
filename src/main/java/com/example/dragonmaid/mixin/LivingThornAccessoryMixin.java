@@ -1,5 +1,6 @@
 package com.example.dragonmaid.mixin;
 
+import net.minecraft.server.level.ServerLevel;
 import com.example.dragonmaid.accessory.DragonAccessories;
 import com.example.dragonmaid.accessory.DragonAccessoryBehavior;
 import com.example.dragonmaid.combat.DragonCombatAccessories;
@@ -27,7 +28,7 @@ public abstract class LivingThornAccessoryMixin {
          target = "Lnet/minecraft/world/entity/LivingEntity;setHealth(F)V"
       )}
    )
-   private void dragonmaid$captureActualLoss(DamageSource source, float amount, CallbackInfo ci) {
+   private void dragonmaid$captureActualLoss(ServerLevel level, DamageSource source, float amount, CallbackInfo ci) {
       LivingEntity living = (LivingEntity)(Object)this;
       boolean relevant = living instanceof DragonBaseEntity || source.getEntity() instanceof DragonBaseEntity || source.getDirectEntity() instanceof DragonBaseEntity;
       if (relevant || this.dragonmaid$damageSnapshots != null && !this.dragonmaid$damageSnapshots.isEmpty()) {
@@ -58,7 +59,7 @@ public abstract class LivingThornAccessoryMixin {
          target = "Lnet/minecraft/world/entity/LivingEntity;setHealth(F)V"
       )}
    )
-   private void dragonmaid$applyActualLoss(DamageSource source, float amount, CallbackInfo ci) {
+   private void dragonmaid$applyActualLoss(ServerLevel level, DamageSource source, float amount, CallbackInfo ci) {
       if (this.dragonmaid$damageSnapshots != null && !this.dragonmaid$damageSnapshots.isEmpty()) {
          LivingEntity living = (LivingEntity)(Object)this;
          float[] snapshot = this.dragonmaid$damageSnapshots.pop();

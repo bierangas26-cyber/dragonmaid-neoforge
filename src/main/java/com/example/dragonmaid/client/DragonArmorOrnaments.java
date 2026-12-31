@@ -1,5 +1,7 @@
 package com.example.dragonmaid.client;
 
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+
 import com.example.dragonmaid.item.ServiceDragonArmorItem;
 import com.iafenvoy.uranus.client.model.AdvancedEntityModel;
 import com.iafenvoy.uranus.client.model.AdvancedModelBox;
@@ -16,26 +18,21 @@ import it.unimi.dsi.fastutil.objects.ObjectListIterator;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import org.joml.Vector3f;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.cache.object.GeoCube;
-import software.bernie.geckolib.cache.object.GeoQuad;
-import software.bernie.geckolib.cache.object.GeoVertex;
-import software.bernie.geckolib.loading.json.raw.Model;
-import software.bernie.geckolib.loading.object.BakedModelFactory;
-import software.bernie.geckolib.loading.object.GeometryTree;
-import software.bernie.geckolib.util.RenderUtil;
+import com.geckolib.cache.model.cuboid.GeoCube;
+import com.geckolib.cache.model.GeoQuad;
+import com.geckolib.cache.model.GeoVertex;
+import com.geckolib.util.RenderUtil;
 
 public final class DragonArmorOrnaments {
    private DragonArmorOrnaments() {
    }
 
-   static DragonArmorOrnaments.Mesh bake(JsonObject source, ResourceLocation texture) {
+   static DragonArmorOrnaments.Mesh bake(JsonObject source, Identifier texture) {
       JsonObject geometry = source.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
       JsonObject description = geometry.getAsJsonObject("description");
       if (description.get("texture_width").getAsInt() == 128 && description.get("texture_height").getAsInt() == 128) {
@@ -50,12 +47,11 @@ public final class DragonArmorOrnaments {
 
           // GeckoLib 4.9 tolerates neither missing bone pivot/rotation/cubes nor a plain Gson;
           // reuse the same normalize + GEO_GSON path as ServiceArmorResources.loadModel.
-          BakedGeoModel baked = BakedModelFactory.getForNamespace("dragonmaid")
-             .constructGeoModel(GeometryTree.fromModel((Model)GeoModelJson.GSON.fromJson(GeoModelJson.normalize(source), Model.class)));
+          PoseGeometry baked = PoseGeometry.bake(GeoModelJson.normalize(source));
          ArrayList<DragonArmorOrnaments.Attachment> head = new ArrayList<>();
          ArrayList<DragonArmorOrnaments.Attachment> body = new ArrayList<>();
 
-         for (GeoBone root : baked.topLevelBones()) {
+         for (PoseBone root : baked.topLevelBones()) {
             collect(root, head, body);
          }
 
@@ -65,28 +61,28 @@ public final class DragonArmorOrnaments {
       }
    }
 
-   private static void collect(GeoBone bone, List<DragonArmorOrnaments.Attachment> head, List<DragonArmorOrnaments.Attachment> body) {
+   private static void collect(PoseBone bone, List<DragonArmorOrnaments.Attachment> head, List<DragonArmorOrnaments.Attachment> body) {
       if (!bone.getCubes().isEmpty()) {
          ArrayList<DragonArmorOrnaments.Face> faces = new ArrayList<>();
          PoseStack local = new PoseStack();
 
          for (GeoCube cube : bone.getCubes()) {
             local.pushPose();
-            RenderUtil.translateToPivotPoint(local, cube);
-            RenderUtil.rotateMatrixAroundCube(local, cube);
-            RenderUtil.translateAwayFromPivotPoint(local, cube);
+            cube.translateToPivotPoint(local);
+            cube.rotate(local);
+            cube.translateAwayFromPivotPoint(local);
 
             for (GeoQuad quad : cube.quads()) {
                if (quad != null) {
-                  Vector3f normal = local.last().normal().transform(new Vector3f(quad.normal()));
+                  Vector3f normal = local.last().normal().transform(new Vector3f(quad.normalVec()));
                   RenderUtil.fixInvertedFlatCube(cube, normal);
                   GeoVertex[] vertices = new GeoVertex[quad.vertices().length];
 
                   for (int i = 0; i < vertices.length; i++) {
                      GeoVertex vertex = quad.vertices()[i];
-                     Vector3f point = local.last().pose().transformPosition(new Vector3f(vertex.position()));
+                     Vector3f point = local.last().pose().transformPosition(new Vector3f(PoseGeometry.position(vertex)));
                      point.set(-point.x + bone.getPivotX() / 16.0F, -point.y + bone.getPivotY() / 16.0F, point.z - bone.getPivotZ() / 16.0F);
-                     vertices[i] = new GeoVertex(point, vertex.texU(), vertex.texV());
+                     vertices[i] = new GeoVertex(point.x, point.y, point.z, vertex.texU(), vertex.texV());
                   }
 
                   faces.add(new DragonArmorOrnaments.Face(vertices, normal.set(-normal.x, -normal.y, normal.z)));
@@ -106,7 +102,7 @@ public final class DragonArmorOrnaments {
          slot.add(new DragonArmorOrnaments.Attachment(bone.getName(), List.copyOf(faces)));
       }
 
-      for (GeoBone child : bone.getChildBones()) {
+      for (PoseBone child : bone.getChildBones()) {
          collect(child, head, body);
       }
    }
@@ -126,7 +122,7 @@ public final class DragonArmorOrnaments {
          if (mesh != null) {
             List<DragonArmorOrnaments.Attachment> attachments = slot == EquipmentSlot.HEAD ? mesh.head() : mesh.body();
             if (!attachments.isEmpty()) {
-               VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(mesh.texture()));
+               VertexConsumer consumer = buffers.getBuffer(RenderTypes.entityCutout(mesh.texture()));
 
                for (DragonArmorOrnaments.Attachment attachment : attachments) {
                   AdvancedModelBox bone = resolveBone(model, attachment.bone(), dragon instanceof LightningDragonEntity);
@@ -216,7 +212,7 @@ public final class DragonArmorOrnaments {
          Vector3f normal = face.normal();
 
          for (GeoVertex vertex : face.vertices()) {
-            Vector3f point = vertex.position();
+            Vector3f point = PoseGeometry.position(vertex);
             // 1.21.1: addVertex + setXxx（原 vertex/color/uv/overlayCoords/uv2/normal/endVertex）。
             consumer.addVertex(pose.pose(), point.x, point.y, point.z)
                .setColor(255, 255, 255, 255)
@@ -234,6 +230,6 @@ public final class DragonArmorOrnaments {
    private static record Face(GeoVertex[] vertices, Vector3f normal) {
    }
 
-   static record Mesh(ResourceLocation texture, List<DragonArmorOrnaments.Attachment> head, List<DragonArmorOrnaments.Attachment> body) {
+   static record Mesh(Identifier texture, List<DragonArmorOrnaments.Attachment> head, List<DragonArmorOrnaments.Attachment> body) {
    }
 }
