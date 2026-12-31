@@ -13,6 +13,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import com.example.dragonmaid.appearance.Appearance;
+import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
+import net.minecraft.world.entity.Entity;
 
 /**
  * 1.2 上游 {@code mixin/FireDragonEggMixin} 的 IAF CE 2.2 移植：火龙蛋的性别由“灵魂火 + 维度”决定。
@@ -49,6 +52,24 @@ public abstract class FireDragonEggMixin {
     )
     private static boolean dragonmaid$acceptSoulFire(BlockState state) {
         return BlockUtil.isBurning(state) || state.is(Blocks.SOUL_FIRE);
+    }
+
+    @ModifyArg(
+        method = {"updateEggCondition"},
+        remap = false,
+        index = 0,
+        at = @At(
+            value = "INVOKE",
+            remap = false,
+            target = "Lnet/minecraft/world/level/Level;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z"
+        )
+    )
+    private Entity dragonmaid$hatchAppearance(Entity entity) {
+        if (entity instanceof DragonBaseEntity dragon) {
+            Appearance.hatch(dragon);
+        }
+
+        return entity;
     }
 
     /** 在蛋方块被清掉（setBlockAndUpdate AIR）之前采样孵化环境，决定孵出时的性别。 */

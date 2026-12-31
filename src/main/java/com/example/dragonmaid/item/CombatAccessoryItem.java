@@ -33,7 +33,12 @@ public final class CombatAccessoryItem extends DragonAccessoryItem {
 
     @Override
     public double armorBonus(ItemStack stack, DragonBaseEntity dragon) {
-        return this.kind == CombatAccessoryItem.Kind.GUARDIAN_THORNFEATHER ? SustainingAccessoryItem.wardingArmorBonus(dragon) : 0.0;
+        return this.kind == CombatAccessoryItem.Kind.GUARDIAN_THORNFEATHER ? (double)SustainingAccessoryItem.wardingArmorBonus(dragon) : 0.0;
+    }
+
+    @Override
+    public double armorToughnessBonus(ItemStack stack, DragonBaseEntity dragon) {
+        return this.kind == CombatAccessoryItem.Kind.GUARDIAN_THORNFEATHER ? (double)SustainingAccessoryItem.wardingToughnessBonus(dragon) : 0.0;
     }
 
     @Override

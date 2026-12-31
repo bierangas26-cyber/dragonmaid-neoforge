@@ -37,6 +37,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.HitResult.Type;
+import com.example.dragonmaid.combat.LivingSealCombat;
 
 public final class DragonTridentFlight extends ThrownTrident {
    private static final int FLIGHT_TIMEOUT_TICKS = 80;
@@ -234,6 +235,7 @@ public final class DragonTridentFlight extends ThrownTrident {
             flight.setPos(origin);
             flight.shoot(direction.x, direction.y, direction.z, speed, 0.0F);
             if (level.addFreshEntity(flight) && BladeCompat.trackFlight(dragon, flight)) {
+            LivingSealCombat.rememberShot(dragon, flight);
                dragon.playSound(SoundEvents.TRIDENT_THROW.value(), 1.0F, 1.0F);
                return flight;
             }

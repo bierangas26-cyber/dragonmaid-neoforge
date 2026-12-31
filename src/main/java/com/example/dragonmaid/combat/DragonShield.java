@@ -40,7 +40,7 @@ public final class DragonShield {
 
    public static boolean hasGuardEquipment(DragonBaseEntity dragon) {
       return DragonHands.accepts(1, DragonHands.offHand(dragon))
-         || dragon instanceof LightningDragonEntity && SpecialWeapons.isLongsword(BladeCompat.availableMainHand(dragon));
+         || dragon instanceof LightningDragonEntity && SpecialWeapons.isDragonLongsword(BladeCompat.availableMainHand(dragon));
    }
 
    public static boolean isRaised(DragonBaseEntity dragon) {
@@ -61,7 +61,7 @@ public final class DragonShield {
          || (dragon.level().isClientSide || this.guarding)
             && dragon.isUsingItem()
             && dragon.getUsedItemHand() == InteractionHand.MAIN_HAND
-            && SpecialWeapons.isLongsword(BladeCompat.availableMainHand(dragon))
+            && SpecialWeapons.isDragonLongsword(BladeCompat.availableMainHand(dragon))
             && DragonForms.isHumanoid(dragon);
    }
 
@@ -274,6 +274,19 @@ public final class DragonShield {
       }
    }
 
+   public int guardAge(DragonBaseEntity dragon) {
+      if (SpecialWeapons.isLongsword(dragon.getUseItem())) {
+         return dragon.getTicksUsingItem();
+      } else {
+         long now = dragon.level().getGameTime();
+         if (dragon.level().isClientSide && DragonForms.state(dragon).dragonmaid$getAction() == 7) {
+            this.started = now - (long)BladeMotion.age(dragon);
+         }
+
+         return (int)(now - this.started);
+      }
+   }
+
    public boolean pastWindup(DragonBaseEntity dragon) {
       return this.guarding && dragon.level().getGameTime() - this.started >= 5L;
    }
@@ -305,11 +318,16 @@ public final class DragonShield {
       priority = EventPriority.HIGHEST
    )
    public static void startTaggedShield(Start event) {
-      if (event.getDuration() == 0
-         && event.getEntity() instanceof DragonBaseEntity dragon
-         && of(dragon).starting
-         && event.getItem() == DragonHands.offHand(dragon)) {
+      if (event.getEntity() instanceof DragonBaseEntity dragon && of(dragon).starting) {
+         if (of(dragon).guardHand == InteractionHand.MAIN_HAND) {
+            if (SpecialWeapons.isDragonLongsword(event.getItem()) && !SpecialWeapons.isLongsword(event.getItem())) {
          event.setDuration(72000);
+            }
+         } else if (event.getDuration() == 0 && event.getItem() == DragonHands.offHand(dragon)) {
+            event.setDuration(72000);
+         }
+
+         return;
       }
    }
 

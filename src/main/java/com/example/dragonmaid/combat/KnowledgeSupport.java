@@ -38,6 +38,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.minecraft.core.Holder;
+import com.example.dragonmaid.movement.HumanoidFlight;
 
 @EventBusSubscriber(
    modid = "dragonmaid"
@@ -102,7 +103,10 @@ public final class KnowledgeSupport {
                && !owner.isRemoved()
                && owner.level() == level) {
                double distance = dragon.distanceToSqr(owner);
-               if (rank >= 3 && within(distance, protectionRange)) {
+               boolean ridingFireDragon = hasRiddenFireProtection(dragon, owner);
+               if (ridingFireDragon) {
+                  protect(owner, MobEffects.FIRE_RESISTANCE);
+               } else if (rank >= 3 && within(distance, protectionRange)) {
                   if (ice && owner.isEyeInFluid(FluidTags.WATER)) {
                      protect(owner, MobEffects.WATER_BREATHING);
                   } else if (!ice && (level.dimension().equals(Level.NETHER) || owner.isOnFire())) {
@@ -129,6 +133,14 @@ public final class KnowledgeSupport {
             }
          }
       }
+   }
+
+   public static boolean hasRiddenFireProtection(DragonBaseEntity dragon, Player rider) {
+      if (dragon instanceof KnowledgeSupport.FireRiderAccess fire && fire.dragonmaid$hasFireRiderProtection() && HumanoidFlight.validRider(dragon, rider)) {
+         return true;
+      }
+
+      return false;
    }
 
    public static boolean needsHydraFire(DragonBaseEntity dragon, LivingEntity target) {
@@ -227,4 +239,10 @@ public final class KnowledgeSupport {
          }
       }
    }
+
+   public interface FireRiderAccess {
+      boolean dragonmaid$hasFireRiderProtection();
+
+      void dragonmaid$setFireRiderProtection(boolean var1);
+}
 }

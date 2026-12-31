@@ -74,6 +74,7 @@ public final class SafeDragonCharges {
             return null;
          }
 
+         LivingSealCombat.rememberShot(dragon, charge);
          BreathAnimationSync.shot(dragon, 2);
          return charge;
       }
@@ -106,7 +107,9 @@ public final class SafeDragonCharges {
             )) {
                if (!(enemy.getBoundingBox().getCenter().distanceToSqr(center) > 9.0)
                   && level.clip(new ClipContext(center, enemy.getBoundingBox().getCenter(), Block.COLLIDER, Fluid.NONE, charge)).getType() == Type.MISS) {
-                  HumanoidCombat.damage(dragon, enemy, stage, charge.getDamage() * (float)stage * bonus);
+                  LivingSealCombat.hit(
+                     dragon, LivingSealCombat.shot(charge), () -> HumanoidCombat.damage(dragon, enemy, stage, charge.getDamage() * (float)stage * bonus)
+                  );
                }
             }
          }

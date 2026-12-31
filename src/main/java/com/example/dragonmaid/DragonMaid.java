@@ -1,9 +1,16 @@
 package com.example.dragonmaid;
 
+import com.example.dragonmaid.combat.LivingSealCombat;
+import com.example.dragonmaid.combat.BoneSealCombat;
+import com.example.dragonmaid.combat.DragonCombatAccessories;
+import com.iafenvoy.uranus.animation.AnimationEvents;
+import net.minecraft.core.cauldron.CauldronInteraction;
+import com.example.dragonmaid.item.ServiceDragonArmorItem;
+import com.example.dragonmaid.compat.OldWorldEnderCompat;
 import com.example.dragonmaid.compat.RO;
 import com.example.dragonmaid.compat.Reg;
 import com.example.dragonmaid.config.GlobalBalanceConfig;
-import com.example.dragonmaid.config.HumanoidRidingConfig;
+import com.example.dragonmaid.config.DragonMaidClientConfig;
 import com.example.dragonmaid.entity.ModEntities;
 import com.example.dragonmaid.item.ModItems;
 import com.example.dragonmaid.learning.KnowledgeUpgrades;
@@ -48,10 +55,11 @@ public class DragonMaid {
                 .icon(() -> ModItems.DRAGON_MAID_GUIDE.get().getDefaultInstance())
                 .title(Component.translatable("creativetab.dragonmaid.dragon_maid_tab"))
                 .displayItems((parameters, output) -> {
-                    // 顺序对齐上游 1.2.7 DragonMaid.DRAGON_MAID_TAB
+                    // 顺序对齐上游 1.2.95 DragonMaid.DRAGON_MAID_TAB
                     output.accept((ItemLike)ModItems.DRAGON_MAID_GUIDE.get());
                     output.accept((ItemLike)ModItems.TRINITY_DRAGON_GEM.get());
                     output.accept((ItemLike)ModItems.REINFORCED_DRAGON_HORN.get());
+                    output.accept(ModItems.DRAGON_MIRROR.get());
                     output.accept((ItemLike)ModItems.DRAGON_RECALL_ALTAR.get());
                     output.accept((ItemLike)ModItems.PETRIFICATION_REMEDY.get());
                     output.accept((ItemLike)ModItems.KAISHAKU_BLADE.get());
@@ -71,6 +79,12 @@ public class DragonMaid {
                     output.accept((ItemLike)ModItems.FROSTY_TAIL_FIN.get());
                     // 1.2.7
                     output.accept((ItemLike)ModItems.WING_GUARD_LEGEND.get());
+                    output.accept(ModItems.ANCESTRAL_BONE_SEAL.get());
+                    output.accept(ModItems.LIVING_MEMORY_SEAL.get());
+                    if (OldWorldEnderCompat.available()) {
+                        output.accept(ModItems.OLD_WORLD_ENDER_SEAL.get());
+                    }
+                    output.accept(ModItems.BUCKTHORN_DRAGON_MEAL.get());
                     output.accept((ItemLike)ModItems.DRAGON_BREATH_EMBLEM.get());
                     output.accept((ItemLike)ModItems.STEAMING_DRINK.get());
                     output.accept((ItemLike)ModItems.ICY_DRINK.get());
@@ -87,6 +101,7 @@ public class DragonMaid {
     );
 
     public DragonMaid(IEventBus modEventBus, ModContainer modContainer) {
+        OldWorldEnderCompat.register(modEventBus);
         ModItems.register(modEventBus);
         ModRecipes.register(modEventBus);
         ModEntities.register(modEventBus);
@@ -99,14 +114,22 @@ public class DragonMaid {
         modEventBus.addListener(this::commonSetup);
         modContainer.registerConfig(ModConfig.Type.SERVER, DragonMaidConfig.SPEC, "dragonmaid-sync-server.toml");
         // 1.2.7: 新增 client 配置（骑乘坐姿按成长阶段/性别选择）
-        modContainer.registerConfig(ModConfig.Type.CLIENT, HumanoidRidingConfig.SPEC, "dragonmaid-client.toml");
+        modContainer.registerConfig(ModConfig.Type.CLIENT, DragonMaidClientConfig.SPEC, "dragonmaid-client.toml");
         RecallContent.setup(modContainer);
         GlobalBalanceConfig.register();
         NeoForge.EVENT_BUS.register(this);
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
-        event.enqueueWork(KnowledgeUpgrades::registerDefaults);
+        event.enqueueWork(() -> {
+            KnowledgeUpgrades.registerDefaults();
+            AnimationEvents.TICK.register(LivingSealCombat::nativeMeleeRelease);
+            AnimationEvents.TICK.register(BoneSealCombat::nativeChargeRecovery);
+            AnimationEvents.TICK.register(DragonCombatAccessories::nativeMeleeRecovery);
+            for (ServiceDragonArmorItem.Dyeable armor : ModItems.dyeableServiceArmor()) {
+                CauldronInteraction.WATER.map().put(armor, CauldronInteraction.DYED_ITEM);
+            }
+        });
         LOGGER.info("HELLO FROM COMMON SETUP");
         if (Config.logDirtBlock) {
             LOGGER.info("DIRT BLOCK >> {}", BuiltInRegistries.BLOCK.getKey(Blocks.DIRT));

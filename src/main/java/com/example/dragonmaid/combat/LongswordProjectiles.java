@@ -241,7 +241,7 @@ public final class LongswordProjectiles {
       if (attacker != defender && attacker.isAlive() && !attacker.isSpectator() && attacker.level() == defender.level() && !defender.isAlliedTo(attacker)) {
          Player owner = defender instanceof Player player ? player : null;
          if (defender instanceof DragonBaseEntity dragon) {
-            if (CompanionRelations.isAlly(dragon, attacker)) {
+            if (CombatLists.protectedFrom(dragon, attacker)) {
                return false;
             }
 
@@ -327,8 +327,8 @@ public final class LongswordProjectiles {
             if (shot instanceof AbstractHurtingProjectile powered) {
                Vec3 acceleration = direction.scale(0.1);
                powered.accelerationPower = 0.1;
-               
-               
+
+
             }
 
             shot.shoot(aim.x, aim.y, aim.z, speed, 0.0F);

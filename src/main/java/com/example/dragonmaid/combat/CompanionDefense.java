@@ -90,7 +90,7 @@ public final class CompanionDefense {
     }
 
     private static boolean valid(DragonBaseEntity dragon, CompanionDefense.Threat threat) {
-        if (threat != null && recent(threat, dragon.level()) && dragon.level() instanceof ServerLevel serverlevel) {
+        if (threat != null && !threat.victim.equals(dragon.getUUID()) && recent(threat, dragon.level()) && dragon.level() instanceof ServerLevel serverlevel) {
             Entity entity = serverlevel.getEntity(threat.victim);
             if (entity == null) {
                 return true;
@@ -157,7 +157,6 @@ public final class CompanionDefense {
             && !dragon.isPassenger()
             && dragon.getControllingPassenger() == null
             && !GorgonEntity.isStoneMob(dragon)
-            && !DragonForms.state(dragon).dragonmaid$isRecoveryRest()
             && dragon.getOwner() instanceof Player player
             && player.isAlive()
             && !player.isSpectator()

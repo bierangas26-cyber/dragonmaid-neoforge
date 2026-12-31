@@ -10,6 +10,9 @@ import java.util.UUID;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
+import com.iafenvoy.iceandfire.entity.FireDragonEntity;
+import com.iafenvoy.iceandfire.entity.IceDragonEntity;
+import com.iafenvoy.iceandfire.entity.LightningDragonEntity;
 
 public final class WildDragonCombat {
    private WildDragonCombat() {
@@ -30,17 +33,35 @@ public final class WildDragonCombat {
          && candidate instanceof DragonBaseEntity wild
          && wild != dragon
          && wild.level() == dragon.level()
-         && wild.isAlive()
-         && !wild.isRemoved()
-         && !wild.isTame()
-         && wild.getOwnerUUID() == null
-         && !wild.isModelDead()
-         && !GorgonEntity.isStoneMob(wild)
+         && isLivingWildDragon(wild)
          && !CompanionRelations.isAlly(dragon, wild)) {
          return true;
       }
 
       return false;
+   }
+
+   public static boolean isLivingWildDragon(DragonBaseEntity dragon) {
+      return dragon.isAlive()
+         && !dragon.isRemoved()
+         && !dragon.isTame()
+         && dragon.getOwnerUUID() == null
+         && !dragon.isModelDead()
+         && !GorgonEntity.isStoneMob(dragon);
+   }
+
+   static float humanoidBreathMultiplier(DragonBaseEntity dragon, LivingEntity target) {
+      if (!isHostileWildDragon(dragon, target)) {
+         return 1.0F;
+      } else if (dragon instanceof FireDragonEntity && target instanceof IceDragonEntity) {
+         return 1.0F + ((Double)DragonMaidConfig.HUMANOID_FIRE_BREATH_BONUS_AGAINST_WILD_ICE.get()).floatValue();
+      } else if (dragon instanceof IceDragonEntity && target instanceof FireDragonEntity) {
+         return 1.0F + ((Double)DragonMaidConfig.HUMANOID_ICE_BREATH_BONUS_AGAINST_WILD_FIRE.get()).floatValue();
+      } else {
+         return !(dragon instanceof LightningDragonEntity) || !(target instanceof FireDragonEntity) && !(target instanceof IceDragonEntity)
+            ? 1.0F
+            : 1.0F + ((Double)DragonMaidConfig.HUMANOID_LIGHTNING_BREATH_BONUS_AGAINST_WILD_FIRE_AND_ICE.get()).floatValue();
+      }
    }
 
    public static boolean canAcquireTargets(DragonBaseEntity dragon) {
@@ -51,7 +72,6 @@ public final class WildDragonCombat {
          && !dragon.isRemoved()
          && !dragon.isModelDead()
          && !HumanoidLife.isInjured(dragon)
-         && !DragonForms.state(dragon).dragonmaid$isRecoveryRest()
          && !DragonForms.state(dragon).dragonmaid$isReturningToRest()
          && dragon.getCommand() != 1
          && !dragon.isOrderedToSit()

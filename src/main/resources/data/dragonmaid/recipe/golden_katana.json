@@ -8,7 +8,7 @@
   ],
   "key": {
     "B": {
-      "tag": "forge:ingots/gold"
+      "tag": "c:ingots/gold"
     },
     "H": {
       "item": "minecraft:bamboo"

@@ -26,6 +26,11 @@ public class ModItems {
     public static final RO<ReinforcedDragonHornItem> REINFORCED_DRAGON_HORN = ITEMS.register(
         "reinforced_dragon_horn", ReinforcedDragonHornItem::new
     );
+    public static final RO<DragonMirrorItem> DRAGON_MIRROR = ITEMS.register("dragon_mirror", DragonMirrorItem::new);
+    public static final RO<AncestralBoneSealItem> ANCESTRAL_BONE_SEAL = ITEMS.register("ancestral_bone_seal", AncestralBoneSealItem::new);
+    public static final RO<LivingMemorySealItem> LIVING_MEMORY_SEAL = ITEMS.register("living_bone_seal", LivingMemorySealItem::new);
+    public static final RO<OldWorldEnderSealItem> OLD_WORLD_ENDER_SEAL = ITEMS.register("old_world_ender_seal", OldWorldEnderSealItem::new);
+    public static final RO<BuckthornDragonMealItem> BUCKTHORN_DRAGON_MEAL = ITEMS.register("wild_dragon_trial_bait", BuckthornDragonMealItem::new);
     public static final RO<GuardianTagItem> GUARDIAN_TAG = ITEMS.register("guardian_tag", GuardianTagItem::new);
     public static final RO<DragonBreathEmblemItem> DRAGON_BREATH_EMBLEM = ITEMS.register("dragon_breath_emblem", DragonBreathEmblemItem::new);
     public static final RO<SpeciesBreathAccessoryItem> LIGHTNING_DISCHARGE_DEVICE = ITEMS.register(
@@ -49,17 +54,17 @@ public class ModItems {
     public static final RO<SustainingAccessoryItem> DRAGON_HEART_EMBLEM_NECKLACE = ITEMS.register(
         "dragon_heart_emblem_necklace", () -> new SustainingAccessoryItem(true, true)
     );
-    public static final RO<ServiceDragonArmorItem> SERVICE_DRAGON_ARMOR_HEAD = ITEMS.register(
-        "service_dragon_armor_head", () -> new ServiceDragonArmorItem(0)
+    public static final RO<ServiceDragonArmorItem.Dyeable> SERVICE_DRAGON_ARMOR_HEAD = ITEMS.register(
+        "service_dragon_armor_head", () -> new ServiceDragonArmorItem.Dyeable(0)
     );
-    public static final RO<ServiceDragonArmorItem> SERVICE_DRAGON_ARMOR_NECK = ITEMS.register(
-        "service_dragon_armor_neck", () -> new ServiceDragonArmorItem(1)
+    public static final RO<ServiceDragonArmorItem.Dyeable> SERVICE_DRAGON_ARMOR_NECK = ITEMS.register(
+        "service_dragon_armor_neck", () -> new ServiceDragonArmorItem.Dyeable(1)
     );
-    public static final RO<ServiceDragonArmorItem> SERVICE_DRAGON_ARMOR_BODY = ITEMS.register(
-        "service_dragon_armor_body", () -> new ServiceDragonArmorItem(2)
+    public static final RO<ServiceDragonArmorItem.Dyeable> SERVICE_DRAGON_ARMOR_BODY = ITEMS.register(
+        "service_dragon_armor_body", () -> new ServiceDragonArmorItem.Dyeable(2)
     );
-    public static final RO<ServiceDragonArmorItem> SERVICE_DRAGON_ARMOR_TAIL = ITEMS.register(
-        "service_dragon_armor_tail", () -> new ServiceDragonArmorItem(3)
+    public static final RO<ServiceDragonArmorItem.Dyeable> SERVICE_DRAGON_ARMOR_TAIL = ITEMS.register(
+        "service_dragon_armor_tail", () -> new ServiceDragonArmorItem.Dyeable(3)
     );
     // 1.2.7: 四套龙铠（各 head/neck/body/tail），对齐上游 ModItems.registerDragonAttire。
     private static final List<RO<ServiceDragonArmorItem>> KIMONO_ARMOR = registerDragonAttire("kimono", ServiceDragonArmorItem.Style.KIMONO);
@@ -116,6 +121,11 @@ public class ModItems {
         "frostsilver", ServiceDragonArmorItem.Style.FROSTSILVER
     );
 
+    public static List<ServiceDragonArmorItem.Dyeable> dyeableServiceArmor() {
+        return List.of(SERVICE_DRAGON_ARMOR_HEAD.get(), SERVICE_DRAGON_ARMOR_NECK.get(),
+                SERVICE_DRAGON_ARMOR_BODY.get(), SERVICE_DRAGON_ARMOR_TAIL.get());
+    }
+
     private static List<RO<ServiceDragonArmorItem>> registerDragonAttire(String set, ServiceDragonArmorItem.Style style) {
         return List.of(
             ITEMS.register(set + "_dragon_armor_head", () -> new ServiceDragonArmorItem(style, 0)),
@@ -143,6 +153,13 @@ public class ModItems {
         return new BladePair(
             ITEMS.register("dragonbone_jian_" + element, () -> new DragonBloodBladeItem(tier.get(), true, originalSword)),
             ITEMS.register("dragonbone_katana_" + element, () -> new DragonBloodBladeItem(tier.get(), false, originalSword))
+        );
+    }
+
+    private static BladePair steelBlades(String element, Supplier<Tier> tier, Supplier<Item> sword) {
+        return new BladePair(
+            ITEMS.register("dragonsteel_" + element + "_jian", () -> new DragonsteelBladeItem(tier.get(), true, sword)),
+            ITEMS.register("dragonsteel_" + element + "_katana", () -> new DragonsteelBladeItem(tier.get(), false, sword))
         );
     }
 
@@ -178,7 +195,11 @@ public class ModItems {
         BladePair lightning = bloodBlades(
             "lightning", () -> IafTiers.BLOODED_DRAGONBONE_TOOL_MATERIAL, () -> IafItems.DRAGONBONE_SWORD_LIGHTNING.get()
         );
-        CREATIVE_BLADES = List.of(wooden, stone, copper, silver, iron, golden, diamond, netherite, dragonbone, fire, ice, lightning);
+        CREATIVE_BLADES = List.of(wooden, stone, copper, silver, iron, golden, diamond, netherite, dragonbone, fire, ice, lightning,
+            steelBlades("fire", () -> IafTiers.DRAGONSTEEL_FIRE, () -> IafItems.DRAGONSTEEL_FIRE_SWORD.get()),
+            steelBlades("ice", () -> IafTiers.DRAGONSTEEL_ICE, () -> IafItems.DRAGONSTEEL_ICE_SWORD.get()),
+            steelBlades("lightning", () -> IafTiers.DRAGONSTEEL_LIGHTNING, () -> IafItems.DRAGONSTEEL_LIGHTNING_SWORD.get())
+        );
     }
 
     private record BladePair(RO<? extends Item> longsword, RO<? extends Item> katana) {

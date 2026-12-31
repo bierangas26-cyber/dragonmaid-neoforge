@@ -37,6 +37,10 @@ public interface DragonAccessoryBehavior {
         return 0.0;
     }
 
+    default double armorToughnessBonus(ItemStack stack, DragonBaseEntity dragon) {
+        return 0.0;
+    }
+
     default boolean regeneratesHealth(ItemStack stack, DragonBaseEntity dragon) {
         return false;
     }

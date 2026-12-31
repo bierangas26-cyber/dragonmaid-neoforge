@@ -2,7 +2,6 @@ package com.example.dragonmaid.client;
 
 import com.example.dragonmaid.accessory.DragonAccessories;
 import com.example.dragonmaid.data.DragonForms;
-import com.example.dragonmaid.item.DragonAccessoryItem;
 import com.example.dragonmaid.starter.StarterConfig;
 import com.example.dragonmaid.starter.StarterSettings;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
@@ -28,6 +27,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.BuiltInRegistries;
 import org.joml.Matrix4f;
+import com.example.dragonmaid.appearance.Appearance;
 
 public final class StarterCompanionScreen extends Screen {
    private final CreateWorldScreen parent;
@@ -55,6 +55,7 @@ public final class StarterCompanionScreen extends Screen {
    private int gridY;
    private int rowHeight;
    private Button form;
+   private final WardrobeControls.Camera wardrobeCamera = new WardrobeControls.Camera();
 
    public StarterCompanionScreen(CreateWorldScreen parent) {
       super(text("title"));
@@ -87,6 +88,11 @@ public final class StarterCompanionScreen extends Screen {
       this.rowHeight = Math.max(34, Math.min(58, (this.height - 128) / 3));
       int half = (this.contentWidth - 10) / 2;
       boolean egg = this.draft.isEgg();
+      if (this.category == 1 && !egg) {
+         this.gridY = this.height < 260 ? 83 : 90;
+         this.rowHeight = Math.min(46, Math.max(33, (this.height - 176) / 2));
+      }
+
       this.addRenderableWidget(Button.builder(text("attributes"), b -> {
          this.commitInputs();
          this.category = 0;
@@ -158,9 +164,54 @@ public final class StarterCompanionScreen extends Screen {
             this.previewDirty = true;
          });
          this.addRenderableWidget(this.name);
+         if (!egg) {
+            if (this.draft.species != -1) {
+               this.previewSpecies = this.draft.species;
+            }
+
+            if (this.draft.color != -1) {
+               this.previewColor = this.draft.color;
+            }
+
+            int y = this.gridY + this.rowHeight + 36;
+            if (this.height - y > 122) {
+               this.labels.add(WardrobeControls.text("title"));
+               this.labelPositions.add(new int[]{this.right, y + 3});
+               y += 16;
+            }
+
+            String target = Appearance.key(this.previewSpecies, this.draft.male, StarterSettings.stage(this.draft.days), this.previewColor);
+            WardrobeControls.grid(x$0 -> {
+               Button var10000 = (Button)this.addRenderableWidget(x$0);
+            }, this.right, y, this.contentWidth, this.height - 31 - y, target, this.draft.appearance, (slotx, id) -> {
+               this.commitInputs();
+               this.draft.appearance = this.draft.appearance.with(slotx, id);
+               if (!this.wardrobeCamera.manual) {
+                  this.wardrobeCamera.aim(slotx);
+               }
+
+               this.rebuildWidgets();
+            }, slotx -> {
+               this.commitInputs();
+               this.rebuildPreview();
+               if (this.preview != null) {
+                  this.minecraft.setScreen(WardrobeScreen.choose(this, this.preview, slotx, this.wardrobeCamera));
+               }
+            });
+         }
       }
 
       int footer = this.height - 28;
+      if (this.category == 1 && !egg) {
+         int w = Math.min(116, this.previewWidth);
+         this.addRenderableWidget(
+            new WardrobeControls.PartButton(this.left + (this.previewWidth - w) / 2, footer, w, 20, WardrobeControls.text("thanks"), null, b -> {
+               this.commitInputs();
+               this.minecraft.setScreen(new WardrobeThanksScreen(this));
+            })
+         );
+      }
+
       Button previous = (Button)this.addRenderableWidget(Button.builder(Component.literal("<"), b -> {
          this.commitInputs();
          this.page--;
@@ -368,13 +419,31 @@ public final class StarterCompanionScreen extends Screen {
    }
 
    public boolean keyPressed(int key, int scan, int modifiers) {
-      if (key != 257 && key != 335) {
-         return super.keyPressed(key, scan, modifiers);
-      } else {
+      if ((key == 257 || key == 335) && this.getFocused() instanceof EditBox) {
          this.commitInputs();
          this.changed();
          this.setFocused(null);
          return true;
+      } else {
+         return super.keyPressed(key, scan, modifiers);
+      }
+   }
+
+   public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+      if (this.category == 1 && !this.draft.isEgg() && button == 0 && this.wardrobeCamera.contains(x, y)) {
+         this.wardrobeCamera.drag(dx, dy);
+         return true;
+      } else {
+         return super.mouseDragged(x, y, button, dx, dy);
+      }
+   }
+
+   public boolean mouseScrolled(double x, double y, double horizontal, double delta) {
+      if (this.category == 1 && !this.draft.isEgg() && this.wardrobeCamera.contains(x, y)) {
+         this.wardrobeCamera.wheel(delta);
+         return true;
+      } else {
+         return super.mouseScrolled(x, y, horizontal, delta);
       }
    }
 
@@ -400,6 +469,9 @@ public final class StarterCompanionScreen extends Screen {
                }
             }
          } else if (this.preview != null) {
+            if (this.category == 1) {
+               this.wardrobeCamera.render(graphics, this.preview, this.draft.appearance, this.left, top, this.previewWidth, bottom - top, partial);
+            } else {
             float turn = (float)Math.atan((centerX - (double)mouseX) / 40.0);
             float pitch = (float)Math.atan((centerY - (double)mouseY) / 40.0) * 20.0F;
             float bodyYaw = 180.0F + turn * 20.0F;
@@ -407,7 +479,9 @@ public final class StarterCompanionScreen extends Screen {
             float pivotHeight;
             if (this.draft.form == StarterSettings.Form.HUMANOID) {
                float modelScale = DragonForms.modelScale(this.preview);
-               size = (float)Math.min((double)(this.previewWidth - 12) / (2.7 * (double)modelScale), (double)(bottom - top - 16) / (2.8 * (double)modelScale));
+                  size = (float)Math.min(
+                     (double)(this.previewWidth - 12) / (2.7 * (double)modelScale), (double)(bottom - top - 16) / (2.8 * (double)modelScale)
+                  );
                pivotHeight = 1.25F * modelScale;
             } else {
                double bodyWidth = Math.max((double)this.preview.getBbWidth() * 2.5, (double)this.preview.getRenderSize() * 1.6);
@@ -448,6 +522,7 @@ public final class StarterCompanionScreen extends Screen {
                } finally {
                   Lighting.setupFor3DItems();
                   graphics.disableScissor();
+                  }
                }
             }
          }
@@ -527,7 +602,7 @@ public final class StarterCompanionScreen extends Screen {
          this.slot = slot;
          this.items = BuiltInRegistries.ITEM
             .stream()
-            .filter(i -> i instanceof DragonAccessoryItem && "dragonmaid".equals(BuiltInRegistries.ITEM.getKey(i).getNamespace()))
+            .filter(i -> StarterSettings.isStarterAccessory(i) && "dragonmaid".equals(BuiltInRegistries.ITEM.getKey(i).getNamespace()))
             .<ItemStack>map(ItemStack::new)
             .sorted(Comparator.comparing(i -> BuiltInRegistries.ITEM.getKey(i.getItem()).toString()))
             .toList();

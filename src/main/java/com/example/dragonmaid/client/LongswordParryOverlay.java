@@ -21,6 +21,7 @@ import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Start
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import com.example.dragonmaid.combat.DragonShield;
 
 @EventBusSubscriber(
    modid = "dragonmaid",
@@ -98,8 +99,8 @@ public final class LongswordParryOverlay {
                   return;
                }
 
-               if (dragon.isUsingItem() && dragon.getUsedItemHand() == InteractionHand.MAIN_HAND && SpecialWeapons.isLongsword(dragon.getUseItem())) {
-                  drawWindow(gui, dragon.getUseItem(), dragon.getTicksUsingItem(), partialTick);
+               if (dragon.isUsingItem() && dragon.getUsedItemHand() == InteractionHand.MAIN_HAND && SpecialWeapons.isDragonLongsword(dragon.getUseItem())) {
+                  drawWindow(gui, dragon.getUseItem(), DragonShield.of(dragon).guardAge(dragon), partialTick);
                   return;
                }
             }

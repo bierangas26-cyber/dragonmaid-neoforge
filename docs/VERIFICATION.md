@@ -1,3 +1,19 @@
+# 1.21.1 验证记录 · 2026-12-31
+
+[正式包](../download-cn/dragonmaid-neoforge-1.21.1-1.2.95_hotfix1-neoforge.1.jar) · [SHA-256](../download-cn/sha256.txt) · [上游原版](https://www.curseforge.com/minecraft/mc-mods/iaf-dragon-maid-companion/files/10572474)
+
+使用 Java 21、Gradle 8.8、NeoForge 21.1.264 和冰火社区版 2.2.4。原作 JAR 的 SHA-256 为 `62029e6e2a04ca9d72340374fbf34a162138f9465a088acb39fd7fca0c27bba4`。
+
+- NeoForge 21.1.264 下，分别使用 CE 2.2 和 2.2.4 运行游戏测试，均为 33/33。覆盖配方与进度、五类附魔、印章升级、龙铠染色、三圣龙晶重绑、五饰品槽、伙伴关系、衣柜存档、战斗名单、诱饵和手喂野龙。
+- CE 2.2.4 下，NeoForge 21.1.264 客户端进入 21.1.248 本机专用服。召唤冰龙和电龙，核对冰龙的龙钢太刀、四件和服龙铠与召回台。修正模型字节后，客户端资源重载未再报告翼膜摘要不匹配。
+- 正式包在加载 Curios 9.5.1、Enigmatic Legacy Plus 1.1.3 和 Caelus 7.0.1 的专用服中通过启动及召回台检查。未逐步实测可选联动的完整仪式。
+
+`tools/verify_jar.py` 校验正式包的版本、Java 字节码、Mixin 实体类、JSON、配方、龙钢刀剑、衣柜资源引用和 37 份翼膜模型的 SHA-256。CI 还会校验下载目录的文件摘要。
+
+尚未覆盖所有材质组合、光影环境和长时间多人存档。移植测试使用独立世界。
+
+## 1.2.7 历史记录
+
 # 1.21.1 验证记录 · 2026-12-28
 
 本次验证的 [dragonmaid-neoforge-1.21.1-1.2.7-neoforge.1.jar](../download-cn/dragonmaid-neoforge-1.21.1-1.2.7-neoforge.1.jar) 为 10,376,542 字节。请使用[校验文件](../download-cn/sha256.txt)区分同版本号的早期本地构建。本地专用服务端和客户端加载的副本与该文件逐字节一致。

@@ -36,7 +36,6 @@ public final class HumanoidForge {
         return DragonForms.isHumanoid(dragon)
             && dragon.isTame()
             && dragon.getDragonStage() >= 3
-            && !DragonForms.state(dragon).dragonmaid$isRecoveryRest()
             && dragon.isAlive()
             && !dragon.isModelDead()
             && !dragon.isSleeping()

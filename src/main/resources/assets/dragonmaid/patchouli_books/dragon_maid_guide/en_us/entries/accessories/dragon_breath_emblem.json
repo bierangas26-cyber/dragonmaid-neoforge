@@ -10,7 +10,7 @@
       "title": "Blood of Three Dragons",
       "item": "dragonmaid:dragon_breath_emblem",
       "link_recipe": false,
-      "text": "Three dragon bloods lend this emblem power to improve human-form combat breath."
+      "text": "Blood from all three dragon types gives this emblem the power to improve combat breath in both forms."
     },
     {
       "type": "dragonmaid:dragon_breath_emblem_recipe",
@@ -20,7 +20,7 @@
     {
       "type": "patchouli:text",
       "title": "Effects by Dragon Type",
-      "text": "Fire and ice dragons prepare the next burst sooner, while lightning dragons can breathe longer.$(br2)The same emblem helps each type in a different way."
+      "text": "Fire and ice dragons recover sooner between breaths. In dragon form, they also recover sooner after launching a charge. Lightning dragons can sustain their breath for longer."
     }
   ]
 }

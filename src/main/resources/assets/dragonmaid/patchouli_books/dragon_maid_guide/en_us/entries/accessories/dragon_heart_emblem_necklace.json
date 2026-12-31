@@ -21,7 +21,7 @@
     {
       "type": "patchouli:text",
       "title": "Growth and Recovery",
-      "text": "The armor bonus grows with the dragon's stage. It restores health in either form, more slowly while severely injured."
+      "text": "Armor and toughness follow the $(l:dragonmaid:accessories/warding_emblem)Warding Emblem$(/l)'s growth bonuses. The necklace heals either form, more slowly while severely injured."
     }
   ]
 }

@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#spartanweaponry:clubs",
+      "required": false
+    },
+    {
+      "id": "#spartanweaponry:battle_hammers",
+      "required": false
+    },
+    {
+      "id": "#spartanweaponry:warhammers",
+      "required": false
+    },
+    {
+      "id": "#spartanweaponry:flanged_maces",
+      "required": false
+    }
+  ]
+}

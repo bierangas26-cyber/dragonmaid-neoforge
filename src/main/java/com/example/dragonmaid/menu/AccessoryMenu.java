@@ -26,18 +26,18 @@ public final class AccessoryMenu extends AbstractContainerMenu {
     public static final int GEAR_START = 0;
     public static final int GEAR_END = 5;
     public static final int ACCESSORY_START = 5;
-    public static final int ACCESSORY_SLOTS = 3;
-    public static final int ACCESSORY_END = 8;
-    public static final int STORAGE_START = 8;
-    public static final int STORAGE_END = 35;
-    public static final int PLAYER_START = 35;
-    public static final int PLAYER_MAIN_END = 62;
-    public static final int PLAYER_END = 71;
-    public static final int HAND_START = 71;
-    public static final int HAND_END = 73;
+    public static final int ACCESSORY_SLOTS = DragonAccessoryInventory.CAPACITY;
+    public static final int ACCESSORY_END = ACCESSORY_START + ACCESSORY_SLOTS;
+    public static final int STORAGE_START = ACCESSORY_END;
+    public static final int STORAGE_END = STORAGE_START + 27;
+    public static final int PLAYER_START = STORAGE_END;
+    public static final int PLAYER_MAIN_END = PLAYER_START + 27;
+    public static final int PLAYER_END = PLAYER_MAIN_END + 9;
+    public static final int HAND_START = PLAYER_END;
+    public static final int HAND_END = HAND_START + 2;
     public static final int CYCLE_PICKUP = 4;
     public static final int SWITCH_INVENTORY = 5;
-    private static final int[] EQUIP_ORDER = new int[]{71, 72, 0, 1, 2, 3, 4, 5, 6, 7};
+    private static final int[] EQUIP_ORDER = new int[]{HAND_START, HAND_START + 1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
     private final DragonBaseEntity dragon;
     private final Player viewer;
     private final Container gear;
@@ -76,16 +76,16 @@ public final class AccessoryMenu extends AbstractContainerMenu {
         int[] gearX = new int[]{154, 82, 100, 118, 136};
 
         for (int i = 0; i < 5; i++) {
-            this.addSlot(DragonEquipmentSlots.gear(this.gear, i, gearX[i], 18, () -> this.stillValid(this.viewer)));
+            this.addSlot(DragonEquipmentSlots.gear(this.gear, i, gearX[i], 31, () -> this.stillValid(this.viewer)));
         }
 
-        for (int i = 0; i < 3; i++) {
-            this.addSlot(DragonEquipmentSlots.accessory(this.accessories, i, 82 + i * 18, 42, dragon, this::unlockedSlots, () -> this.stillValid(this.viewer)));
+        for (int i = 0; i < ACCESSORY_SLOTS; i++) {
+            this.addSlot(DragonEquipmentSlots.accessory(this.accessories, i, 82 + i * 18, 59, dragon, this::unlockedSlots, () -> this.stillValid(this.viewer)));
         }
 
         for (int i = 0; i < 27; i++) {
             final int storageIndex = i;
-            this.addSlot(new Slot(this.storage, i, 82 + i % 9 * 18, 74 + i / 9 * 18) {
+            this.addSlot(new Slot(this.storage, i, 82 + i % 9 * 18, 87 + i / 9 * 18) {
                 public boolean isActive() {
                     return storageIndex < AccessoryMenu.this.storageSlots();
                 }
@@ -102,12 +102,12 @@ public final class AccessoryMenu extends AbstractContainerMenu {
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(this.playerSlot(inventory, col + row * 9 + 9, 82 + col * 18, 150 + row * 18));
+                this.addSlot(this.playerSlot(inventory, col + row * 9 + 9, 82 + col * 18, 155 + row * 18));
             }
         }
 
         for (int col = 0; col < 9; col++) {
-            this.addSlot(this.playerSlot(inventory, col, 82 + col * 18, 208));
+            this.addSlot(this.playerSlot(inventory, col, 82 + col * 18, 211));
         }
 
         // 1.2: 双手槽（主手近战武器 / 副手盾），知识等级 >= 2 解锁
@@ -115,7 +115,7 @@ public final class AccessoryMenu extends AbstractContainerMenu {
 
         for (int i = 0; i < 2; i++) {
             final int hand = i;
-            this.addSlot(new Slot(hands, i, 208 + i * 18, 18) {
+            this.addSlot(new Slot(hands, i, 8 + i * 18, 121) {
                 public boolean isActive() {
                     return AccessoryMenu.this.knowledgeLevel() >= 2;
                 }
@@ -170,7 +170,7 @@ public final class AccessoryMenu extends AbstractContainerMenu {
     public int unlockedSlots() {
         return this.dragon != null && !this.dragon.level().isClientSide
             ? DragonAccessories.unlockedSlots(this.dragon)
-            : Math.max(0, Math.min(3, this.data.get(1)));
+            : Math.max(0, Math.min(ACCESSORY_SLOTS, this.data.get(1)));
     }
 
     public int storageSlots() {
@@ -233,7 +233,9 @@ public final class AccessoryMenu extends AbstractContainerMenu {
             return false;
         }
 
-        if (button == 1) {
+        if (button == 6) {
+            return AccessoryMenuAction.openRelationship(serverplayer, this.dragon);
+        } else if (button == 1) {
             if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) { serverPlayer.openMenu(this.dragon); }
             return true;
         } else if (button == 2) {
@@ -256,7 +258,7 @@ public final class AccessoryMenu extends AbstractContainerMenu {
             if (slot.isActive() && slot.mayPickup(player) && slot.hasItem()) {
                 ItemStack itemstack = slot.getItem();
                 ItemStack itemstack1 = itemstack.copy();
-                if (index >= 35 && index < 71) {
+                if (index >= PLAYER_START && index < PLAYER_END) {
                     // 1.2: 玩家背包 Shift-点击优先填双手/装备槽，再进龙背包
                     boolean flag = false;
 
@@ -269,10 +271,10 @@ public final class AccessoryMenu extends AbstractContainerMenu {
                         }
                     }
 
-                    if (!flag && !this.moveItemStackTo(itemstack, 8, 8 + this.storageSlots(), false)) {
+                    if (!flag && !this.moveItemStackTo(itemstack, STORAGE_START, STORAGE_START + this.storageSlots(), false)) {
                         return ItemStack.EMPTY;
                     }
-                } else if (!this.moveItemStackTo(itemstack, 35, 71, true)) {
+                } else if (!this.moveItemStackTo(itemstack, PLAYER_START, PLAYER_END, true)) {
                     return ItemStack.EMPTY;
                 }
 

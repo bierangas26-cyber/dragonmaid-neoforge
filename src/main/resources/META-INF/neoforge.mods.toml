@@ -9,7 +9,7 @@ version="${version}"
 displayName="Dragon Maid"
 logoFile="dragonmaid.png"
 logoBlur=false
-authors="EvenFlowInShipGirl"
+authors="别思丶 / EvenFlowInShipGirl"
 description='''An Ice and Fire expansion mod focused on humanoid dragons.
 Unofficial community port of Dragon Maid Companion (NeoForge 1.21.1).
 Original mod (c) 别思丶 / EvenFlowInShipGirl, All Rights Reserved. Free, non-commercial distribution only.

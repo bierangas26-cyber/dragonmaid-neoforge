@@ -6,7 +6,7 @@ import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.bus.api.EventPriority;
@@ -27,8 +27,8 @@ public final class BladeMovementInput {
    public static void move(MovementInputUpdateEvent event) {
       if (event.getEntity() instanceof LocalPlayer player && !player.isPassenger() && SpecialWeapons.isKatana(player.getMainHandItem())) {
          boolean charging = charging(player);
-         boolean windstepSwing = windstepSwing(player);
-         boolean drawing = windstepSwing || !player.isUsingItem() && player.getCooldowns().isOnCooldown(player.getMainHandItem().getItem());
+         boolean windstepDraw = windstepDraw(player);
+         boolean drawing = windstepDraw || !player.isUsingItem() && drawCoolingDown(player);
          if (!charging && !drawing) {
             return;
          }
@@ -38,7 +38,7 @@ public final class BladeMovementInput {
          if (charging) {
             scale = 5.0F;
          } else {
-            scale = !windstepSwing && !player.isMovingSlowly() ? Mth.clamp((float)player.getAttributeValue(Attributes.SNEAKING_SPEED), 0.0F, 1.0F) : 1.0F;
+            scale = !windstepDraw && !player.isMovingSlowly() ? Mth.clamp((float)player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SNEAKING_SPEED), 0.0F, 1.0F) : 1.0F;
          }
 
          player.setSprinting(false);
@@ -49,10 +49,21 @@ public final class BladeMovementInput {
    }
 
    public static boolean charging(LocalPlayer player) {
-      return !player.isPassenger() && player.isUsingItem() && player.getUsedItemHand() == InteractionHand.MAIN_HAND && SpecialWeapons.isKatana(player.getUseItem());
+      return !player.isPassenger()
+         && player.isUsingItem()
+         && player.getUsedItemHand() == InteractionHand.MAIN_HAND
+         && SpecialWeapons.isKatana(player.getUseItem());
    }
 
-   public static boolean windstepSwing(LocalPlayer player) {
-      return !player.isPassenger() && !player.isUsingItem() && PlayerBladeAnimation.isKatanaSwinging(player) && BladeEnchantments.hasWindstep(player.getMainHandItem());
+   private static boolean drawCoolingDown(LocalPlayer player) {
+      return player.getCooldowns().isOnCooldown(player.getMainHandItem().getItem());
+   }
+
+   public static boolean windstepDraw(LocalPlayer player) {
+      return !player.isPassenger()
+         && !player.isUsingItem()
+         && SpecialWeapons.isKatana(player.getMainHandItem())
+         && (drawCoolingDown(player) || PlayerBladeAnimation.isKatanaSwinging(player))
+         && BladeEnchantments.hasWindstep(player.getMainHandItem());
    }
 }

@@ -25,15 +25,33 @@ import software.bernie.geckolib.cache.object.GeoCube;
 import software.bernie.geckolib.cache.object.GeoQuad;
 import software.bernie.geckolib.cache.object.GeoVertex;
 import software.bernie.geckolib.util.RenderUtil;
+import com.example.dragonmaid.item.DragonsteelBladeItem;
+import net.minecraft.world.entity.HumanoidArm;
 
 final class KatanaSheathLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
    private static final ResourceLocation DRAGONBONE_KATANA = ResourceLocation.fromNamespaceAndPath("dragonmaid", "dragonbone_katana");
-   private static final float THIRD_PERSON_SCALE = 1.0625F;
+   static final float THIRD_PERSON_SCALE = 1.0625F;
 
    static KatanaSheathLayer.Style style(ItemStack weapon) {
-      return !(weapon.getItem() instanceof DragonBloodBladeItem) && !DRAGONBONE_KATANA.equals(BuiltInRegistries.ITEM.getKey(weapon.getItem()))
+      ResourceLocation id = BuiltInRegistries.ITEM.getKey(weapon.getItem());
+      if (weapon.getItem() instanceof DragonsteelBladeItem && id != null && "dragonmaid".equals(id.getNamespace())) {
+         String var2 = id.getPath();
+
+         return switch (var2) {
+            case "dragonsteel_fire_katana" -> KatanaSheathLayer.Style.DRAGONSTEEL_FIRE;
+            case "dragonsteel_ice_katana" -> KatanaSheathLayer.Style.DRAGONSTEEL_ICE;
+            case "dragonsteel_lightning_katana" -> KatanaSheathLayer.Style.DRAGONSTEEL_LIGHTNING;
+            default -> KatanaSheathLayer.Style.STANDARD;
+         };
+      } else {
+         return !(weapon.getItem() instanceof DragonBloodBladeItem) && !DRAGONBONE_KATANA.equals(id)
          ? KatanaSheathLayer.Style.STANDARD
          : KatanaSheathLayer.Style.DRAGONBONE;
+      }
+   }
+
+   static float gripOffset(ItemStack weapon) {
+      return style(weapon).gripOffset;
    }
 
    KatanaSheathLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
@@ -54,30 +72,46 @@ final class KatanaSheathLayer extends RenderLayer<AbstractClientPlayer, PlayerMo
    ) {
       if (!player.isInvisible()) {
          ItemStack weapon = player.getMainHandItem();
-         if (!SpecialWeapons.isKatana(weapon)) {
+         boolean mainHand = SpecialWeapons.isKatana(weapon);
+         if (!mainHand) {
             weapon = player.getOffhandItem();
             if (!SpecialWeapons.isKatana(weapon)) {
                return;
             }
          }
 
+         boolean rightHip = mainHand && player.getMainArm() == HumanoidArm.LEFT;
          pose.pushPose();
 
          try {
-            ((PlayerModel)this.getParentModel()).leftLeg.translateAndRotate(pose);
-            pose.scale(-1.0F, -1.0F, 1.0F);
-            renderMounted(pose, buffers, light, LivingEntityRenderer.getOverlayCoords(player, 0.0F), -3.0, style(weapon));
+            mountOnPlayer(pose, (PlayerModel<?>)this.getParentModel(), rightHip, PlayerKatanaGrip.sheathTilt((PlayerModel<?>)this.getParentModel(), player));
+            renderModel(pose, buffers, light, LivingEntityRenderer.getOverlayCoords(player, 0.0F), style(weapon));
          } finally {
             pose.popPose();
          }
       }
    }
 
+   static void mountOnPlayer(PoseStack pose, PlayerModel<?> model, boolean rightHip, float tilt) {
+      (rightHip ? model.rightLeg : model.leftLeg).translateAndRotate(pose);
+      pose.translate(0.0F, -tilt / 256.0F, -tilt / 144.0F);
+      pose.scale(rightHip ? 1.0F : -1.0F, -1.0F, 1.0F);
+      mount(pose, -3.0, tilt);
+   }
+
    static void renderMounted(PoseStack pose, MultiBufferSource buffers, int light, int overlay, double offsetX, KatanaSheathLayer.Style style) {
+      mount(pose, offsetX, 0.0F);
+      renderModel(pose, buffers, light, overlay, style);
+   }
+
+   private static void mount(PoseStack pose, double offsetX, float tilt) {
       pose.translate(offsetX / 16.0, -0.025, 0.0);
       pose.mulPose(Axis.XP.rotationDegrees(-30.0F));
+      if (tilt != 0.0F) {
+         pose.mulPose(Axis.ZP.rotationDegrees(-tilt));
+      }
+
       pose.scale(1.0625F, 1.0625F, 1.0625F);
-      renderModel(pose, buffers, light, overlay, style);
    }
 
    static void renderModel(PoseStack pose, MultiBufferSource buffers, int light, int overlay, KatanaSheathLayer.Style style) {
@@ -132,7 +166,10 @@ final class KatanaSheathLayer extends RenderLayer<AbstractClientPlayer, PlayerMo
 
    static enum Style {
       STANDARD("katana_sheath", 0.3F),
-      DRAGONBONE("dragonbone_katana_sheath", 0.315625F);
+      DRAGONBONE("dragonbone_katana_sheath", 0.315625F),
+      DRAGONSTEEL_FIRE("dragonsteel_fire_katana_sheath", 0.3125F),
+      DRAGONSTEEL_ICE("dragonsteel_ice_katana_sheath", 0.3125F),
+      DRAGONSTEEL_LIGHTNING("dragonsteel_lightning_katana_sheath", 0.3125F);
 
       final ResourceLocation model;
       final RenderType type;

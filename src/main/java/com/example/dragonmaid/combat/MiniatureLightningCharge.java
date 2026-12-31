@@ -21,6 +21,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.HitResult.Type;
+import com.iafenvoy.iceandfire.registry.IafDamageTypes;
 
 public final class MiniatureLightningCharge extends LightningDragonChargeEntity {
    private static final EntityDataAccessor<Boolean> LARGE = SynchedEntityData.defineId(MiniatureLightningCharge.class, EntityDataSerializers.BOOLEAN);
@@ -45,6 +46,7 @@ public final class MiniatureLightningCharge extends LightningDragonChargeEntity 
       shot.remaining = (Double)MiniatureBalance.range.get();
       shot.setDeltaMovement(direction.scale((Double)MiniatureBalance.boltSpeed.get()));
       if (dragon.level().addFreshEntity(shot)) {
+         LivingSealCombat.rememberShot(dragon, shot);
          MiniatureBreathSounds.launch(dragon, origin);
       }
    }
@@ -125,7 +127,9 @@ public final class MiniatureLightningCharge extends LightningDragonChargeEntity 
                Vec3 sample = box.contains(center) ? center : box.clip(center, box.getCenter()).orElse(box.getCenter());
                if (center.distanceToSqr(sample) <= radius * radius
                   && MiniatureCombat.clear(dragon, center, box.getCenter())
-                  && HumanoidCombat.damage(dragon, enemy, this.stage, this.damage)) {
+                  && LivingSealCombat.hit(
+                     dragon, LivingSealCombat.shot(this), () -> enemy.hurt(IafDamageTypes.causeDragonLightningDamage(dragon), this.damage)
+                  )) {
                   enemy.knockback(this.enhanced() ? 0.65 : 0.4, dragon.getX() - enemy.getX(), dragon.getZ() - enemy.getZ());
                }
             }

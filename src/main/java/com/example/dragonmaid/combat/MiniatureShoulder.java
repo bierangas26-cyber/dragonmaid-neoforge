@@ -17,7 +17,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent.StartTracking;
@@ -91,8 +90,7 @@ public final class MiniatureShoulder {
          && !dragon.isSleeping()
          && dragon.getCommand() != 1
          && !dragon.isOrderedToSit()
-         && !GorgonEntity.isStoneMob(dragon)
-         && !DragonForms.state(dragon).dragonmaid$isRecoveryRest()) {
+         && !GorgonEntity.isStoneMob(dragon)) {
          double reach = range * range;
          LivingEntity threat = owner.getLastHurtByMob();
          if (recent(owner, owner.getLastHurtByMobTimestamp()) && eligible(dragon, threat, reach)) {
@@ -112,9 +110,7 @@ public final class MiniatureShoulder {
          long now = level.getGameTime();
          MiniatureShoulder.Nearby nearby = NEARBY.get(owner);
          if (nearby == null || now < nearby.sampled() || now - nearby.sampled() >= 10L || range > nearby.range()) {
-            List<UUID> attackers = level.getEntitiesOfClass(
-                  Mob.class, owner.getBoundingBox().inflate(range + 2.0), mobx -> mobx instanceof Enemy || threatensOwnerOrPet(mobx, owner)
-               )
+            List<UUID> attackers = level.getEntitiesOfClass(Mob.class, owner.getBoundingBox().inflate(range + 2.0))
                .stream()
                .<UUID>map(Entity::getUUID)
                .toList();
@@ -129,7 +125,10 @@ public final class MiniatureShoulder {
             Entity var17 = level.getEntity(id);
             if (var17 instanceof Mob) {
                Mob mob = (Mob)var17;
-               if ((threatensOwnerOrPet(mob, owner) || mob instanceof Enemy && DragonForms.state(dragon).dragonmaid$getKnowledgeLevel() >= 1)
+               if ((
+                     threatensOwnerOrPet(mob, owner)
+                        || HumanoidTargetGoal.patrolCandidate(dragon, mob) && DragonForms.state(dragon).dragonmaid$getKnowledgeLevel() >= 1
+                  )
                   && eligible(dragon, mob, bestDistance)) {
                   best = mob;
                   bestDistance = dragon.distanceToSqr(mob);

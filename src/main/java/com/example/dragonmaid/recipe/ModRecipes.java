@@ -30,6 +30,10 @@ public final class ModRecipes {
         "dragon_blood_blade", DragonBloodBladeRecipe.Serializer::new
     );
 
+    public static final RO<RecipeSerializer<LivingMemorySealRecipe>> LIVING_MEMORY_SEAL = SERIALIZERS.register(
+        "living_bone_seal", LivingMemorySealRecipe.Serializer::new
+    );
+
     private ModRecipes() {
     }
 

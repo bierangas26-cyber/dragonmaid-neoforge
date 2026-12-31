@@ -23,6 +23,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import com.example.dragonmaid.item.ModItems;
 
 /**
  * 1.2.7: decides whether a right-click on a humanoid dragon should be handed to the vanilla item
@@ -70,6 +71,7 @@ public final class DragonPanelInteraction {
             || item == IafItems.DRAGON_MEAL.get()
             || item == IafItems.CREATIVE_DRAGON_MEAL.get()
             || item == IafItems.SICKLY_DRAGON_MEAL.get()
+            || item == ModItems.BUCKTHORN_DRAGON_MEAL.get()
             || stack.is(HumanoidLife.EXECUTION_TOOLS);
     }
 

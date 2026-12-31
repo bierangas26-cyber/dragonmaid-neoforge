@@ -74,7 +74,7 @@ final class TailArmorLayer extends GeoRenderLayer<IceFemaleAnimatable> {
         if (style != null) {
             ResourceLocation styled = ServiceArmorResources.of(style).humanoidTailTexture(dragon);
             if (styled != null) {
-                return styled;
+                return ServiceDragonArmorTextures.dyedTexture(styled, dragon.dragonInventory.getItem(4));
             }
         }
 

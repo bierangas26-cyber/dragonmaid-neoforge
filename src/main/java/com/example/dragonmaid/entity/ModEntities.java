@@ -10,6 +10,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import com.example.dragonmaid.compat.RO;
 import com.example.dragonmaid.compat.Reg;
 import com.example.dragonmaid.combat.MiniatureLightningCharge;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 
 public final class ModEntities {
     private static final Reg<EntityType<?>> TYPES = Reg.create(BuiltInRegistries.ENTITY_TYPE, "dragonmaid");
@@ -42,11 +43,24 @@ public final class ModEntities {
                 .updateInterval(1)
                 .build("dragonmaid:dragon_trident_flight")
     );
+    public static final RO<EntityType<BuckthornBait>> BUCKTHORN_BAIT = TYPES.register(
+        "buckthorn_bait",
+        () -> Builder.of(BuckthornBait::new, MobCategory.MISC)
+                .sized(EntityType.SHEEP.getWidth() * 1.1818181F, EntityType.SHEEP.getHeight() * 1.1818181F)
+                .fireImmune()
+                .clientTrackingRange(8)
+                .build("dragonmaid:buckthorn_bait")
+    );
 
     private ModEntities() {
     }
 
     public static void register(IEventBus bus) {
         TYPES.register(bus);
+        bus.addListener(ModEntities::registerAttributes);
+    }
+
+    private static void registerAttributes(EntityAttributeCreationEvent event) {
+        event.put((EntityType)BUCKTHORN_BAIT.get(), BuckthornBait.createMobAttributes().build());
     }
 }

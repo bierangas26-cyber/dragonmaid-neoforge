@@ -103,10 +103,33 @@ final class IceFemaleAnimatable implements GeoReplacedEntity {
 
     public void registerControllers(ControllerRegistrar controllers) {
         IceFemaleAnimatable.SleepSequence icefemaleanimatable$sleepsequence = new IceFemaleAnimatable.SleepSequence();
-        controllers.add(new AnimationController[]{new AnimationController(this, "sleep", 0, icefemaleanimatable$sleepsequence::animate)});
+        controllers.add(new SleepController(this, icefemaleanimatable$sleepsequence));
     }
 
     private static record SeatedPose(boolean seated, int tick, int generation) {
+    }
+
+    static final class SleepController extends AnimationController<IceFemaleAnimatable> {
+        private double clipTick;
+
+        SleepController(IceFemaleAnimatable owner, IceFemaleAnimatable.SleepSequence sequence) {
+            super(owner, "sleep", 0, sequence::animate);
+        }
+
+        protected double adjustTick(double tick) {
+            return this.clipTick = super.adjustTick(tick);
+        }
+
+        WardrobeWings.Rest wings(boolean kneeling) {
+            if (this.getCurrentAnimation() == null) {
+                return null;
+            } else {
+                WardrobeWings.Rest rest = WardrobeWings.Rest.of(this.getCurrentAnimation().animation(), this.clipTick);
+                return kneeling && rest.phase().startsWith("sleep_")
+                    ? new WardrobeWings.Rest(rest.phase().equals("sleep_enter") ? "sit_sleep_enter" : "sleep_sit_exit", rest.tick(), rest.length())
+                    : rest;
+            }
+        }
     }
 
     private final class SleepSequence {

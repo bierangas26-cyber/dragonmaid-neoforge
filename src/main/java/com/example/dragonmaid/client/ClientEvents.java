@@ -26,6 +26,11 @@ import net.neoforged.neoforge.event.level.LevelEvent.Unload;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import com.example.dragonmaid.compat.IafProxy;
+import com.example.dragonmaid.item.ModItems;
+import com.iafenvoy.iceandfire.registry.IafItems;
+import com.iafenvoy.iceandfire.item.DragonArmorItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.ItemLike;
 
 @EventBusSubscriber(
     modid = "dragonmaid",
@@ -127,7 +132,16 @@ public final class ClientEvents {
             event.addListener(DragonScreenTabs.currentPage(tabsX, top + 8, "button.dragonmaid.equipment"));
             event.addListener(new ClientEvents.DragonButton(guidragon, tabsX, top + 32, ClientEvents.DragonPage.KNOWLEDGE));
             event.addListener(new ClientEvents.DragonButton(guidragon, tabsX, top + 56, ClientEvents.DragonPage.ACCESSORIES));
-            event.addListener(new ClientEvents.DragonButton(guidragon, tabsX, top + 96, ClientEvents.DragonPage.TRANSFORM));
+            event.addListener(new ClientEvents.DragonButton(guidragon, tabsX, top + 104, DragonPage.RELATIONSHIP));
+            event.addListener(new ClientEvents.DragonButton(guidragon, tabsX, top + 80, DragonPage.TRANSFORM));
+            event.addListener(DragonScreenTabs.battle(tabsX, top + 128, () -> referencedClientDragon(guidragon)));
+        }
+    }
+
+    @SubscribeEvent
+    public static void hideCombatSettingsParent(net.neoforged.neoforge.client.event.ScreenEvent.Render.Pre event) {
+        if (Minecraft.getInstance().screen instanceof CombatSettingsScreen battle && battle.parent == event.getScreen()) {
+            event.setCanceled(true);
         }
     }
 
@@ -210,14 +224,7 @@ public final class ClientEvents {
                 button -> {
                     DragonBaseEntity entitydragonbase = ClientEvents.referencedClientDragon(screen);
                     if (entitydragonbase != null) {
-                        if (target == ClientEvents.DragonPage.ACCESSORIES) {
-                            DragonNetwork.CHANNEL
-                                .sendToServer(
-                                    new AccessoryMenuAction(
-                                        ((DragonMenu)screen.getMenu()).containerId, entitydragonbase.getId(), entitydragonbase.getUUID()
-                                    )
-                                );
-                        } else {
+                        if (target != DragonPage.ACCESSORIES && target != DragonPage.RELATIONSHIP) {
                             DragonNetwork.CHANNEL
                                 .sendToServer(
                                     new DragonNetwork.Action(
@@ -227,20 +234,38 @@ public final class ClientEvents {
                                         target == ClientEvents.DragonPage.KNOWLEDGE
                                     )
                                 );
+                        } else {
+                            DragonNetwork.CHANNEL
+                                .sendToServer(
+                                    new AccessoryMenuAction(
+                                        ((DragonMenu)screen.getMenu()).containerId, entitydragonbase.getId(), entitydragonbase.getUUID(), target == ClientEvents.DragonPage.RELATIONSHIP
+                                    )
+                                );
                         }
                     }
                 }
             );
             this.screen = screen;
             this.target = target;
+
+            this.icon((ItemLike)(switch (target) {
+                case KNOWLEDGE -> (Item)ModItems.DRAGON_MAID_GUIDE.get();
+                case ACCESSORIES -> (DragonArmorItem)IafItems.DRAGONARMOR_IRON_BODY.get();
+                case RELATIONSHIP -> (Item)IafItems.DRAGON_MEAL.get();
+                case TRANSFORM -> (Item)IafItems.DRAGON_HORN.get();
+            }));
             this.update();
         }
 
         private void update() {
             DragonBaseEntity entitydragonbase = ClientEvents.referencedClientDragon(this.screen);
-            String s = this.target == ClientEvents.DragonPage.ACCESSORIES
-                ? "button.dragonmaid.accessories"
-                : (this.target == ClientEvents.DragonPage.KNOWLEDGE ? "button.dragonmaid.knowledge" : null);
+
+            String s = switch (this.target) {
+                case KNOWLEDGE -> "button.dragonmaid.knowledge";
+                case ACCESSORIES -> "button.dragonmaid.accessories";
+                case RELATIONSHIP -> "menu.dragonmaid.relationship";
+                case TRANSFORM -> null;
+            };
             if (entitydragonbase != null && Minecraft.getInstance().player != null) {
                 boolean flag = DragonForms.isHumanoid(entitydragonbase);
                 this.setMessage(Component.translatable(s != null ? s : (flag ? "button.dragonmaid.to_dragon" : "button.dragonmaid.to_human")));
@@ -268,6 +293,7 @@ public final class ClientEvents {
     private static enum DragonPage {
         KNOWLEDGE,
         ACCESSORIES,
+        RELATIONSHIP,
         TRANSFORM;
 
         private DragonPage() {

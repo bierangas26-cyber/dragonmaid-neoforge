@@ -16,11 +16,12 @@ final class KatanaChargeSparks {
    private KatanaChargeSparks() {
    }
 
-   static void render(RenderHandEvent event, HumanoidArm mainArm, float chargeAge) {
+   static void render(RenderHandEvent event, HumanoidArm mainArm, float chargeAge, int stageTicks) {
       if (!(chargeAge < 0.0F)) {
-         boolean full = chargeAge >= 60.0F;
-         int stage = KatanaCharge.stage((long)chargeAge);
-         float age = chargeAge - (float)(full ? 60 : stage * 20);
+         int fullTicks = KatanaCharge.fullTicks(stageTicks);
+         boolean full = chargeAge >= (float)fullTicks;
+         int stage = KatanaCharge.stage((long)chargeAge, stageTicks);
+         float age = chargeAge - (float)(full ? fullTicks : stage * stageTicks);
          if (!(age < 0.0F) && !(age >= 9.0F)) {
             int color = KatanaCharge.stageColor(stage);
             float side = mainArm == HumanoidArm.LEFT ? 1.0F : -1.0F;

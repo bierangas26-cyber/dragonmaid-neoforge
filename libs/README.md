@@ -14,6 +14,8 @@
 | `Patchouli-1.21.1-93-NEOFORGE.jar` | Patchouli（手册） | Modrinth: Patchouli |
 | `jei-1.21.1-neoforge-19.70.0.458.jar` | JEI（编译需要，运行可选） | Modrinth: JEI |
 | `Jade-1.21.1-NeoForge-15.10.6.jar` | Jade（编译需要，运行可选） | Modrinth: Jade |
+| curios-neoforge-9.5.1+1.21.1.jar | 饰品栏 API，运行时可选 | [Curios](https://modrinth.com/mod/curios/version/9.5.1%2B1.21.1) |
+| enigmaticlegacyplus-1.21.1-1.1.3.jar | 旧世终焉印联动，运行时可选 | [Enigmatic Legacy Plus](https://www.curseforge.com/minecraft/mc-mods/enigmatic-legacy-plus/files/10027916) |
 
 > 版本必须与上表一致或兼容。
 >

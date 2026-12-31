@@ -1,7 +1,10 @@
 package com.example.dragonmaid.learning;
 
 public final class Knowledge {
+    public static final int MAX_LEVEL = 5;
+    public static final int CURRENT_MAX_LEVEL = 3;
     public static final int HUMAN_THRESHOLD = 300;
+    public static final int SECOND_THRESHOLD = 1000;
     public static final int MAX_KNOWLEDGE = 10000;
     public static final int LEARNING_MAX = 2500;
     private static final int[] THRESHOLDS = new int[]{300, 1000, 2500, 5500, 10000};

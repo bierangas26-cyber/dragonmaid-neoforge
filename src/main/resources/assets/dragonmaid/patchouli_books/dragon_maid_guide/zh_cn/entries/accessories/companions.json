@@ -42,17 +42,17 @@
     {
       "type": "patchouli:text",
       "title": "强化吐息",
-      "text": "$(l:dragonmaid:accessories/dragon_breath_emblem)龙息强化纹章$(/l)能改善人形战斗吐息。火龙和冰龙的两次吐息间隔更短，电龙的吐息则更持久。"
+      "text": "$(l:dragonmaid:accessories/dragon_breath_emblem)龙息强化纹章$(/l)能改善两种形态的战斗吐息。火龙和冰龙恢复吐息更快，电龙的持续吐息更久。"
     },
     {
       "type": "patchouli:text",
       "title": "龙种专属饰品",
-      "text": "为电龙准备$(l:dragonmaid:accessories/lightning_discharge_device)尖端放电装置$(/l)，为火龙准备$(l:dragonmaid:accessories/steaming_drink)热腾腾的饮品$(/l)，为冰龙准备$(l:dragonmaid:accessories/icy_drink)冰凉凉的饮品$(/l)。$(br2)它们只能给对应龙种使用，增强人形伙伴和仙灵小龙的吐息与龙息弹。"
+      "text": "为电龙准备$(l:dragonmaid:accessories/lightning_discharge_device)尖端放电装置$(/l)，为火龙准备$(l:dragonmaid:accessories/steaming_drink)热腾腾的饮品$(/l)，为冰龙准备$(l:dragonmaid:accessories/icy_drink)冰凉凉的饮品$(/l)。$(br2)它们只能给对应龙种使用，增强两种形态的吐息与龙息弹。"
     },
     {
       "type": "patchouli:text",
       "title": "组合饰品与叠加规则",
-      "text": "$(l:dragonmaid:accessories/ultimate_dragon_breath_device)究极龙息强化装置$(/l)将四件吐息饰品的效果汇入一格，三种龙都能佩戴。$(br2)护甲加成可以叠加；其他相同增益的饰品不能同时佩戴。"
+      "text": "$(l:dragonmaid:accessories/ultimate_dragon_breath_device)究极龙息强化装置$(/l)将四件吐息饰品的效果汇入一格，三种龙都能佩戴。$(br2)护甲与韧性可以叠加。提供其他相同增益的饰品不能同时佩戴。"
     },
     {
       "type": "patchouli:text",

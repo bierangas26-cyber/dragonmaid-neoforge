@@ -28,6 +28,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.network.chat.MutableComponent;
 
 /**
  * 1.2.7 "开局伙伴选择"：在新建世界界面追加一个入口按钮，并在世界目录创建完成后把
@@ -88,11 +89,23 @@ public abstract class StarterCreateWorldMixin extends Screen implements StarterW
     @Override
     public void dragonmaid$starter(StarterSettings settings) {
         this.dragonmaid$starterSettings = settings.copy();
+        this.dragonmaid$refreshEntry();
     }
 
     @Override
     public Button dragonmaid$starterEntry() {
         return this.dragonmaid$entry;
+    }
+
+    @Unique
+    private void dragonmaid$refreshEntry() {
+        if (this.dragonmaid$entry != null) {
+            boolean enabled = this.dragonmaid$starter().enabled;
+            MutableComponent label = Component.translatable(enabled ? "starter.dragonmaid.entry.enabled" : "starter.dragonmaid.entry.disabled");
+            boolean compact = this.dragonmaid$entry.getWidth() == 24;
+            this.dragonmaid$entry.setMessage(compact ? Component.literal(enabled ? "DM+" : "DM-") : label);
+            this.dragonmaid$entry.setTooltip(compact ? Tooltip.create(label) : null);
+        }
     }
 
     @Inject(method = {"init"}, at = {@At("TAIL")})
@@ -111,10 +124,11 @@ public abstract class StarterCreateWorldMixin extends Screen implements StarterW
             }
 
             Button entry = Button
-                .builder(Component.translatable("starter.dragonmaid.entry"), b -> this.minecraft.setScreen(new StarterCompanionScreen((CreateWorldScreen) (Object) this)))
+                .builder(Component.empty(), b -> this.minecraft.setScreen(new StarterCompanionScreen((CreateWorldScreen) (Object) this)))
                 .width(210)
                 .build();
             this.dragonmaid$entry = entry;
+                this.dragonmaid$refreshEntry();
             this.dragonmaid$entryX = Integer.MIN_VALUE;
             layout.addChild(entry, row, 0);
             this.addRenderableWidget(entry);
@@ -164,8 +178,7 @@ public abstract class StarterCreateWorldMixin extends Screen implements StarterW
                             entry.setWidth(w);
                             entry.setX(x);
                             entry.setY(y);
-                            entry.setMessage(w == 24 ? Component.literal("DM") : Component.translatable("starter.dragonmaid.entry"));
-                            entry.setTooltip(Tooltip.create(Component.translatable("starter.dragonmaid.entry")));
+                                    this.dragonmaid$refreshEntry();
                             placed = true;
                             break;
                         }

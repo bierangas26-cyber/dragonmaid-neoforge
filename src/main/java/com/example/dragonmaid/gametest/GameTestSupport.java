@@ -95,7 +95,7 @@ public final class GameTestSupport {
             channels.putAll(previous.channels());
         }
         channels.computeIfAbsent(ConnectionProtocol.PLAY, protocol -> new LinkedHashMap<>())
-            .put(payloadId, new NetworkChannel(payloadId, "1"));
+            .put(payloadId, new NetworkChannel(payloadId, com.example.dragonmaid.network.DragonNetwork.protocolVersion()));
         ChannelAttributes.setPayloadSetup(connection, new NetworkPayloadSetup(channels));
     }
 

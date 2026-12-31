@@ -1,5 +1,6 @@
 package com.example.dragonmaid.accessory;
 
+import com.example.dragonmaid.compat.StackCodec;
 import com.iafenvoy.iceandfire.entity.DragonBaseEntity;
 import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
@@ -99,9 +100,12 @@ public final class DragonAccessoryInventory extends SimpleContainer {
         int adapters = -1;
         boolean eligible;
         double armor;
+        double armorToughness;
         boolean regenerates;
         boolean enhancesBreath;
         double breathDamageBonus;
+        BoneSealBonuses boneSeal = BoneSealBonuses.EMPTY;
+        int livingSeal;
         int storageSlots;
         int healingTicks;
         // 1.2: 饰品的激活效果集合（供 DragonAccessories.hasEffect 查询）

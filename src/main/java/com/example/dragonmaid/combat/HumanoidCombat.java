@@ -11,7 +11,6 @@ import com.iafenvoy.iceandfire.entity.IceDragonEntity;
 import com.iafenvoy.iceandfire.entity.LightningDragonEntity;
 import com.iafenvoy.iceandfire.registry.IafDamageTypes;
 import com.iafenvoy.iceandfire.registry.IafSounds;
-import com.iafenvoy.iceandfire.registry.IafDamageTypes.CustomEntityDamageSource;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.particles.ParticleOptions;
@@ -67,17 +66,18 @@ public final class HumanoidCombat {
    public static void claw(DragonBaseEntity dragon, double reach, LivingEntity primary, double primaryReach) {
       if (!TailSweepSync.isBusy(dragon) && dragon.level() instanceof ServerLevel level) {
          reach = DragonCombatAccessories.clawRadius(dragon, reach);
-         ItemStack var18 = BladeCompat.availableMainHand(dragon);
+         ItemStack var19 = BladeCompat.availableMainHand(dragon);
          double unarmed = dragon.getAttributeValue(Attributes.ATTACK_DAMAGE);
-         double armed = armedDamage(unarmed, var18);
+         double armed = armedDamage(unarmed, var19);
          LivingEntity struck = null;
+         LivingSealCombat.Attack attack = LivingSealCombat.beginAttack(dragon);
          Vec3 forward = primary != null && primary.level() == level ? primary.position().subtract(dragon.position()).normalize() : dragon.getLookAngle();
          if (primary != null
             && HumanoidTargetGoal.isEnemy(dragon, primary)
             && GuardEscort.reachableTarget(dragon, primary)
             && dragon.distanceToSqr(primary) <= primaryReach * primaryReach
             && dragon.hasLineOfSight(primary)
-            && clawHit(dragon, primary, var18, unarmed, armed, true, 1.0)) {
+            && LivingSealCombat.hit(dragon, attack, () -> clawHit(dragon, primary, var19, unarmed, armed, true, 1.0))) {
             struck = primary;
          }
 
@@ -89,17 +89,17 @@ public final class HumanoidCombat {
                && !(delta.normalize().dot(forward) < 0.0)
                && GuardEscort.reachableTarget(dragon, enemy)
                && dragon.hasLineOfSight(enemy)
-               && clawHit(dragon, enemy, var18, unarmed, armed, false, 1.0)
+               && LivingSealCombat.hit(dragon, attack, () -> clawHit(dragon, enemy, var19, unarmed, armed, false, 1.0))
                && struck == null) {
                struck = enemy;
             }
          }
 
          if (struck != null) {
-            applyWeaponHit(dragon, var18, struck);
+            applyWeaponHit(dragon, var19, struck);
          }
 
-         if (SpecialWeapons.isLongsword(var18)) {
+         if (SpecialWeapons.isDragonLongsword(var19)) {
             BladeCombat.longswordSweepVisual(dragon, forward, reach);
          } else {
             level.sendParticles(
@@ -139,7 +139,7 @@ public final class HumanoidCombat {
          total *= SpecialWeapons.fireAxeDamageMultiplier(enemy.getMaxHealth());
       }
 
-      if (SpecialWeapons.isKatana(weapon)) {
+      if (SpecialWeapons.isDragonKatana(weapon)) {
          total *= (double)KatanaCharge.lightArmorMultiplier((float)enemy.getArmorValue());
       }
 
@@ -170,7 +170,9 @@ public final class HumanoidCombat {
 
    static boolean wingThrust(DragonBaseEntity dragon, LivingEntity enemy, ItemStack weapon) {
       double base = dragon.getAttributeValue(Attributes.ATTACK_DAMAGE);
-      if (!clawHit(dragon, enemy, weapon, base, armedDamage(base, weapon), true, 2.0)) {
+      if (!LivingSealCombat.hit(dragon, LivingSealCombat.beginAttack(dragon), () -> clawHit(dragon, enemy, weapon, base, armedDamage(base, weapon), true, 2.0))
+         )
+       {
          return false;
       } else {
          applyWeaponHit(dragon, weapon, enemy);
@@ -225,16 +227,20 @@ public final class HumanoidCombat {
    }
 
    static void breath(DragonBaseEntity dragon, Vec3 aim, boolean damageTick) {
+      breath(dragon, aim, damageTick, null);
+   }
+
+   static void breath(DragonBaseEntity dragon, Vec3 aim, boolean damageTick, LivingSealCombat.Attack burst) {
       if (!TailSweepSync.isBusy(dragon) && dragon.level() instanceof ServerLevel level) {
-         BreathProfile var14 = BreathProfile.forDragon(dragon);
+         BreathProfile var16 = BreathProfile.forDragon(dragon);
          if (!(dragon instanceof LightningDragonEntity)) {
             if (damageTick) {
-               MovingBreaths.emit(dragon, aim, var14);
+               MovingBreaths.emit(dragon, aim, var16, burst);
             }
          } else {
             Vec3 start = dragon.getEyePosition();
             Vec3 direction = aim.subtract(start).normalize();
-            Vec3 desiredEnd = start.add(direction.scale(Math.min(var14.range(), start.distanceTo(aim) + 0.5)));
+            Vec3 desiredEnd = start.add(direction.scale(Math.min(var16.range(), start.distanceTo(aim) + 0.5)));
             Vec3 end = level.clip(new ClipContext(start, desiredEnd, Block.COLLIDER, Fluid.NONE, dragon)).getLocation();
             if (dragon instanceof LightningDragonEntity lightning) {
                if (!dragon.isBreathingFire() || dragon.tickCount % 5 == 0) {
@@ -247,12 +253,13 @@ public final class HumanoidCombat {
             }
 
             if (damageTick) {
+               LivingSealCombat.Attack attack = LivingSealCombat.sustainedBreath(dragon);
                double radius = 0.35;
 
                for (LivingEntity enemy : level.getEntitiesOfClass(LivingEntity.class, new AABB(start, end).inflate(radius), e -> HumanoidTargetGoal.isEnemy(dragon, e))) {
                   AABB hitbox = enemy.getBoundingBox().inflate(radius);
                   if ((hitbox.contains(start) || !hitbox.clip(start, end).isEmpty()) && dragon.hasLineOfSight(enemy)) {
-                     damage(dragon, enemy, var14.stage());
+                     LivingSealCombat.hit(dragon, attack, () -> damage(dragon, enemy, var16.stage()));
                   }
                }
             }
@@ -274,10 +281,10 @@ public final class HumanoidCombat {
 
    public static boolean damage(DragonBaseEntity dragon, LivingEntity enemy, int stage, float amount, boolean poison) {
       if (dragon.level() instanceof ServerLevel && HumanoidTargetGoal.isEnemy(dragon, enemy)) {
-         CustomEntityDamageSource source = dragon instanceof IceDragonEntity
+         DamageSource source = dragon instanceof IceDragonEntity
             ? IafDamageTypes.causeDragonIceDamage(dragon)
             : (dragon instanceof LightningDragonEntity ? IafDamageTypes.causeDragonLightningDamage(dragon) : IafDamageTypes.causeDragonFireDamage(dragon));
-         if (!enemy.hurt(source, amount)) {
+         if (!enemy.hurt(source, amount * WildDragonCombat.humanoidBreathMultiplier(dragon, enemy))) {
             return false;
          } else {
             if (dragon instanceof FireDragonEntity) {

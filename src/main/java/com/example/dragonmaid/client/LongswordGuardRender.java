@@ -18,6 +18,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import com.example.dragonmaid.item.BladeEnchantments;
 
 @EventBusSubscriber(
    modid = "dragonmaid",
@@ -37,13 +38,15 @@ public final class LongswordGuardRender {
       LocalPlayer player = minecraft.player;
       if (player != null && minecraft.getCameraEntity() == player && !player.isScoping()) {
          if (SpecialWeapons.isKatana(player.getMainHandItem())) {
-            PlayerBladeMotion.Pose pose = PlayerBladeAnimation.katana(player, event.getPartialTick());
+            int stageTicks = BladeEnchantments.chargeStageTicks(player.getMainHandItem());
+            PlayerBladeMotion.Pose pose = PlayerBladeAnimation.katana(player, event.getPartialTick(), stageTicks);
             if (event.getHand() == InteractionHand.MAIN_HAND) {
                if (pose != null) {
                   renderKatana(minecraft, player, event, pose);
                }
 
-               KatanaChargeSparks.render(event, player.getMainArm(), PlayerBladeAnimation.katanaChargeAge(player, event.getPartialTick()));
+               float age = PlayerBladeAnimation.katanaChargeAge(player, event.getPartialTick(), stageTicks);
+               KatanaChargeSparks.render(event, player.getMainArm(), age, stageTicks);
             }
 
             if (pose != null) {
@@ -115,7 +118,7 @@ public final class LongswordGuardRender {
          pose.pushPose();
 
          try {
-            renderBlade(minecraft, player, event, side, 0.68F, sheath.gripOffset);
+            renderBlade(minecraft, player, event, side, 0.68F, KatanaSheathLayer.gripOffset(player.getMainHandItem()));
          } finally {
             pose.popPose();
          }

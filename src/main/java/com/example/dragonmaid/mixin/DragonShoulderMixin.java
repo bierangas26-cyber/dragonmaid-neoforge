@@ -14,11 +14,19 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.level.Level;
 
 @Mixin({DragonBaseEntity.class})
-abstract class DragonShoulderMixin implements MiniatureShoulder.AimHolder {
+abstract class DragonShoulderMixin extends TamableAnimal implements MiniatureShoulder.AimHolder {
    @Unique
    private int dragonmaid$perchTarget = -1;
+
+   protected DragonShoulderMixin(EntityType<? extends TamableAnimal> type, Level level) {
+      super(type, level);
+   }
 
    @Override
    public int dragonmaid$shoulderAim() {
@@ -28,6 +36,15 @@ abstract class DragonShoulderMixin implements MiniatureShoulder.AimHolder {
    @Override
    public void dragonmaid$shoulderAim(int id) {
       this.dragonmaid$perchTarget = id;
+   }
+
+   public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+      DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
+      if (dragon.getVehicle() instanceof Player owner && MiniaturePerch.isCarriedBy(owner, dragon)) {
+         return false;
+      }
+
+      return super.causeFallDamage(distance, multiplier, source);
    }
 
    @Inject(

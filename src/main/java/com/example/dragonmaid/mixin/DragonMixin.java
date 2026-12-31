@@ -1,5 +1,25 @@
 package com.example.dragonmaid.mixin;
 
+import com.example.dragonmaid.appearance.Appearance;
+import com.example.dragonmaid.combat.BondRescueGoal;
+import com.example.dragonmaid.combat.BuckthornLure;
+import com.example.dragonmaid.combat.CombatLists;
+import com.example.dragonmaid.combat.DragonRetaliation;
+import com.example.dragonmaid.combat.HumanoidRoar;
+import com.example.dragonmaid.combat.KnowledgeSupport;
+import com.example.dragonmaid.combat.LivingSealCombat;
+import com.example.dragonmaid.combat.MiniatureEscortGoal;
+import com.example.dragonmaid.combat.NativeHostileTargetGoal;
+import com.example.dragonmaid.combat.NativeRetaliationGoal;
+import com.example.dragonmaid.combat.ReunionGoal;
+import com.example.dragonmaid.data.CompanionAffinity;
+import com.example.dragonmaid.item.BuckthornDragonMealItem;
+import com.example.dragonmaid.item.GemBindingDeaths;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Slice;
+import org.spongepowered.asm.mixin.injection.At.Shift;
+import net.neoforged.neoforge.registries.DeferredItem;
 import com.example.dragonmaid.accessory.DragonAccessories;
 import com.example.dragonmaid.accessory.DragonAccessoryInventory;
 import com.example.dragonmaid.accessory.DragonStorageInventory;
@@ -91,7 +111,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(remap = false, value = {DragonBaseEntity.class})
-public abstract class DragonMixin extends TamableAnimal implements DragonState, MiniatureForm.Holder, HumanoidFlight.Access, DragonBagPickupGoal.Holder {
+public abstract class DragonMixin extends TamableAnimal implements DragonState, CombatLists.Holder, MiniatureForm.Holder, HumanoidFlight.Access, DragonBagPickupGoal.Holder {
     @Unique
     private static final EntityDataAccessor<Integer> DRAGONMAID_KNOWLEDGE = SynchedEntityData.defineId(DragonBaseEntity.class, EntityDataSerializers.INT);
     @Unique
@@ -108,7 +128,11 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
     @Unique
     private static final int DRAGONMAID_FAST_CLAW_BIT = 1024;
     @Unique
-    private static final int DRAGONMAID_ACTION_FLAGS = 1792;
+    private static final int DRAGONMAID_SEAL_SWIFTNESS_BIT = 128;
+    @Unique
+    private static final int DRAGONMAID_ACTION_MASK = 127;
+    @Unique
+    private static final int DRAGONMAID_ACTION_FLAGS = 1920;
     @Unique
     private static final EntityDataAccessor<Boolean> DRAGONMAID_EXECUTED = SynchedEntityData.defineId(DragonBaseEntity.class, EntityDataSerializers.BOOLEAN);
     @Unique
@@ -128,7 +152,21 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
     @Unique
     private boolean dragonmaid$loading;
     @Unique
-    private boolean dragonmaid$recoveryRest;
+    private int dragonmaid$ignoredOwnerId = -1;
+    @Unique
+    private int dragonmaid$ignoredOwnerHit;
+    @Unique
+    private CompanionAffinity.Meal dragonmaid$handFedMeal;
+    @Unique
+    private LivingEntity dragonmaid$retaliationAttacker;
+    @Unique
+    private int dragonmaid$retaliationHitTick;
+    @Unique
+    private MiniatureEscortGoal dragonmaid$miniEscort;
+    @Unique
+    private Appearance dragonmaid$appearance = Appearance.DEFAULT;
+    @Unique
+    private final CombatLists dragonmaid$rules = new CombatLists();
     @Unique
     private boolean dragonmaid$combatInterruptedRest;
     @Unique
@@ -151,15 +189,27 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
     private boolean dragonmaid$miniWorn;
     @Unique
     private DragonBagPickupGoal dragonmaid$pickupGoal;
-    /** 1.2.7: 人形龙吃东西的声音从嘴的位置发（原版从脚下发），1.21.1 的 {@code playSound} 签名未变。 */
-    @Inject(remap = false, method = {"playSound"},
-        at = {@At("HEAD")},
-        cancellable = true)
-    private void dragonmaid$humanoidEatingSound(SoundEvent sound, float volume, float pitch, CallbackInfo ci) {
-        if (this.dragonmaid$isHumanoid() && sound == SoundEvents.GENERIC_EAT) {
-            if (!this.level().isClientSide && !this.isSilent()) {
-                Vec3 mouth = this.getEyePosition();
-                this.level().playSound(null, mouth.x, mouth.y, mouth.z, sound, this.getSoundSource(), volume, pitch);
+
+    @Inject(
+        method = {"playSound"},
+        at = {@At(
+            value = "FIELD",
+            remap = false,
+            opcode = 180,
+            ordinal = 0,
+            target = "Lcom/iafenvoy/iceandfire/entity/DragonBaseEntity;headPart:Lcom/iafenvoy/iceandfire/entity/DragonPartEntity;"
+        )},
+        cancellable = true
+    )
+    private void dragonmaid$humanoidVoiceAtHead(SoundEvent sound, float volume, float pitch, CallbackInfo ci) {
+        if (this.dragonmaid$isHumanoid()) {
+            DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
+            if (sound == SoundEvents.GENERIC_EAT) {
+                Vec3 head = this.getEyePosition();
+                this.level().playSound(null, head.x, head.y, head.z, sound, this.getSoundSource(), volume, pitch);
+            } else {
+                float voicePitch = dragon.getDragonStage() == 3 ? pitch + 0.5F : pitch;
+                this.level().playSound(null, dragon, sound, this.getSoundSource(), volume, voicePitch);
             }
 
             ci.cancel();
@@ -208,38 +258,104 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         }
     }
 
-    @Inject(remap = false, method = {"remove"},
-        at = {@At("HEAD")})
-    private void dragonmaid$dropAccessoriesOnRemoval(RemovalReason reason, CallbackInfo ci) {
-        if (reason == RemovalReason.KILLED) {
-            DragonAccessories.dropAll((DragonBaseEntity)(Object)this);
+    @Redirect(
+        method = {"hurt"},
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/TamableAnimal;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z"
+        )
+    )
+    private boolean dragonmaid$settleOwnerHit(TamableAnimal ignored, DamageSource source, float amount) {
+        DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
+        if (!this.level().isClientSide
+            && source.getEntity() instanceof Player owner
+            && source.getDirectEntity() == owner
+            && dragon.isTame()
+            && dragon.isOwnedBy(owner)) {
+            float health = this.getHealth();
+            float maxHealth = this.getMaxHealth();
+            boolean injured = HumanoidLife.isInjured(dragon);
+            boolean inCombat = dragon.getTarget() != null && HumanoidTargetGoal.isEnemy(dragon, dragon.getTarget());
+            boolean accepted = super.hurt(source, amount);
+            if (accepted) {
+                CompanionAffinity.ownerHit(dragon, owner.getUUID(), health - this.getHealth(), maxHealth, inCombat, !injured && HumanoidLife.isInjured(dragon));
+            }
+
+            return accepted;
+        } else {
+            return super.hurt(source, amount);
         }
     }
 
-    @Inject(remap = false, method = {"hurt"},
-        at = {@At("RETURN")})
+    @Inject(
+        method = {"remove"},
+        at = {@At("HEAD")}
+    )
+    private void dragonmaid$dropAccessoriesOnRemoval(RemovalReason reason, CallbackInfo ci) {
+        if (reason == RemovalReason.KILLED) {
+            DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
+            if (dragon.isTame()) {
+                CompanionAffinity.archive(dragon);
+            }
+
+            DragonAccessories.dropAll(dragon);
+        }
+    }
+
+    @Inject(
+        method = {"hurt"},
+        at = {@At("RETURN")}
+    )
     private void dragonmaid$wakeOnDamage(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
-        DragonBaseEntity entitydragonbase = (DragonBaseEntity)(Object)this;
-        if (!this.level().isClientSide
-            && DragonForms.unlocked(entitydragonbase)
-            && (Boolean)cir.getReturnValue()
-            && !(amount <= 0.0F)
-            && !entitydragonbase.isModelDead()
-            && entitydragonbase.isAlive()) {
-            this.dragonmaid$wakeForCombat(source.getEntity() instanceof LivingEntity livingentity ? livingentity : null);
+        DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
+        if (!this.level().isClientSide && dragon.isTame() && (Boolean)cir.getReturnValue() && !(amount <= 0.0F) && DragonRetaliation.canRespond(dragon)) {
+            if (source.getEntity() instanceof LivingEntity attacker && HumanoidTargetGoal.isEnemy(dragon, attacker)) {
+                if (!DragonRetaliation.inRange(dragon, attacker)) {
+                    return;
+                }
+
+                this.dragonmaid$retaliationAttacker = attacker;
+                this.dragonmaid$retaliationHitTick = this.tickCount;
+                this.dragonmaid$wakeForCombat(attacker);
+                return;
+            }
+
+            if (DragonForms.unlocked(dragon)) {
+                this.dragonmaid$wakeForCombat(null);
+            }
         }
     }
 
     @Override
     public void dragonmaid$wakeForOwnerDamage(long timestamp, LivingEntity attacker) {
-        DragonBaseEntity entitydragonbase = (DragonBaseEntity)(Object)this;
+        DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
         if (!this.level().isClientSide
-            && DragonForms.unlocked(entitydragonbase)
-            && !entitydragonbase.isModelDead()
-            && entitydragonbase.isAlive()
+            && DragonForms.unlocked(dragon)
+            && !dragon.isModelDead()
+            && dragon.isAlive()
             && timestamp != this.dragonmaid$lastOwnerDamage) {
             this.dragonmaid$lastOwnerDamage = timestamp;
-            this.dragonmaid$wakeForCombat(attacker);
+            if (CompanionAffinity.sleepsThroughOwnerDamage(dragon)) {
+                this.dragonmaid$ignoreOwnerHurtMemory(dragon.getOwner());
+            } else {
+                this.dragonmaid$wakeForCombat(attacker);
+            }
+        }
+    }
+
+    @Override
+    public boolean dragonmaid$ignoreOwnerHurtMemory(LivingEntity owner) {
+        if (owner != null && owner.getLastHurtByMob() != null && !this.level().isClientSide) {
+            int hit = owner.getLastHurtByMobTimestamp();
+            if (CompanionAffinity.sleepsThroughOwnerDamage((DragonBaseEntity)(Object)this)) {
+                this.dragonmaid$ignoredOwnerId = owner.getId();
+                this.dragonmaid$ignoredOwnerHit = hit;
+                return true;
+            } else {
+                return this.dragonmaid$ignoredOwnerId == owner.getId() && this.dragonmaid$ignoredOwnerHit == hit;
+            }
+        } else {
+            return false;
         }
     }
 
@@ -253,74 +369,85 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
 
     @Unique
     private void dragonmaid$wakeForCombat(LivingEntity attacker) {
-        DragonBaseEntity entitydragonbase = (DragonBaseEntity)(Object)this;
+        DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
         this.dragonmaid$awakeUntil = this.level().getGameTime() + 100L;
-        entitydragonbase.setInSittingPose(false);
-        entitydragonbase.sleepProgress = 0.0F;
-        entitydragonbase.prevAnimationProgresses[1] = 0.0F;
-        entitydragonbase.lookingForRoostAIFlag = false;
-        if (this.dragonmaid$recoveryRest) {
-            entitydragonbase.setTarget(null);
-        } else {
-            if (attacker != null
-                && HumanoidTargetGoal.isEnemy(entitydragonbase, attacker)
-                && (!this.dragonmaid$isHumanoid() || GuardEscort.reachableTarget(entitydragonbase, attacker))) {
-                if (entitydragonbase.getCommand() == 1) {
-                    RestReturnGoal.Spot spot = RestReturnGoal.Spot.at(entitydragonbase);
-                    entitydragonbase.setCommand(0);
-                    this.dragonmaid$setCombatInterruptedRest(true, spot);
-                } else if (this.dragonmaid$isReturningToRest()) {
-                    this.dragonmaid$restReturn.interrupt(this.dragonmaid$restReturn.spot());
-                }
+        dragon.setInSittingPose(false);
+        dragon.sleepProgress = 0.0F;
+        dragon.prevAnimationProgresses[1] = 0.0F;
+        dragon.lookingForRoostAIFlag = false;
+        boolean canTarget = attacker != null
+            && HumanoidTargetGoal.isEnemy(dragon, attacker)
+            && (!this.dragonmaid$isHumanoid() || GuardEscort.reachableTarget(dragon, attacker));
+        if (canTarget || BondRescueGoal.sweeping(dragon)) {
+            if (dragon.getCommand() == 1) {
+                RestReturnGoal.Spot spot = RestReturnGoal.Spot.at(dragon);
+                dragon.setCommand(0);
+                this.dragonmaid$setCombatInterruptedRest(true, spot);
+            } else if (this.dragonmaid$isReturningToRest()) {
+                this.dragonmaid$restReturn.interrupt(this.dragonmaid$restReturn.spot());
+            }
 
-                entitydragonbase.setTarget(attacker);
+            if (canTarget) {
+                dragon.setTarget(attacker);
             }
         }
     }
 
-    @Inject(remap = false, method = {"setInSittingPose"},
+    @Inject(
+        method = {"setInSittingPose"},
         at = {@At("HEAD")},
-        cancellable = true)
+        cancellable = true
+    )
     private void dragonmaid$stayAwakeInCombat(boolean sleeping, CallbackInfo ci) {
-        DragonBaseEntity entitydragonbase = (DragonBaseEntity)(Object)this;
-        if (!sleeping || !this.dragonmaid$recoveryRest && !HumanoidGroundMount.active(entitydragonbase)) {
-            if (sleeping && !this.level().isClientSide && this.dragonmaid$isReturningToRest()) {
+        DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
+        if (sleeping && HumanoidGroundMount.active(dragon)) {
+            ci.cancel();
+        } else if (sleeping && !this.level().isClientSide && this.dragonmaid$isReturningToRest()) {
+            ci.cancel();
+        } else if (sleeping && !this.level().isClientSide && BuckthornLure.isChasing(dragon)) {
+            ci.cancel();
+        } else {
+            if (sleeping
+                && !this.level().isClientSide
+                && (DragonForms.unlocked(dragon) || dragon.isTame() && this.level().getGameTime() < this.dragonmaid$awakeUntil)
+                && !dragon.isModelDead()
+                && (this.level().getGameTime() < this.dragonmaid$awakeUntil || dragon.getTarget() != null && HumanoidTargetGoal.isEnemy(dragon, dragon.getTarget()))
+                )
+             {
                 ci.cancel();
-            } else {
-                if (sleeping
-                    && !this.level().isClientSide
-                    && (DragonForms.unlocked(entitydragonbase) || entitydragonbase.isTame() && this.level().getGameTime() < this.dragonmaid$awakeUntil)
-                    && !entitydragonbase.isModelDead()
-                    && (
-                        this.level().getGameTime() < this.dragonmaid$awakeUntil
-                            || entitydragonbase.getTarget() != null && HumanoidTargetGoal.isEnemy(entitydragonbase, entitydragonbase.getTarget())
-                    )) {
-                    ci.cancel();
-                }
             }
-        } else {
-            ci.cancel();
         }
     }
 
-    @Inject(remap = false, method = {"setBreathingFire"},
+    @Inject(
+        method = {"setBreathingFire"},
+        remap = false,
         at = {@At("HEAD")},
-        cancellable = true)
+        cancellable = true
+    )
     private void dragonmaid$resetNativeBreathTimer(boolean breathing, CallbackInfo ci) {
-        if (!breathing || !this.dragonmaid$recoveryRest && !HumanoidLife.isInjured((DragonBaseEntity)(Object)this)) {
-            if (!breathing && this.dragonmaid$isHumanoid()) {
-                this.setRemainingFireTicks(0);
-            }
-        } else {
+        if (breathing && HumanoidLife.isInjured((DragonBaseEntity)(Object)this)) {
             ci.cancel();
+        } else {
+            if (!breathing && !this.level().isClientSide) {
+                LivingSealCombat.endBreath((DragonBaseEntity)(Object)this);
+            }
+
+            if (!breathing && this.dragonmaid$isHumanoid()) {
+                this.dragonmaid$setNativeBreathTicks(0);
+            }
         }
     }
 
-    @Inject(remap = false, method = {"roar"},
+    @Inject(
+        method = {"roar"},
+        remap = false,
         at = {@At("HEAD")},
-        cancellable = true)
-    private void dragonmaid$humanRoar(CallbackInfo ci) {
-        if (this.dragonmaid$isHumanoid()) {
+        cancellable = true
+    )
+    private void dragonmaid$skipHumanRoarWhileUnavailable(CallbackInfo ci) {
+        if (this.dragonmaid$isHumanoid()
+            && (this.level().isClientSide || !this.isAlive() || this.isSleeping() || this.isSilent() || HumanoidRoar.isRoaring((DragonBaseEntity)(Object)this))) {
             ci.cancel();
         }
     }
@@ -333,6 +460,21 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         builder.define(DRAGONMAID_ACTION, 0);
         builder.define(DRAGONMAID_EXECUTED, false);
         builder.define(DRAGONMAID_LIFE_TRACKED, false);
+    }
+
+    @Override
+    public CombatLists dragonmaid$combatLists() {
+        return this.dragonmaid$rules;
+    }
+
+    @Override
+    public Appearance dragonmaid$getAppearance() {
+        return this.dragonmaid$appearance;
+    }
+
+    @Override
+    public void dragonmaid$setAppearance(Appearance look) {
+        this.dragonmaid$appearance = look;
     }
 
     @Override
@@ -373,6 +515,10 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
     @Override
     public void dragonmaid$setKnowledgeLevel(int value) {
         this.dragonmaid$knowledgeLevel = Knowledge.normalizeLevel(this.dragonmaid$getKnowledge(), value);
+        if ((Object)this instanceof KnowledgeSupport.FireRiderAccess fire) {
+            fire.dragonmaid$setFireRiderProtection(this.dragonmaid$knowledgeLevel >= 3);
+        }
+
         if (!this.dragonmaid$loading && this.dragonmaid$accessories != null) {
             this.dragonmaid$accessories.invalidateEffects();
         }
@@ -444,6 +590,30 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
     }
 
     @Override
+    public boolean dragonmaid$hasSealSwiftness() {
+        return ((Integer)this.entityData.get(DRAGONMAID_ACTION) & DRAGONMAID_SEAL_SWIFTNESS_BIT) != 0;
+    }
+
+    @Override
+    public void dragonmaid$setSealSwiftness(boolean equipped) {
+        int state = (Integer)this.entityData.get(DRAGONMAID_ACTION);
+        this.entityData.set(DRAGONMAID_ACTION, equipped ? state | DRAGONMAID_SEAL_SWIFTNESS_BIT : state & ~DRAGONMAID_SEAL_SWIFTNESS_BIT);
+    }
+
+    @Inject(
+        method = {"getFlightSpeedModifier"},
+        at = {@At("RETURN")},
+        cancellable = true,
+        remap = false
+    )
+    private void dragonmaid$sealFlightSpeed(CallbackInfoReturnable<Double> cir) {
+        DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
+        if (this.dragonmaid$hasSealSwiftness() && !this.dragonmaid$isHumanoid() && (dragon.isFlying() || dragon.isHovering())) {
+            cir.setReturnValue(cir.getReturnValueD() * 1.2);
+        }
+    }
+
+    @Override
     public boolean dragonmaid$isFastClaw() {
         return ((Integer)this.entityData.get(DRAGONMAID_ACTION) & DRAGONMAID_FAST_CLAW_BIT) != 0;
     }
@@ -465,7 +635,7 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
     public void dragonmaid$setBladeMotion(int action, int started) {
         if (!this.dragonmaid$tailOwnsAction()) {
             int flags = (Integer)this.entityData.get(DRAGONMAID_ACTION) & DRAGONMAID_ACTION_FLAGS & ~DRAGONMAID_FAST_CLAW_BIT;
-            this.entityData.set(DRAGONMAID_ACTION, flags | action | started << 11);
+            this.entityData.set(DRAGONMAID_ACTION, flags | action & DRAGONMAID_ACTION_MASK | started << 11);
         }
     }
 
@@ -504,7 +674,7 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
 
     @Override
     public int dragonmaid$getAction() {
-        return (Integer)this.entityData.get(DRAGONMAID_ACTION) & 0xFF;
+        return (Integer)this.entityData.get(DRAGONMAID_ACTION) & DRAGONMAID_ACTION_MASK;
     }
 
     @Override
@@ -520,7 +690,7 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
             }
 
             int motion = value == 1 ? this.dragonmaid$getMeleeMotion() << 11 : 0;
-            this.entityData.set(DRAGONMAID_ACTION, motion | flags | value & 0xFF);
+            this.entityData.set(DRAGONMAID_ACTION, motion | flags | value & DRAGONMAID_ACTION_MASK);
         }
     }
 
@@ -531,13 +701,21 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
 
     @Override
     public void dragonmaid$setExecuted(boolean value) {
-        boolean flag = value && !this.dragonmaid$isExecuted();
-        if (flag && !this.dragonmaid$loading) {
+        boolean newlyExecuted = value && !this.dragonmaid$isExecuted();
+        if (newlyExecuted && !this.dragonmaid$loading) {
             RecallTracking.executed((DragonBaseEntity)(Object)this);
         }
 
         this.entityData.set(DRAGONMAID_EXECUTED, value);
-        if (flag && !this.dragonmaid$loading) {
+        if (newlyExecuted && !this.dragonmaid$loading) {
+            CompanionAffinity.archive((DragonBaseEntity)(Object)this);
+        }
+
+        if (newlyExecuted && !this.dragonmaid$loading) {
+            GemBindingDeaths.markDead((DragonBaseEntity)(Object)this);
+        }
+
+        if (newlyExecuted && !this.dragonmaid$loading) {
             DragonAccessories.dropAll((DragonBaseEntity)(Object)this);
         }
     }
@@ -563,8 +741,10 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
     }
 
     @Override
-    public boolean dragonmaid$isRecoveryRest() {
-        return this.dragonmaid$recoveryRest;
+    public LivingEntity dragonmaid$getRetaliationAttacker() {
+        DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
+        LivingEntity attacker = this.dragonmaid$retaliationAttacker;
+        return attacker == null || dragon.getTarget() != attacker && this.tickCount - this.dragonmaid$retaliationHitTick > 200 ? null : attacker;
     }
 
     @Override
@@ -596,12 +776,12 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
 
     @Override
     public int dragonmaid$getNativeBreathTicks() {
-        return this.getRemainingFireTicks();
+        return ((DragonBaseEntity)(Object)this).fireBreathTicks;
     }
 
     @Override
     public void dragonmaid$setNativeBreathTicks(int ticks) {
-        this.setRemainingFireTicks(ticks);
+        ((DragonBaseEntity)(Object)this).fireBreathTicks = ticks;
     }
 
     @Override
@@ -614,15 +794,21 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         this.dragonmaid$recoveryTicks = Math.max(0, ticks) % 24000;
     }
 
-    @ModifyVariable(remap = false, method = {"setTarget"},
+    @ModifyVariable(
+        method = {"setTarget"},
         at = @At("HEAD"),
-        argsOnly = true)
+        argsOnly = true
+    )
     private LivingEntity dragonmaid$restWithoutTarget(LivingEntity target) {
-        return !this.dragonmaid$recoveryRest
-                && !this.dragonmaid$isReturningToRest()
-                && !HumanoidLife.isInjured((DragonBaseEntity)(Object)this)
-            ? target
-            : null;
+        if (CombatLists.rejects((DragonBaseEntity)(Object)this, target)) {
+            return null;
+        } else {
+            return !this.dragonmaid$isReturningToRest()
+                    && !HumanoidLife.isInjured((DragonBaseEntity)(Object)this)
+                    && (this.dragonmaid$miniEscort == null || !this.dragonmaid$miniEscort.rejects(target))
+                ? BuckthornLure.target((DragonBaseEntity)(Object)this, target)
+                : null;
+        }
     }
 
     public Component getDisplayName() {
@@ -690,7 +876,8 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         compoundtag.putBoolean("Humanoid", this.dragonmaid$isHumanoid());
         compoundtag.putBoolean("Executed", this.dragonmaid$isExecuted());
         compoundtag.putBoolean("LifeTracked", this.dragonmaid$isLifeTracked());
-        compoundtag.putBoolean("RecoveryRest", this.dragonmaid$recoveryRest);
+        this.dragonmaid$appearance.mergeWings(Appearance.key((DragonBaseEntity)(Object)this)).save(compoundtag);
+        this.dragonmaid$rules.save(compoundtag);
         compoundtag.putBoolean("CombatInterruptedRest", this.dragonmaid$combatInterruptedRest);
         RestReturnGoal.Spot restSpot = this.dragonmaid$getInterruptedRestSpot();
         if (this.dragonmaid$combatInterruptedRest && restSpot != null) {
@@ -712,6 +899,9 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         at = {@At("HEAD")})
     private void dragonmaid$beginLoad(CompoundTag tag, CallbackInfo ci) {
         this.dragonmaid$loading = true;
+        CompoundTag state = tag.getCompound("DragonMaid");
+        this.dragonmaid$appearance = Appearance.load(state);
+        this.dragonmaid$rules.load(state);
     }
 
     @Inject(remap = false, method = {"readAdditionalSaveData"},
@@ -732,7 +922,7 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         this.dragonmaid$setExecuted(compoundtag.getBoolean("Executed"));
         boolean flag = LifeStateMigration.trackedOnLoad(compoundtag, ((DragonBaseEntity)(Object)this).getDeathStage());
         this.dragonmaid$setLifeTracked(flag);
-        this.dragonmaid$recoveryRest = compoundtag.getBoolean("RecoveryRest") && ((DragonBaseEntity)(Object)this).getCommand() == 1;
+        this.dragonmaid$appearance = this.dragonmaid$appearance.mergeWings(Appearance.key((DragonBaseEntity)(Object)this));
         this.dragonmaid$setCombatInterruptedRest(
             compoundtag.getBoolean("CombatInterruptedRest") && ((DragonBaseEntity)(Object)this).getCommand() == 0,
             RestReturnGoal.Spot.load(compoundtag.getCompound("InterruptedRestSpot"))
@@ -763,7 +953,7 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
             if (!this.level().isClientSide && !this.dragonmaid$loading && dead && !entitydragonbase.isModelDead() && entitydragonbase.isTame()) {
                 this.dragonmaid$setLifeTracked(true);
                 this.dragonmaid$setExecuted(false);
-                this.dragonmaid$recoveryRest = false;
+                this.dragonmaid$retaliationAttacker = null;
                 this.dragonmaid$setCombatInterruptedRest(false, null);
                 this.dragonmaid$recoveryTicks = 0;
             } else if (!this.level().isClientSide
@@ -773,7 +963,6 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
                 && entitydragonbase.getDeathStage() == 0
                 && HumanoidLife.isInjured(entitydragonbase)) {
                 entitydragonbase.setCommand(1);
-                this.dragonmaid$recoveryRest = true;
                 this.dragonmaid$awakeUntil = this.level().getGameTime() + 100L;
                 entitydragonbase.setInSittingPose(false);
                 entitydragonbase.sleepProgress = 0.0F;
@@ -802,11 +991,14 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         }
     }
 
-    @Inject(remap = false, method = {"setCommand"},
-        at = {@At("HEAD")})
-    private void dragonmaid$releaseRecoveryRest(int command, CallbackInfo ci) {
-        if (command != 1) {
-            this.dragonmaid$recoveryRest = false;
+    @Inject(
+        method = {"setCommand"},
+        remap = false,
+        at = {@At("HEAD")}
+    )
+    private void dragonmaid$replaceInterruptedRest(int command, CallbackInfo ci) {
+        if (!this.dragonmaid$loading && command == 1) {
+            this.dragonmaid$retaliationAttacker = null;
         }
 
         if (!this.dragonmaid$loading && this.dragonmaid$combatInterruptedRest) {
@@ -861,101 +1053,140 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         }
     }
 
-    @Inject(remap = false, method = {"registerGoals"},
-        at = {@At("TAIL")})
+    @Inject(
+        method = {"registerGoals"},
+        at = {@At("TAIL")}
+    )
     private void dragonmaid$goals(CallbackInfo ci) {
-        DragonBaseEntity entitydragonbase = (DragonBaseEntity)(Object)this;
-        this.dragonmaid$restReturn = new RestReturnGoal(entitydragonbase);
+        DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
+        this.dragonmaid$restReturn = new RestReturnGoal(dragon);
         this.goalSelector.addGoal(-11, this.dragonmaid$restReturn);
-        this.dragonmaid$combatGoal = new HumanoidGoal(entitydragonbase);
+        this.goalSelector.addGoal(-11, new ReunionGoal(dragon));
+        this.goalSelector.addGoal(-12, new BondRescueGoal(dragon));
+        this.dragonmaid$combatGoal = new HumanoidGoal(dragon);
         this.goalSelector.addGoal(-10, this.dragonmaid$combatGoal);
-        this.targetSelector.addGoal(-10, new HumanoidTargetGoal(entitydragonbase));
-        this.targetSelector.addGoal(4, new NativeCompanionTargetGoal(entitydragonbase));
-        this.targetSelector.addGoal(4, new WildDragonTargetGoal(entitydragonbase));
-        this.dragonmaid$pickupGoal = new DragonBagPickupGoal(entitydragonbase);
+        this.dragonmaid$miniEscort = new MiniatureEscortGoal(dragon);
+        this.goalSelector.addGoal(-9, this.dragonmaid$miniEscort);
+        this.goalSelector.addGoal(-8, new BuckthornLure(dragon));
+        this.dragonmaid$pickupGoal = new DragonBagPickupGoal(dragon);
         this.goalSelector.addGoal(9, this.dragonmaid$pickupGoal);
+        this.targetSelector.addGoal(-10, new HumanoidTargetGoal(dragon));
+        this.targetSelector.removeAllGoals(goal -> goal.getClass() == HurtByTargetGoal.class);
+        this.targetSelector.addGoal(3, new NativeRetaliationGoal(dragon));
+        this.targetSelector.addGoal(4, new NativeCompanionTargetGoal(dragon));
+        this.targetSelector.addGoal(4, new WildDragonTargetGoal(dragon));
+        this.targetSelector.addGoal(4, new NativeHostileTargetGoal(dragon));
     }
 
-    @Inject(remap = false, method = {"tick"},
-        at = {@At("HEAD")})
+    @Inject(
+        method = {"tick"},
+        at = {@At("HEAD")}
+    )
     private void dragonmaid$syncForm(CallbackInfo ci) {
         if (this.dragonmaid$lastForm != this.dragonmaid$isHumanoid()) {
             this.dragonmaid$refreshForm();
         }
 
-        DragonBaseEntity entitydragonbase = (DragonBaseEntity)(Object)this;
+        DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
+        BuckthornLure.check(dragon);
+        if (!this.level().isClientSide
+            && this.dragonmaid$retaliationAttacker != null
+            && (this.dragonmaid$getRetaliationAttacker() == null || !DragonRetaliation.inRange(dragon, this.dragonmaid$retaliationAttacker))) {
+            if (dragon.getTarget() == this.dragonmaid$retaliationAttacker) {
+                dragon.setTarget(null);
+            }
+
+            this.dragonmaid$retaliationAttacker = null;
+        }
+
         if (!this.isVehicle()) {
             this.dragonmaid$mountJumpHeld = false;
         }
 
-        // 1.2.7: 地面坐骑模式下乘客不再满足条件（睡着/被石化/形态切换）时立刻放下。
         if (!this.level().isClientSide
             && this.dragonmaid$isHumanoid()
             && this.isVehicle()
-            && !HumanoidGroundMount.canRemainMounted(entitydragonbase, this.getFirstPassenger())) {
+            && !HumanoidGroundMount.canRemainMounted(dragon, this.getFirstPassenger())) {
             this.ejectPassengers();
         }
 
         if (!this.level().isClientSide
             && this.dragonmaid$isHumanoid()
-            && (this.dragonmaid$flight != null
-                || entitydragonbase.getDragonStage() >= 4 && (this.isVehicle() || entitydragonbase.getCommand() == 2))) {
+            && (this.dragonmaid$flight != null || dragon.getDragonStage() >= 4 && (this.isVehicle() || dragon.getCommand() == 2))) {
             this.dragonmaid$flightControl().tick();
         }
 
-        if (!this.level().isClientSide && this.dragonmaid$isIdleLooking() && !HumanoidIdleLook.eligible(entitydragonbase)) {
+        if (!this.level().isClientSide && this.dragonmaid$small != this.dragonmaid$miniWorn) {
+            MiniatureForm.retry(dragon);
+        }
+
+        if (!this.level().isClientSide && this.dragonmaid$miniEscort != null) {
+            this.dragonmaid$miniEscort.checkTarget();
+        }
+
+        if (!this.level().isClientSide && this.dragonmaid$isIdleLooking() && !HumanoidIdleLook.eligible(dragon)) {
             this.dragonmaid$setIdleLooking(false);
         }
 
         if (!this.level().isClientSide
             && this.dragonmaid$combatInterruptedRest
             && !this.dragonmaid$isReturningToRest()
-            && !entitydragonbase.isRemoved()
-            && !entitydragonbase.isNoAi()
-            && !entitydragonbase.isPassenger()
-            && entitydragonbase.getControllingPassenger() == null
-            && !GorgonEntity.isStoneMob(entitydragonbase)) {
-            LivingEntity livingentity = entitydragonbase.getTarget();
-            if (entitydragonbase.getCommand() != 0) {
+            && !BondRescueGoal.sweeping(dragon)
+            && !dragon.isRemoved()
+            && !dragon.isNoAi()
+            && !dragon.isPassenger()
+            && dragon.getControllingPassenger() == null
+            && !GorgonEntity.isStoneMob(dragon)) {
+            LivingEntity target = dragon.getTarget();
+            if (dragon.getCommand() != 0) {
                 this.dragonmaid$setCombatInterruptedRest(false, null);
-            } else if (livingentity == null || !HumanoidTargetGoal.isEnemy(entitydragonbase, livingentity)) {
-                boolean flag = entitydragonbase.getPassengers().stream().anyMatch(passenger -> {
-                    if (passenger instanceof LivingEntity livingentity2 && HumanoidTargetGoal.isEnemy(entitydragonbase, livingentity2)) {
+            } else if (target == null || !HumanoidTargetGoal.isEnemy(dragon, target)) {
+                boolean holdingEnemy = dragon.getPassengers().stream().anyMatch(passenger -> {
+                    if (passenger instanceof LivingEntity living && HumanoidTargetGoal.isEnemy(dragon, living)) {
                         return true;
                     }
 
                     return false;
                 });
-                if (!flag) {
-                    LivingEntity livingentity1 = this.dragonmaid$isHumanoid() ? null : CompanionDefense.recentAttacker(entitydragonbase);
-                    boolean flag1 = CompanionDefense.canAssist(entitydragonbase, livingentity1);
-                    boolean flag2 = flag1 && entitydragonbase.getAnimation() == DragonBaseEntity.ANIMATION_SHAKEPREY;
-                    if (!flag2
-                        && flag1
-                        && WildDragonCombat.canAcquireTargets(entitydragonbase)
-                        && entitydragonbase.canMove()
-                        && entitydragonbase.hasLineOfSight(livingentity1)) {
-                        entitydragonbase.setTarget(livingentity1);
-                    } else if (!flag2) {
+                if (!holdingEnemy) {
+                    LivingEntity alert = this.dragonmaid$isHumanoid() ? null : CompanionDefense.recentAttacker(dragon);
+                    boolean validAlert = CompanionDefense.canAssist(dragon, alert);
+                    boolean finishingShake = validAlert && dragon.getAnimation() == DragonBaseEntity.ANIMATION_SHAKEPREY;
+                    if (!finishingShake && validAlert && WildDragonCombat.canAcquireTargets(dragon) && dragon.canMove() && dragon.hasLineOfSight(alert)) {
+                        dragon.setTarget(alert);
+                    } else if (!finishingShake) {
                         this.dragonmaid$awakeUntil = 0L;
-                        entitydragonbase.setTarget(null);
-                        entitydragonbase.burningTarget = null;
-                        entitydragonbase.setTackling(false);
-                        entitydragonbase.setBreathingFire(false);
-                        HumanoidCombat.stopBreath(entitydragonbase);
+                        dragon.setTarget(null);
+                        dragon.burningTarget = null;
+                        dragon.setTackling(false);
+                        dragon.setBreathingFire(false);
+                        HumanoidCombat.stopBreath(dragon);
                         if (!this.dragonmaid$restReturn.begin()) {
-                            entitydragonbase.getNavigation().stop();
-                            entitydragonbase.setCommand(1);
+                            dragon.getNavigation().stop();
+                            dragon.setCommand(1);
                         }
                     }
                 }
             }
         }
 
-        if (DragonForms.unlocked(entitydragonbase) && entitydragonbase.hurtTime > 0 && !entitydragonbase.isSleeping() && !entitydragonbase.isModelDead()) {
-            entitydragonbase.sleepProgress = 0.0F;
-            entitydragonbase.prevAnimationProgresses[1] = 0.0F;
+        if (DragonForms.unlocked(dragon) && dragon.hurtTime > 0 && !dragon.isSleeping() && !dragon.isModelDead()) {
+            dragon.sleepProgress = 0.0F;
+            dragon.prevAnimationProgresses[1] = 0.0F;
         }
+    }
+
+    @Inject(
+        method = {"tick"},
+        at = {@At(
+            value = "INVOKE",
+            target = "Lcom/iafenvoy/iceandfire/entity/util/dragon/IafDragonFlightManager;update()V",
+            shift = Shift.AFTER,
+            remap = false
+        )}
+    )
+    private void dragonmaid$landNearBait(CallbackInfo ci) {
+        BuckthornLure.approachFlight((DragonBaseEntity)(Object)this);
     }
 
     @Inject(remap = false, method = {"tick"},
@@ -1003,7 +1234,7 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         at = {@At("HEAD")},
         cancellable = true)
     private void dragonmaid$safeForge(CallbackInfo ci) {
-        if (this.dragonmaid$isHumanoid() || this.dragonmaid$recoveryRest || HumanoidLife.isInjured((DragonBaseEntity)(Object)this)) {
+        if (this.dragonmaid$isHumanoid() || HumanoidLife.isInjured((DragonBaseEntity)(Object)this)) {
             ci.cancel();
         }
     }
@@ -1050,10 +1281,10 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         }
     }
 
-    @Inject(remap = false, method = {"breakBlocks"},
+    @Inject(remap = false, method = {"breakBlocks", "breakMovementObstructions"},
         at = {@At("HEAD")},
         cancellable = true)
-    private void dragonmaid$noGrief(boolean force, CallbackInfo ci) {
+    private void dragonmaid$noGrief(CallbackInfo ci) {
         if (this.dragonmaid$isHumanoid()
             || this.dragonmaid$isReturningToRest()
             || MiniatureForm.isSmall((DragonBaseEntity)(Object)this)) {
@@ -1097,6 +1328,19 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         if (this.dragonmaid$isHumanoid() && this.isVehicle()) {
             ci.cancel();
         }
+    }
+
+    @ModifyArg(
+        method = {"updateRider"},
+        remap = false,
+        index = 2,
+        at = @At(
+            value = "INVOKE",
+            target = "Lcom/iafenvoy/iceandfire/entity/util/dragon/DragonUtils;riderLookingAtEntity(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/LivingEntity;D)Lnet/minecraft/world/entity/LivingEntity;"
+        )
+    )
+    private double dragonmaid$mountedNativeBiteReach(double reach) {
+        return this.dragonmaid$isHumanoid() ? reach : DragonCombatAccessories.clawRadius((DragonBaseEntity)(Object)this, reach);
     }
 
     @Inject(remap = false, method = {"positionRider"},
@@ -1167,29 +1411,35 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
         this.dragonmaid$mountJumpHeld = jumping;
     }
 
-    @Inject(remap = false, method = {"mobInteract"},
+    @Inject(
+        method = {"mobInteract"},
         at = {@At("HEAD")},
-        cancellable = true)
+        cancellable = true
+    )
     private void dragonmaid$companionInteract(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
-        DragonBaseEntity entitydragonbase = (DragonBaseEntity)(Object)this;
-        // 1.2.7: 潜行右键交给玩家侧（PlayerDragonPanelMixin）开龙面板，这里先让路。
-        if (DragonPanelInteraction.deferToPlayer(entitydragonbase, player, hand)) {
+        DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
+        this.dragonmaid$handFedMeal = null;
+        ItemStack mirror = player.getItemInHand(hand);
+        if (mirror.is((Item)ModItems.DRAGON_MIRROR.get())) {
+            cir.setReturnValue(mirror.interactLivingEntity(player, dragon, hand));
+        } else if (hand == InteractionHand.MAIN_HAND && mirror.isEmpty() && player.getOffhandItem().is((Item)ModItems.DRAGON_MIRROR.get())) {
             cir.setReturnValue(InteractionResult.PASS);
-        } else if (HumanoidLife.isInjured(entitydragonbase) && hand == InteractionHand.MAIN_HAND && player.getMainHandItem().isEmpty() && !player.getOffhandItem().isEmpty()) {
+        } else if (DragonPanelInteraction.deferToPlayer(dragon, player, hand)) {
+            cir.setReturnValue(InteractionResult.PASS);
+        } else if (HumanoidLife.isInjured(dragon)
+            && hand == InteractionHand.MAIN_HAND
+            && player.getMainHandItem().isEmpty()
+            && !player.getOffhandItem().isEmpty()) {
             cir.setReturnValue(InteractionResult.PASS);
         } else if (this.dragonmaid$injuryInteraction(player, hand)) {
             cir.setReturnValue(InteractionResult.sidedSuccess(this.level().isClientSide));
         } else {
-            ItemStack itemstack = player.getItemInHand(hand);
-            // 1.2.7: 人形龙可以直接上鞍当"地面坐骑"（命令轮换已搬到龙面板）。
-            if (this.dragonmaid$isHumanoid()
-                && itemstack.is(Items.SADDLE)
-                && !player.isShiftKeyDown()
-                && HumanoidGroundMount.eligible(entitydragonbase, player)) {
+            ItemStack held = player.getItemInHand(hand);
+            if (this.dragonmaid$isHumanoid() && held.is(Items.SADDLE) && !player.isShiftKeyDown() && HumanoidGroundMount.eligible(dragon, player)) {
                 if (!this.isVehicle() && !player.isPassenger()) {
                     if (this.level().isClientSide) {
                         cir.setReturnValue(InteractionResult.SUCCESS);
-                    } else if (HumanoidGroundMount.mount(entitydragonbase, player)) {
+                    } else if (HumanoidGroundMount.mount(dragon, player)) {
                         if (this.dragonmaid$combatGoal != null) {
                             this.dragonmaid$combatGoal.stop();
                         }
@@ -1198,9 +1448,133 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
                         cir.setReturnValue(InteractionResult.CONSUME);
                     }
                 }
-            } else if (itemstack.is((Item)ModItems.REINFORCED_DRAGON_HORN.get())) {
-                cir.setReturnValue(itemstack.interactLivingEntity(player, entitydragonbase, hand));
+            } else {
+                if (held.is((Item)ModItems.REINFORCED_DRAGON_HORN.get())) {
+                    cir.setReturnValue(held.interactLivingEntity(player, dragon, hand));
+                }
             }
+        }
+    }
+
+    @Inject(
+        method = {"mobInteract"},
+        at = {@At(
+            value = "INVOKE",
+            ordinal = 0,
+            target = "Lnet/minecraft/world/entity/player/Player;isShiftKeyDown()Z"
+        )},
+        cancellable = true
+    )
+    private void dragonmaid$skipNativeEmptyHandMount(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+        if (this.dragonmaid$isHumanoid() && !player.isShiftKeyDown()) {
+            cir.setReturnValue(InteractionResult.PASS);
+        }
+    }
+
+    // CE 1.3.4 / 2.2.4 gate the meal branch on a second isTame call. Older builds
+    // only ask isTame when choosing the growth limit, so leave their first call intact.
+    @Redirect(method = "mobInteract", require = 0, at = @At(value = "INVOKE", ordinal = 1,
+        target = "Lcom/iafenvoy/iceandfire/entity/DragonBaseEntity;isTame()Z"))
+    private boolean dragonmaid$allowWildBait(DragonBaseEntity dragon, Player player, InteractionHand hand) {
+        return dragon.isTame() || (BuckthornDragonMealItem.isBeingUsed(player, hand)
+            && BuckthornDragonMealItem.canFeed(player, dragon));
+    }
+
+    @Redirect(
+        method = {"mobInteract"},
+        at = @At(
+            value = "INVOKE",
+            target = "Lcom/iafenvoy/iceandfire/entity/DragonBaseEntity;isOwnedBy(Lnet/minecraft/world/entity/LivingEntity;)Z"
+        )
+    )
+    private boolean dragonmaid$openNativeMealBranch(DragonBaseEntity dragon, LivingEntity owner, Player player, InteractionHand hand) {
+        return BuckthornDragonMealItem.isBeingUsed(player, hand) ? BuckthornDragonMealItem.canFeed(player, dragon) : dragon.isOwnedBy(owner);
+    }
+
+    @Redirect(
+        method = {"mobInteract"},
+        at = @At(
+            value = "INVOKE",
+            ordinal = 1,
+            target = "Lcom/iafenvoy/iceandfire/entity/DragonBaseEntity;tame(Lnet/minecraft/world/entity/player/Player;)V"
+        )
+    )
+    private void dragonmaid$keepBaitFedDragonWild(DragonBaseEntity dragon, Player owner, Player player, InteractionHand hand) {
+        if (!BuckthornDragonMealItem.isBeingUsed(player, hand)) {
+            dragon.tame(owner);
+        }
+    }
+
+    @Redirect(
+        method = {"mobInteract"},
+        slice = @Slice(
+            from = @At(
+                value = "FIELD",
+                remap = false,
+                target = "Lcom/iafenvoy/iceandfire/registry/IafItems;DRAGON_MEAL:Lnet/neoforged/neoforge/registries/DeferredItem;"
+            ),
+            to = @At(
+                value = "INVOKE",
+                remap = false,
+                target = "Lcom/iafenvoy/iceandfire/entity/DragonBaseEntity;growDragon(I)V"
+            )
+        ),
+        at = @At(
+            value = "INVOKE",
+            remap = false,
+            target = "Lnet/neoforged/neoforge/registries/DeferredItem;get()Ljava/lang/Object;"
+        )
+    )
+    private Object dragonmaid$recognizeBaitAsNativeMeal(DeferredItem<?> regularMeal, Player player, InteractionHand hand) {
+        return BuckthornDragonMealItem.isBeingUsed(player, hand) ? ModItems.BUCKTHORN_DRAGON_MEAL.get() : regularMeal.get();
+    }
+
+    @Inject(
+        method = {"mobInteract"},
+        slice = {@Slice(
+            from = @At(
+                value = "INVOKE",
+                remap = false,
+                target = "Lcom/iafenvoy/uranus/object/item/FoodUtils;getFoodPoints(Lnet/minecraft/world/item/ItemStack;ZZ)I"
+            ),
+            to = @At(
+                value = "FIELD",
+                remap = false,
+                target = "Lcom/iafenvoy/iceandfire/registry/IafItems;DRAGON_MEAL:Lnet/neoforged/neoforge/registries/DeferredItem;"
+            )
+        )},
+        at = {@At(
+            value = "INVOKE",
+            remap = false,
+            target = "Lcom/iafenvoy/iceandfire/entity/DragonBaseEntity;setHunger(I)V"
+        )}
+    )
+    private void dragonmaid$startMeat(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+        DragonBaseEntity dragon = (DragonBaseEntity)(Object)this;
+        this.dragonmaid$handFedMeal = !this.level().isClientSide && dragon.isOwnedBy(player) && !HumanoidLife.isInjured(dragon)
+            ? CompanionAffinity.Meal.meat(dragon)
+            : null;
+    }
+
+    @Redirect(
+        method = {"mobInteract"},
+        at = @At(
+            value = "INVOKE",
+            remap = false,
+            target = "Lcom/iafenvoy/iceandfire/entity/DragonBaseEntity;growDragon(I)V"
+        )
+    )
+    private void dragonmaid$growFromBait(DragonBaseEntity dragon, int days, Player player, InteractionHand hand) {
+        this.dragonmaid$handFedMeal = null;
+        if (BuckthornDragonMealItem.isBeingUsed(player, hand)) {
+            BuckthornDragonMealItem.grow(dragon, player);
+        } else if (!this.level().isClientSide
+            && dragon.isOwnedBy(player)
+            && !HumanoidLife.isInjured(dragon)
+            && player.getItemInHand(hand).is((Item)IafItems.DRAGON_MEAL.get())) {
+            this.dragonmaid$handFedMeal = CompanionAffinity.Meal.grow(dragon, days);
+        } else {
+            dragon.growDragon(days);
         }
     }
 
@@ -1261,17 +1635,29 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
     @Inject(remap = false, method = {"mobInteract"},
         at = {@At("RETURN")})
     private void dragonmaid$finishFeeding(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
+        // CE has no eatFoodBonus callback. Finalize after hunger and healing have both been applied.
+        CompanionAffinity.Meal meal = this.dragonmaid$handFedMeal;
+        this.dragonmaid$handFedMeal = null;
+        if (meal != null && cir.getReturnValue().consumesAction()) {
+            meal.finish((DragonBaseEntity)(Object)this);
+        }
         InjuryRecovery.finish((DragonBaseEntity)(Object)this);
     }
 
-    @Redirect(remap = false, method = {"mobInteract"},
+    @Redirect(
+        method = {"mobInteract"},
         at = @At(
             value = "INVOKE",
             target = "Lcom/iafenvoy/iceandfire/entity/DragonBaseEntity;heal(F)V"
-        ))
+        )
+    )
     private void dragonmaid$mealHealingFloor(DragonBaseEntity dragon, float amount, Player player, InteractionHand hand) {
-        ItemStack itemstack = player.getMainHandItem().isEmpty() ? player.getItemInHand(hand) : player.getMainHandItem();
-        dragon.heal(itemstack.is((Item)IafItems.DRAGON_MEAL.get()) ? InjuryRecovery.mealHealing(amount) : amount);
+        if (BuckthornDragonMealItem.isBeingUsed(player, hand)) {
+            dragon.heal(dragon.getMaxHealth() * 0.75F);
+        } else {
+            ItemStack stack = player.getMainHandItem().isEmpty() ? player.getItemInHand(hand) : player.getMainHandItem();
+            dragon.heal(stack.is((Item)IafItems.DRAGON_MEAL.get()) ? InjuryRecovery.mealHealing(amount) : amount);
+        }
     }
 
     @Unique
@@ -1364,10 +1750,7 @@ public abstract class DragonMixin extends TamableAnimal implements DragonState, 
             DragonBaseEntity entitydragonbase = (DragonBaseEntity)(Object)this;
             if (HumanoidFlight.airborne(entitydragonbase)) {
                 // 1.2.7: 空中由飞行状态机接管移动，骑手按跳跃 = 上升。
-                boolean jumping = entitydragonbase.getControllingPassenger() instanceof Player rider
-                    && rider instanceof RiderJumpAccessor jump
-                    && jump.dragonmaid$riderJumping();
-                this.dragonmaid$flightControl().travel(movement, jumping);
+                this.dragonmaid$flightControl().travel(movement);
             } else if (!HumanoidGroundMount.active(entitydragonbase)) {
                 if (!HumanoidWater.travel(entitydragonbase, movement)) {
                     super.travel(entitydragonbase.canMove() ? movement : Vec3.ZERO);

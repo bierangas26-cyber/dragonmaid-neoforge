@@ -13,7 +13,6 @@ import com.iafenvoy.iceandfire.entity.LightningDragonEntity;
 import com.iafenvoy.iceandfire.entity.util.dragon.IafDragonAttacks.Ground;
 import iafcompat.EntityDataCompat;
 import com.iafenvoy.iceandfire.registry.IafDamageTypes;
-import com.iafenvoy.iceandfire.registry.IafDamageTypes.CustomEntityDamageSource;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,6 +33,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import com.example.dragonmaid.compat.net.PacketDistributor;
+import net.minecraft.world.damagesource.DamageSource;
 
 @EventBusSubscriber(
    modid = "dragonmaid"
@@ -117,7 +117,8 @@ public final class MiniatureCombat {
                         aim.shotAt = now + (long)((Integer)MiniatureBalance.betweenShots.get()).intValue();
                      } else {
                         aim.cancel();
-                        aim.readyAt = now + (long)((Integer)MiniatureBalance.recovery.get()).intValue();
+                        aim.readyAt = now
+                           + (long)BoneSealCombat.recoveryTicks(dragon, DragonAccessories.breathRecoveryTicks(dragon, (Integer)MiniatureBalance.recovery.get()));
                      }
                   }
                } else {
@@ -146,13 +147,14 @@ public final class MiniatureCombat {
             MiniatureLightningCharge.launch(dragon, origin, direction);
          } else {
             MiniatureBreathSounds.launch(dragon, origin);
+            LivingSealCombat.Attack attack = LivingSealCombat.beginAttack(dragon);
             Vec3 desiredEnd = origin.add(direction.scale((Double)MiniatureBalance.range.get()));
             BlockHitResult blockHit = level.clip(new ClipContext(origin, desiredEnd, Block.COLLIDER, Fluid.NONE, dragon));
             Vec3 end = blockHit.getLocation();
             LivingEntity hit = firstEnemy(dragon, origin, end);
             if (hit != null) {
                end = hit.getBoundingBox().clip(origin, end).orElse(origin);
-               elementalHit(dragon, hit, stage);
+               elementalHit(dragon, hit, stage, attack);
             }
 
             if (hit != null || blockHit.getType() == Type.BLOCK) {
@@ -175,10 +177,10 @@ public final class MiniatureCombat {
       }
    }
 
-   private static void elementalHit(DragonBaseEntity dragon, LivingEntity hit, int stage) {
+   private static void elementalHit(DragonBaseEntity dragon, LivingEntity hit, int stage, LivingSealCombat.Attack attack) {
       boolean ice = dragon instanceof IceDragonEntity;
-      CustomEntityDamageSource source = ice ? IafDamageTypes.causeDragonIceDamage(dragon) : IafDamageTypes.causeDragonFireDamage(dragon);
-      if (hit.hurt(source, damage(dragon))) {
+      DamageSource source = ice ? IafDamageTypes.causeDragonIceDamage(dragon) : IafDamageTypes.causeDragonFireDamage(dragon);
+      if (LivingSealCombat.hit(dragon, attack, () -> hit.hurt(source, damage(dragon)))) {
          if (ice) {
             EntityDataCompat.setFrozen(hit, stage * 50);
             hit.setTicksFrozen(Math.max(hit.getTicksFrozen(), hit.getTicksRequiredToFreeze() + stage * 20));

@@ -139,9 +139,9 @@ public final class DragonHands extends SimpleContainer {
             return useanim != UseAnim.BOW && useanim != UseAnim.CROSSBOW
                 ? stack.getItem() instanceof SwordItem
                     || stack.getItem() instanceof AxeItem
-                    || SpecialWeapons.isTrident(stack)
                     || stack.is(net.minecraft.tags.ItemTags.SWORDS)
                     || stack.is(net.minecraft.tags.ItemTags.AXES)
+                    || SpecialWeapons.companionKind(stack) != SpecialWeapons.Kind.GENERIC
                     || stack.is(WEAPONS)
                     || stack.canPerformAction(ItemAbilities.SWORD_SWEEP)
                 : false;

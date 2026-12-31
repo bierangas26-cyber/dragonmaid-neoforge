@@ -42,7 +42,7 @@
       "conditions": {
         "items": [
           {
-            "tag": "dragonmaid:dragonforge_bricks"
+            "items": "#dragonmaid:dragonforge_bricks"
           }
         ]
       }

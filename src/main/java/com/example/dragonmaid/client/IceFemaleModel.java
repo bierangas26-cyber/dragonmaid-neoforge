@@ -6,7 +6,6 @@ import com.example.dragonmaid.combat.DragonShield;
 import com.example.dragonmaid.combat.HumanoidIdleLook;
 import com.example.dragonmaid.combat.HumanoidMeleeTiming;
 import com.example.dragonmaid.combat.HumanoidRoar;
-import com.example.dragonmaid.config.HumanoidRidingConfig;
 import com.example.dragonmaid.data.DragonForms;
 import com.example.dragonmaid.data.HumanoidGroundMount;
 import com.example.dragonmaid.data.HumanoidLife;
@@ -35,6 +34,7 @@ import software.bernie.geckolib.animation.Animation;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.model.data.EntityModelData;
+import com.example.dragonmaid.config.DragonMaidClientConfig;
 
 final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
     private static final String[] CARRYING_BONES = new String[]{
@@ -66,6 +66,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
         asset("animations/shared/dragon_shared.breath_followup.animation.json"),
         asset("animations/breath/fire_ice/dragon_fire_ice.breath_first.animation.json"),
         asset("animations/shared/dragon_shared.tail_sweep.animation.json"),
+        asset("animations/shared/dragon_shared.rescue_giant_tail.animation.json"),
         asset("animations/shared/dragon_shared.armed_tail_spin.animation.json"),
         asset("animations/shared/dragon_shared.waterfowl_blade_tail.animation.json"),
         asset("animations/shared/dragon_lightning.wing_thrust.animation.json"),
@@ -108,6 +109,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
     private final ResourceLocation[] animationFallbacks;
     private final HumanoidModel<DragonBaseEntity> vanillaPose;
     private SharedAnimationPose rig;
+    WardrobeWings.Rest wingRest;
     private float[] targetPose;
     private float[] walkPose;
     private float[] eyePose;
@@ -201,7 +203,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
 
         if (assets.species.equals("lightning")) {
             arraylist.add(asset("animations/combat/lightning/dragon_longsword.animation.json"));
-            arraylist.add(asset("animations/combat/lightning/dragon_katana.animation.json"));
+            arraylist.add(PlayerKatanaPose.DRAGON_KATANA);
         }
 
         this.animationFallbacks = arraylist.toArray(ResourceLocation[]::new);
@@ -293,6 +295,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
     void clearWorldState() {
         this.heldItemsStowed = false;
         this.tridentPose = false;
+        this.wingRest = null;
         this.airTridentPose = false;
         this.airTridentReleased = false;
         this.tridentGripZ = 0.0F;
@@ -308,6 +311,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
     }
 
     public void setCustomAnimations(IceFemaleAnimatable animatable, long instanceId, AnimationState<IceFemaleAnimatable> state) {
+        this.wingRest = null;
         this.tridentPose = false;
         this.airTridentPose = false;
         this.airTridentReleased = false;
@@ -343,7 +347,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
         Animation animation2 = this.getAnimation(animatable, this.assets.sitPrefix + ".death");
         Animation animation3 = this.getAnimation(animatable, this.assets.sitPrefix + ".injury_exit");
         boolean flag = Boolean.TRUE.equals(state.getData(IceFemaleAnimatable.SLEEP_POSE));
-        boolean flag1 = HumanoidWater.active(entitydragonbase);
+        boolean flag1 = HumanoidWater.active(entitydragonbase) || HumanoidFlight.swimsInLava(entitydragonbase);
         boolean flag2 = HumanoidWater.submerged(entitydragonbase);
         int i = DragonForms.state(entitydragonbase).dragonmaid$getAction();
         if (i == 15) {
@@ -486,6 +490,10 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
         boolean flag7 = false;
         int j;
         if (flag) {
+            if (state.getController() instanceof IceFemaleAnimatable.SleepController clock) {
+                this.wingRest = clock.wings(this.assets.kneelingSleep());
+            }
+
             this.rig.capture(this.targetPose);
             j = 2;
         } else if (entitydragonbase.isModelDead() || flag6) {
@@ -566,6 +574,10 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                     this.rig.sampleOnce(clip, age, this.targetPose);
                 }
 
+                if (humanoidfalltimeline$phase == HumanoidFallTimeline.Phase.LAND || humanoidfalltimeline$phase == HumanoidFallTimeline.Phase.RECOVER) {
+                    this.mixWalkingLegs(animatable, locomotionmotion, state.getPartialTick(), entitydragonbase);
+                }
+
                 this.getBone("sleep_eyelids").ifPresent(bonex -> bonex.setHidden(true));
                 int fallMode;
                 switch (humanoidfalltimeline$phase) {
@@ -581,6 +593,7 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                     case EXIT -> animation6;
                     default -> throw new IllegalStateException("Inactive sitting pose");
                 };
+                this.wingRest = WardrobeWings.Rest.of(animation7, sittimeline$frame.tick());
                 if (sittimeline$frame.phase() == SitTimeline.Phase.LOOP) {
                     this.rig.sample(animation7, sittimeline$frame.tick(), this.targetPose);
                 } else {
@@ -985,14 +998,14 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
             j = 2147483645;
         }
 
-        HumanoidRidingConfig.Appearance riding = mounted
+        DragonMaidClientConfig.Appearance riding = mounted
             ? HumanoidRidingPose.appearance(entitydragonbase, state.getPartialTick())
             : null;
-        if (riding == HumanoidRidingConfig.Appearance.PLAYER_CARRIES_DRAGON) {
+        if (riding == DragonMaidClientConfig.Appearance.PLAYER_CARRIES_DRAGON) {
             this.rig.sampleOnce(this.getAnimation(animatable, "animation.dragon_female.bridal.being_carried"), 0.0, this.targetPose);
             this.heldItemsStowed = true;
             j = PLAYER_CARRY_POSE;
-        } else if (riding == HumanoidRidingConfig.Appearance.DRAGON_CARRIES_PLAYER) {
+        } else if (riding == DragonMaidClientConfig.Appearance.DRAGON_CARRIES_PLAYER) {
             this.rig.sampleOnce(
                 this.getAnimation(animatable, "animation.dragon_female.bridal.carry_player"),
                 0.0,
@@ -1144,6 +1157,9 @@ final class IceFemaleModel extends GeoModel<IceFemaleAnimatable> {
                 clip.equals("land_recover") ? age - 9.0 : age,
                 this.targetPose
             );
+            if (phase == HumanoidFlight.Phase.TOUCHDOWN) {
+                this.mixWalkingLegs(animatable, motion, partial, dragon);
+            }
         }
     }
 

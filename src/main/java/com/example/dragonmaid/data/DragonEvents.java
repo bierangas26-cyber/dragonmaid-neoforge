@@ -27,11 +27,23 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import com.example.dragonmaid.combat.BondRescueGoal;
 
 @EventBusSubscriber(modid = "dragonmaid")
 public final class DragonEvents {
     private static final String LAST_MOLT = "DragonMaidLastGrowthDay";
     private static final Map<Player, DragonEvents.OwnerDamage> OWNER_DAMAGE = new WeakHashMap<>();
+
+    static void consumePendingOwnerDamage(DragonBaseEntity dragon) {
+        if (dragon.getOwner() instanceof Player owner) {
+            DragonState state = DragonForms.state(dragon);
+            state.dragonmaid$ignoreOwnerHurtMemory(owner);
+            DragonEvents.OwnerDamage pending = OWNER_DAMAGE.get(owner);
+            if (pending != null) {
+                state.dragonmaid$wakeForOwnerDamage(pending.time(), null);
+            }
+        }
+    }
 
     private DragonEvents() {
     }
@@ -64,6 +76,7 @@ public final class DragonEvents {
             // 1.2: 已驯服龙进场时立即套用成长曲线（含迷你化移速修正）
             CompanionGrowth.refresh(dragon);
             MiniatureForm.refreshMovement(dragon);
+            BondRescueGoal.syncWeakness(dragon);
         }
     }
 
@@ -71,6 +84,7 @@ public final class DragonEvents {
     public static void tick(EntityTickEvent.Post event) {
         if (event.getEntity() instanceof DragonBaseEntity dragon && !dragon.level().isClientSide) {
             // 1.2: 背包拾取 / 背包喂养逻辑挂在龙的 tick 上
+            BondRescueGoal.syncWeakness(dragon);
             DragonBagPickupGoal.livingTick(dragon);
             DragonBagFeeding.tick(dragon);
             if (dragon.tickCount % 20 == 0) {
@@ -91,6 +105,7 @@ public final class DragonEvents {
                 }
 
                 if (dragon.isTame() && dragon.getOwner() instanceof Player owner && owner.level() == dragon.level()) {
+                    CompanionAffinity.tickTogether(dragon, owner);
                     CompanionDefense.tick(dragon);
                     if (!DragonForms.unlocked(dragon)) {
                         return;

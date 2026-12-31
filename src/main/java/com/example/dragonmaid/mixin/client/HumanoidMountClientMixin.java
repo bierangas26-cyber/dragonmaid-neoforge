@@ -13,6 +13,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import com.example.dragonmaid.client.MountedDragonInventoryInput;
+import com.iafenvoy.iceandfire.entity.util.ICustomMoveController;
 
 /**
  * 1.2.7: 骑人形龙时不要套用 IAF 的"龙骑乘"客户端表现。
@@ -69,5 +71,18 @@ public abstract class HumanoidMountClientMixin {
         }
 
         return mount;
+    }
+
+    @Redirect(
+        method = {"onLivingUpdate"},
+        at = @At(
+            value = "INVOKE",
+            ordinal = 1,
+            remap = false,
+            target = "Lcom/iafenvoy/iceandfire/entity/util/ICustomMoveController;dismount(Z)V"
+        )
+    )
+    private static void dragonmaid$reserveRidingSneakForInventory(ICustomMoveController controller, boolean dismount) {
+        controller.dismount(MountedDragonInventoryInput.nativeDismount(controller, dismount));
     }
 }

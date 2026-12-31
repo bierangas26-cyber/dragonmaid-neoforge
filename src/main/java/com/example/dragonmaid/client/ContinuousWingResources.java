@@ -13,6 +13,9 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.slf4j.LoggerFactory;
+import java.io.BufferedReader;
+import java.util.Map.Entry;
+import net.minecraft.server.packs.resources.Resource;
 
 final class ContinuousWingResources extends SimplePreparableReloadListener<Map<ResourceLocation, ContinuousWingMesh>> {
    static final ContinuousWingResources INSTANCE = new ContinuousWingResources();
@@ -45,11 +48,33 @@ final class ContinuousWingResources extends SimplePreparableReloadListener<Map<R
                      }
 
                      result.put(mesh.model, mesh);
-                  } catch (Exception var20) {
-                     LoggerFactory.getLogger("DragonMaidWings").warn("Keeping original wings for {}: {}", location, var20.toString());
+                  } catch (Exception var25) {
+                     LoggerFactory.getLogger("DragonMaidWings").warn("Keeping original wings for {}: {}", location, var25.toString());
                   }
                }
             }
+         }
+      }
+
+      for (Entry<ResourceLocation, Resource> entry : resources.listResources(
+            "wing_membranes/appearance", id -> id.getNamespace().equals("dragonmaid") && id.getPath().endsWith(".json")
+         )
+         .entrySet()) {
+         ResourceLocation location = entry.getKey();
+
+         try (BufferedReader input = entry.getValue().openAsReader()) {
+            boolean shared = location.getPath().matches("wing_membranes/appearance/native_(ice|fire|lightning)_[345]\\.json");
+            ContinuousWingMesh mesh = ContinuousWingMesh.parse(JsonParser.parseReader(input).getAsJsonObject(), shared);
+            ContinuousWingMesh.require(location.getPath().equals("wing_membranes/appearance/" + mesh.id + ".json"), "profile identity");
+
+            try (InputStream geometry = resources.getResourceOrThrow(mesh.model).open()) {
+               String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(geometry.readAllBytes()));
+               ContinuousWingMesh.require(hash.equals(mesh.modelHash), "model resource changed");
+            }
+
+            result.put(location, mesh);
+         } catch (Exception var22) {
+            LoggerFactory.getLogger("DragonMaidWings").warn("Keeping original wings for {}: {}", location, var22.toString());
          }
       }
 

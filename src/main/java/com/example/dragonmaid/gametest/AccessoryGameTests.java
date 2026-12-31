@@ -23,6 +23,26 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("dragonmaid")
 @PrefixGameTestTemplate(false)
 public final class AccessoryGameTests {
+    @GameTest(template = GameTestSupport.TEMPLATE)
+    public static void accessoryMenuSlotRanges(GameTestHelper helper) {
+        var owner = GameTestSupport.mockPlayer(helper);
+        var dragon = GameTestSupport.spawnTamedDragon(helper, owner, GameTestSupport.CENTRE);
+        try {
+            var menu = new com.example.dragonmaid.menu.AccessoryMenu(1, owner.getInventory(), dragon);
+            helper.assertTrue(menu.slots.size() == 75 && menu.getSlot(9).getContainerSlot() == 4,
+                "equipment screen requires five accessory slots");
+            helper.assertTrue(menu.getSlot(10).getContainerSlot() == 0 && menu.getSlot(37).container == owner.getInventory(),
+                "storage and player inventory boundaries are wrong");
+            helper.assertTrue(menu.getSlot(73).getContainerSlot() == 0 && menu.getSlot(74).getContainerSlot() == 1,
+                "missing hand slots");
+            menu.removed(owner);
+            helper.succeed();
+        } finally {
+            GameTestSupport.discard(dragon);
+            GameTestSupport.releasePlayer(helper, owner);
+        }
+    }
+
     private AccessoryGameTests() {
     }
 

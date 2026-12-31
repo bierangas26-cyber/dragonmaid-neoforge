@@ -39,12 +39,12 @@ public final class BladeGameTests {
         var katana = item("dragonmaid:silver_katana");
         var sword = item("dragonmaid:silver_jian");
         for (var key : List.of(BladeEnchantments.windstep(), BladeEnchantments.secondChance(),
-                BladeEnchantments.steadyGuard(), BladeEnchantments.deflection())) {
+                BladeEnchantments.steadyGuard(), BladeEnchantments.deflection(), BladeEnchantments.quickDraw())) {
             var enchant = registry.getHolderOrThrow(key);
-            boolean windstep = key.equals(BladeEnchantments.windstep());
-            var weapon = windstep ? katana : sword;
+            boolean forKatana = key.equals(BladeEnchantments.windstep()) || key.equals(BladeEnchantments.quickDraw());
+            var weapon = forKatana ? katana : sword;
             helper.assertTrue(weapon.supportsEnchantment(enchant)
-                && !(windstep ? sword : katana).supportsEnchantment(enchant), "weapon mismatch for " + key);
+                && !(forKatana ? sword : katana).supportsEnchantment(enchant), "weapon mismatch for " + key);
             helper.assertTrue(enchant.value().getWeight() == 2 && enchant.value().getAnvilCost() == 4,
                 "wrong rarity or anvil cost for " + key);
             for (int level = 1; level <= 3; level++) {
@@ -71,10 +71,12 @@ public final class BladeGameTests {
         for (int i = 0; i <= 3; i++) {
             if (i > 0) {
                 katana.enchant(registry.getHolderOrThrow(BladeEnchantments.windstep()), i);
+                katana.enchant(registry.getHolderOrThrow(BladeEnchantments.quickDraw()), i);
                 sword.enchant(registry.getHolderOrThrow(BladeEnchantments.steadyGuard()), i);
                 sword.enchant(registry.getHolderOrThrow(BladeEnchantments.secondChance()), i);
                 sword.enchant(registry.getHolderOrThrow(BladeEnchantments.deflection()), i);
             }
+            helper.assertTrue(BladeEnchantments.chargeStageTicks(katana) == 20 - 4 * i, "quick draw " + i);
             helper.assertTrue(BladeEnchantments.chargeMovement(katana) == speed[i], "windstep " + i);
             helper.assertTrue(BladeEnchantments.counterChance(sword) == counter[i], "second chance " + i);
             helper.assertTrue(LongswordParry.windowTicks(sword) == base + 5 * i, "steady guard " + i);

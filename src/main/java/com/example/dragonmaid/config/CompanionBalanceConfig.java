@@ -7,7 +7,6 @@ import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.config.ModConfigEvent.Loading;
 import net.neoforged.fml.event.config.ModConfigEvent.Unloading;
-import net.neoforged.neoforge.common.ModConfigSpec.BooleanValue;
 import net.neoforged.neoforge.common.ModConfigSpec.Builder;
 import net.neoforged.neoforge.common.ModConfigSpec.DoubleValue;
 import net.neoforged.neoforge.common.ModConfigSpec.IntValue;
@@ -33,9 +32,8 @@ public final class CompanionBalanceConfig {
     public static DoubleValue SCALE_CHANCE;
     public static DoubleValue MOVEMENT_MULTIPLIER;
     public static DoubleValue KNOCKBACK_CAP;
-    public static BooleanValue LIMIT_ARMOR_GROWTH;
     private static final CompanionBalanceConfig.Values DEFAULTS = new CompanionBalanceConfig.Values(
-        125, 0.0, 0.0, 1.0, true, 1.0, 1.0, 1.0, 1.0, 10, 10, 1.1, 0.66, 1.0
+        125, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 10, 10, 1.1, 0.66, 1.0
     );
     private static volatile CompanionBalanceConfig.Values active = DEFAULTS;
     private static volatile boolean captured;
@@ -88,15 +86,6 @@ public final class CompanionBalanceConfig {
             .translation("config.dragonmaid.maximumBaseMeleeDamage")
             .worldRestart()
             .defineInRange("maximumBaseMeleeDamage", 0.0, 0.0, 1000000.0);
-        LIMIT_ARMOR_GROWTH = b.comment(
-                new String[]{
-                    "Cap OWNED dragons' innate armor growth at fullGrowthDays (normally 20 innate armor).",
-                    "False preserves IAF's uncapped age-based innate armor. Equipment and accessory armor are separate; wild dragons are untouched."
-                }
-            )
-            .translation("config.dragonmaid.limitInnateArmorGrowth")
-            .worldRestart()
-            .define("limitInnateArmorGrowth", true);
         b.pop();
         b.comment(
                 new String[]{
@@ -165,7 +154,6 @@ public final class CompanionBalanceConfig {
             MAX_HEALTH.get(),
             MAX_ATTACK.get(),
             MELEE_MULTIPLIER.get(),
-            LIMIT_ARMOR_GROWTH.get(),
             FIRE_DAMAGE.get(),
             ICE_DAMAGE.get(),
             LIGHTNING_DAMAGE.get(),
@@ -196,7 +184,6 @@ public final class CompanionBalanceConfig {
         double maxHealth,
         double maxAttack,
         double meleeMultiplier,
-        boolean limitArmorGrowth,
         double fireDamage,
         double iceDamage,
         double lightningDamage,

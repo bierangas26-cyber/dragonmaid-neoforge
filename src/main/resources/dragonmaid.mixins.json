@@ -29,7 +29,6 @@
     "MiniatureVariantCombatMixin",
     "MiniatureIceCombatMixin",
     "MiniatureTerrainBreathMixin",
-    "MiniatureVoiceMixin",
     "PerchFloatingCheckMixin",
     "PerchPlayerTravelMixin",
     "PerchReleaseMessageMixin",
@@ -54,12 +53,23 @@
     "StoneStatueItemMixin",
     "DragonFlightRestReturnMixin",
     "DragonMountRelogMixin",
-    "LongswordExplosionMixin",
     "LongswordUseSequenceMixin",
     "PlayerDragonPanelMixin",
     "PlayerHumanoidFlightMixin",
     "PlayerLongswordSweepMixin",
-    "RiderJumpAccessor"
+    "RiderJumpAccessor",
+    "BoneSealAnvilMixin",
+    "BuckthornBaitBreathMixin",
+    "BuckthornVariantAttackMixin",
+    "CuriosSealRestoreMixin",
+    "DragonNativeBreathSealMixin",
+    "DragonOwnerHurtGoalMixin",
+    "DragonVoiceMixin",
+    "FireDragonLavaMixin",
+    "LivingSealElytraMixin",
+    "MountedDragonInventoryMixin",
+    "PlayerLivingSealMixin",
+    "ExplosionAccessor"
   ],
   "client": [
     "client.DragonPreviewScaleMixin",
@@ -98,9 +108,16 @@
     "client.StarterTabAccessor",
     "client.WingRenderTypeAccessor",
     "client.StarterCreateWorldMixin",
-    "client.ForgeConfigWorldLoadMixin"
+    "client.ForgeConfigWorldLoadMixin",
+    "client.BoneSealAnvilScreenMixin",
+    "client.DragonInjuryTextureMixin",
+    "client.HumanoidDragonVoiceSoundMixin",
+    "client.LivingSealCreativeFlightMixin",
+    "client.PerchedDragonPickMixin",
+    "client.PlayerKatanaHeldItemMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "plugin": "com.example.dragonmaid.compat.MiracleRoadSoulMixinPlugin"
 }

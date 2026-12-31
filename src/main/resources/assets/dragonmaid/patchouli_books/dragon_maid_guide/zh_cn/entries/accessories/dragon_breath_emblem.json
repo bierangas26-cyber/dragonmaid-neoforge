@@ -10,7 +10,7 @@
       "title": "三色龙血",
       "item": "dragonmaid:dragon_breath_emblem",
       "link_recipe": false,
-      "text": "火龙、冰龙和电龙的吐息各有不同。这枚纹章借三种龙血调和它们的力量，改善人形战斗时的吐息。"
+      "text": "这枚纹章以三种龙血制成，能改善伙伴两种形态的战斗吐息。"
     },
     {
       "type": "dragonmaid:dragon_breath_emblem_recipe",
@@ -20,7 +20,7 @@
     {
       "type": "patchouli:text",
       "title": "吐息恢复与持续时间",
-      "text": "火龙与冰龙能更快准备下一轮吐息；电龙的吐息则能持续更久。$(br2)同一枚纹章，对三种龙各有不同的帮助。"
+      "text": "火龙与冰龙能更快恢复吐息。龙形蓄力喷出龙息弹后，也能更快收招。电龙的持续吐息会更久。"
     }
   ]
 }

@@ -38,6 +38,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import software.bernie.geckolib.loading.math.MolangQueries;
+import com.example.dragonmaid.accessory.BoneSealBonuses;
+import com.example.dragonmaid.accessory.LivingSealImprint;
+import net.minecraft.world.level.ItemLike;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 
 @EventBusSubscriber(
     modid = "dragonmaid",
@@ -56,6 +60,13 @@ public final class ClientRegistration {
      * 另加两条 1.2.7 新增资源：连续翼膜网格、第一人称刀动作 JSON。
      */
     @SubscribeEvent
+    public static void serviceArmorColors(RegisterColorHandlersEvent.Item event) {
+        for (ServiceDragonArmorItem.Dyeable armor : ModItems.dyeableServiceArmor()) {
+            event.register((stack, layer) -> layer == 0 ? ServiceDragonArmorItem.dyeColor(stack) : -1, new ItemLike[]{armor});
+        }
+    }
+
+    @SubscribeEvent
     public static void chestplateResources(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(FemaleChestplateResources.INSTANCE);
 
@@ -64,6 +75,7 @@ public final class ClientRegistration {
         }
 
         event.registerReloadListener(ContinuousWingResources.INSTANCE);
+        event.registerReloadListener(WardrobeTextures.INSTANCE);
         event.registerReloadListener(PlayerBladeMotion.INSTANCE);
     }
 
@@ -152,6 +164,7 @@ public final class ClientRegistration {
     public static void screens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.KNOWLEDGE.get(), KnowledgeScreen::new);
         event.register(ModMenus.ACCESSORIES.get(), AccessoryScreen::new);
+        event.register(ModMenus.RELATIONSHIP.get(), RelationshipScreen::new);
     }
 
     @SubscribeEvent
@@ -160,14 +173,29 @@ public final class ClientRegistration {
             () -> {
                 // 1.21.1: menus are registered in screens(RegisterMenuScreensEvent); RecallClientContent self-registers too
                 ItemProperties.register(
-                    (Item)ModItems.REINFORCED_DRAGON_HORN.get(),
+                    (net.minecraft.world.item.Item)ModItems.REINFORCED_DRAGON_HORN.get(),
                     ResourceLocation.parse("iceorfire"),
                     (stack, level, entity, seed) -> (float)DragonHornItem.getDragonType(stack) / 4.0F
                 );
                 ItemProperties.register(
-                    (Item)ModItems.TRINITY_DRAGON_GEM.get(),
+                    (net.minecraft.world.item.Item)ModItems.TRINITY_DRAGON_GEM.get(),
                     ResourceLocation.parse("has_dragon"),
                     (stack, level, entity, seed) -> SummoningCrystalItem.hasDragon(stack) ? 1.0F : 0.0F
+                );
+                ItemProperties.register(
+                    (net.minecraft.world.item.Item)ModItems.ANCESTRAL_BONE_SEAL.get(),
+                    ResourceLocation.fromNamespaceAndPath("dragonmaid", "bone_seal_stage"),
+                    (stack, level, entity, seed) -> (float)(BoneSealBonuses.appearanceStage(stack) - 1) / 2.0F
+                );
+                ItemProperties.register(
+                    (net.minecraft.world.item.Item)ModItems.LIVING_MEMORY_SEAL.get(),
+                    ResourceLocation.fromNamespaceAndPath("dragonmaid", "seal_stage"),
+                    (stack, level, entity, seed) -> (float)(LivingSealImprint.appearanceStage(stack) - 1) / 2.0F
+                );
+                ItemProperties.register(
+                    (net.minecraft.world.item.Item)ModItems.OLD_WORLD_ENDER_SEAL.get(),
+                    ResourceLocation.fromNamespaceAndPath("dragonmaid", "seal_stage"),
+                    (stack, level, entity, seed) -> (float)(LivingSealImprint.appearanceStage(stack) - 1) / 2.0F
                 );
             }
         );

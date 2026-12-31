@@ -45,19 +45,49 @@ public final class DragonForms {
         return (DragonState)dragon;
     }
 
-    public static boolean canManage(DragonBaseEntity dragon, Player player) {
-        return player != null
-            && player.isAlive()
-            && !player.isSpectator()
-            && dragon != null
-            && dragon.isAlive()
-            && !dragon.isModelDead()
-            && !dragon.isRemoved()
-            && dragon.level() == player.level()
-            && dragon.isTame()
-            && dragon.isOwnedBy(player)
-            && dragon.distanceToSqr(player) < 64.0;
-    }
+   public static boolean withinManagementReach(DragonBaseEntity dragon, Player player) {
+      if (player.getVehicle() == dragon && dragon.getControllingPassenger() == player) {
+         return true;
+      } else if (dragon.distanceToSqr(player) < 64.0) {
+         return true;
+      } else if (!isHumanoid(dragon) && dragon.getDragonStage() >= 3) {
+         // CE stores dragon parts on their parent and does not register them as independent mobs.
+         for (var part : dragon.getParts()) {
+            if (part != null && !part.isRemoved() && part.distanceToSqr(player) < 64.0) {
+               return true;
+            }
+         }
+         return false;
+      } else {
+         return false;
+      }
+   }
+
+   public static boolean canManage(DragonBaseEntity dragon, Player player) {
+      return hasManagementPermission(dragon, player) && withinManagementReach(dragon, player);
+   }
+
+   public static DragonBaseEntity managedMount(Player player) {
+      return player != null
+            && player.getVehicle() instanceof DragonBaseEntity dragon
+            && dragon.getControllingPassenger() == player
+            && hasManagementPermission(dragon, player)
+         ? dragon
+         : null;
+   }
+
+   static boolean hasManagementPermission(DragonBaseEntity dragon, Player player) {
+      return player != null
+         && player.isAlive()
+         && !player.isSpectator()
+         && dragon != null
+         && dragon.isAlive()
+         && !dragon.isModelDead()
+         && !dragon.isRemoved()
+         && dragon.level() == player.level()
+         && dragon.isTame()
+         && dragon.isOwnedBy(player);
+   }
 
     public static boolean unlocked(DragonBaseEntity dragon) {
         return dragon.isTame() && dragon.hasCustomName() && dragon.getDragonStage() >= 3 && state(dragon).dragonmaid$getKnowledge() >= 300;

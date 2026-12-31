@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import com.example.dragonmaid.accessory.AccessoryRules;
 
 public final class SustainingAccessoryItem extends DragonAccessoryItem {
     private final boolean armor;
@@ -25,11 +26,20 @@ public final class SustainingAccessoryItem extends DragonAccessoryItem {
 
     @Override
     public double armorBonus(ItemStack stack, DragonBaseEntity dragon) {
-        return this.armor ? wardingArmorBonus(dragon) : 0.0;
+        return this.armor ? (double)wardingArmorBonus(dragon) : 0.0;
     }
 
-    static double wardingArmorBonus(DragonBaseEntity dragon) {
-        return (double)(Math.max(1, Math.min(5, dragon.getDragonStage())) + 1);
+    @Override
+    public double armorToughnessBonus(ItemStack stack, DragonBaseEntity dragon) {
+        return this.armor ? (double)wardingToughnessBonus(dragon) : 0.0;
+    }
+
+    static int wardingArmorBonus(DragonBaseEntity dragon) {
+        return AccessoryRules.wardingArmor(dragon.getDragonStage());
+    }
+
+    static int wardingToughnessBonus(DragonBaseEntity dragon) {
+        return AccessoryRules.wardingToughness(dragon.getDragonStage());
     }
 
     @Override
